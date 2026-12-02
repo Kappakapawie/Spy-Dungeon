@@ -1,6 +1,21 @@
 # Milestones
 
-## M1: _TBD_
-- Goals: _TBD_
-- Done when: _TBD_
+## M1: Playable single-player beta
+- Goals: G1, G2, G3
+- Done when: in the browser, the creator recruits an agent from all 9 classes; a 5-agent team (1 tank, 1 healer, 3 DPS; the other 4 are AI agents) plays a full mission chain live in a top-down view with a speed control; the agent levels up and picks talents and skills; world gear and per-boss loot drop; bosses have unique skills and tactics; agent death is permanent; a legacy upgrade is picked after every run; the comic-book look and 60/30/10 maps are in.
+- Status: active
+
+## M2: The mole
+- Goals: G1, G3
+- Done when: an occasional, high-stakes inside spy can appear in a team, and how much power the team gave them decides the ending.
+- Status: planned
+
+## M3: Multiplayer
+- Goals: G3
+- Done when: players team up with friends via invites or with strangers via a looking-for-group chat.
+- Status: planned
+
+## M4: More content
+- Goals: G2, G3
+- Done when: more mission chains, bosses and loot tables are in.
 - Status: planned
