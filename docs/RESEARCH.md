@@ -73,6 +73,7 @@ Bosses are villains of the Syndicate. Each one winks at a notorious real spy, an
 |------|-------------|-------------------------|-----------------------------------------------|
 | **The Dancer** | Mata Hari, dancer and WWI double agent | Charm: she turns your strongest DPS against the team for 8 seconds | Rewards dispels and crowd control on the charmed ally; punishes teams with no dispel |
 | **The Gentleman Traitor** | Kim Philby and the Cambridge Five | Four "Old Boys" protect him and buff each other until each is dealt with | Rewards crowd control and area damage; punishes teams with neither |
+| **The Gentleman Traitor**, second mechanic | (same) | **Poisoned Toast**: a stacking debuff on his target that cuts healing received by 25% per stack (up to 75%) and can't be purged. Based on vanilla's Mortal Strike and wound effects | Rewards shields (absorbs aren't affected), defensive cooldowns timed to the stacks, crowd control on the Old Boys and fast kills; punishes teams that rely on raw healing |
 | **Ace of Spies** | Sidney Reilly, master of disguise | Changes disguise each phase and leaves incendiary ground to avoid | Rewards ranged and mobile agents; punishes slow melee teams |
 | **The Phantom Network** (final boss) | Juan Pujol García ("Garbo"), who ran a network of 27 invented agents | Summons decoy agents; only the real ones hurt, and an enrage timer runs | Rewards target-switching and high DPS; punishes low damage |
 

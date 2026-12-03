@@ -21,5 +21,5 @@ Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates 
 ## M1 content (from spec 001)
 - **Classes:** Enforcer, Confessor and Infiltrator at the start; Diplomat, Tracker, Quartermaster, Chemist, Blackmailer and Chameleon unlockable (`docs/RESEARCH.md` section 4).
 - **Build:** one talent point per level from 2 into three trees of ten talents with a capstone; a new skill choice at even levels, six skills slotted (0017); behaviour rules (0016); eight gear slots in four rarities.
-- **Operation:** Casino, Embassy Ball and Mountain Base; four bosses (The Dancer, The Gentleman Traitor, Ace of Spies, The Phantom Network); Heat rises after each operation (0019).
+- **Operation:** Casino, Embassy Ball and Mountain Base, each a mission of several trash fights and a boss; four bosses (The Dancer, The Gentleman Traitor, Ace of Spies, The Phantom Network), each testing the team differently, including a healing debuff (Poisoned Toast) that pressures tank and healer; Heat rises after each operation (0019).
 - **Understanding fights:** rule captions, fight log, after-action report with key moments, death recap.
