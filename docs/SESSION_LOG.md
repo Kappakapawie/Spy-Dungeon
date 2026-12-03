@@ -2,6 +2,12 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-03 (session 4)
+- **Done:** Spec 001 approved; decisions 0016-0022 logged; 12 tickets written. Ticket 01 (project skeleton) built and verified on the creator's PC: tests pass, title screen renders, pushed to GitHub from the PC.
+- **Next:** Ticket 02, the combat simulation core.
+- **Blockers:** None.
+- **Spec status:** 001 approved; ticket 01 done, 02-12 ready.
+
 ## 2026-12-03 (session 3)
 - **Done:** Phase 1 research (`docs/RESEARCH.md`): the nine classes, the dungeon experience, watchable auto-combat, spy classes, bosses, comic look. Wrote the M1 spec `docs/specs/001-m1-beta.md` with two test seams (encounter simulation, run state machine) and a balance harness.
 - **Next:** Creator approves the spec (1.6), then tickets (1.7) and the one-time Godot setup (2.0).

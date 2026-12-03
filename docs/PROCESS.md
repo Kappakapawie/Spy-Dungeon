@@ -34,12 +34,12 @@ You're only needed at the 🗣 steps.
 ## Phase 2: Build M1, the playable beta 🔨
 Each slice ends with something that runs and has tests. Slices are built in this order; each has a ticket in `docs/specs/001-m1-beta/`.
 
-**Testing happens on your PC.** Before every test session Claude sends you a warning and waits for your OK, then uses your screen to update your local copy, run the tests and watch the game, and pushes to GitHub (decision 0021).
+**Testing happens on your PC.** Before every test session Claude sends you a warning and waits for your OK, then opens a script from File Explorer on your screen. The script updates your local copy, runs the tests, pushes to GitHub if they pass, and saves frames of the game as images for Claude to check (decision 0021).
 
 | # | Slice | What you'll be able to see | Status |
 |---|-------|-----------------------------|--------|
 | 2.0 | 🗣 **One-time setup:** you put Godot 4.7.2 for Windows in `C:\Claude\Godot` | — | ✅ |
-| 2.1 | Godot project skeleton, headless test runner, Windows export | An empty game window opens | 🔨 |
+| 2.1 | Godot project skeleton, headless test runner, Windows export | An empty game window opens | ✅ |
 | 2.2 | Combat simulation core: stats, abilities, cooldowns, threat, healing, AI targeting, seeded replays | Tests only | ⬜ |
 | 2.3 | **First playable:** one room, five placeholder agents (tank, healer, 3 DPS) against one pack, top-down view, speed control | Watch a fight play out | ⬜ |
 | 2.4 | 🗣 **You play it once:** does watching feel right? (Goal G1) | — | ⬜ |
