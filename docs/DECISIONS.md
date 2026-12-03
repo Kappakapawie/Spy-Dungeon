@@ -76,3 +76,6 @@ A skill named in a behaviour rule is used only when that rule fires; unruled ski
 
 ## 0025: Starting class numbers
 Enforcer, Confessor and Infiltrator follow vanilla's Warrior, Priest and Rogue: adrenaline from hitting and being hit, mana that regenerates after 5 seconds of not spending, focus plus setups. Talents are one point each, two per tier, five tiers; tier N needs 2 x (N-1) points in its tree, and the tier-5 capstone grants a skill. Stats grow 8% per level. All numbers are starting points for tuning (ticket 12).
+
+## 0026: Tune fights with the balance probe, aiming for close calls
+The demo fight's enemy damage is set from a probe that plays 20 seeded fights per strength, aiming for someone going down in about a quarter of fights while the team still wins. The probe showed a cliff (no downs up to 2.7x, downs in most fights from 2.8x): outcomes swing on whether the healer keeps up, so small build differences will matter. Ticket 12 revisits this with full runs.

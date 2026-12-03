@@ -35,7 +35,7 @@ func test_the_player_agent_follows_its_rules() -> void:
 ## so the default can be tuned (wins, fights where someone went down, length).
 func test_balance_probe() -> void:
 	var lines: Array[String] = []
-	for difficulty in [2.5, 2.6, 2.7, 2.8, 2.9, 3.0]:
+	for difficulty in [2.5, FirstPlayable.DIFFICULTY, 3.0]:
 		var wins := 0
 		var fights_with_downs := 0
 		var seconds := 0.0

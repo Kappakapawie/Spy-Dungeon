@@ -10,8 +10,10 @@ const PLAYER_ID := "knife"
 const TEAM_LEVEL := 3
 
 
-## Multiplies enemy damage; 1.0 is the tuned default.
-const DIFFICULTY := 1.0
+## Multiplies enemy damage. Tuned with the balance probe: below 2.7 nobody
+## ever goes down; at 2.8 someone goes down in 12 of 20 fights. 2.75 aims for
+## roughly a quarter of fights with a close call, while the team still wins.
+const DIFFICULTY := 2.75
 
 
 static func setup(difficulty: float = DIFFICULTY) -> Dictionary:
