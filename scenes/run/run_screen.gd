@@ -13,6 +13,11 @@ const BAD := Color("ff6b5b")
 ## Set by the main menu before switching here: continue the saved run.
 static var resume := false
 
+## Autopilot (command line "--auto=<class>"): plays a whole run with simple
+## choices, for screen captures and balance checks. Empty when a person plays.
+var auto_class := ""
+const AUTO_DELAY := 1.5
+
 var run: RunState
 ## Items found during the current mission, shown together at its debrief.
 var mission_loot: Array = []
@@ -28,6 +33,9 @@ func _ready() -> void:
 	_layer = Control.new()
 	_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_layer)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--auto="):
+			auto_class = arg.get_slice("=", 1)
 	if resume and SaveGame.has_save():
 		run = SaveGame.load_run()
 	resume = false
@@ -67,6 +75,8 @@ func show_recruit() -> void:
 		b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(recruit.bind(class_id))
 		column.add_child(b)
+	if auto_class != "":
+		_auto(recruit.bind(auto_class))
 
 
 func recruit(class_id: String) -> void:
@@ -103,6 +113,8 @@ func show_briefing() -> void:
 	start.add_theme_font_size_override("font_size", 24)
 	start.pressed.connect(_on_start_mission)
 	column.add_child(start)
+	if auto_class != "":
+		_auto(_on_start_mission)
 
 
 func _on_start_mission() -> void:
@@ -139,6 +151,8 @@ func _on_fight_finished(enc: Encounter) -> void:
 	panel.position = Vector2(310, 60)
 	panel.finished.connect(_after_report.bind(report))
 	_layer.add_child(panel)
+	if auto_class != "":
+		_auto(_after_report.bind(report))
 
 
 func _after_report(report: Dictionary) -> void:
@@ -156,6 +170,9 @@ func _show_level_up(report: Dictionary) -> void:
 	panel.position = Vector2(100, 60)
 	panel.finished.connect(_on_level_up_done.bind(report))
 	_layer.add_child(panel)
+	if auto_class != "":
+		_auto_choose(panel)
+		_auto(_on_level_up_done.bind(report))
 
 
 func _on_level_up_done(report: Dictionary) -> void:
@@ -176,6 +193,12 @@ func _show_debrief() -> void:
 	panel.position = Vector2(210, 60)
 	panel.finished.connect(_on_debrief_done)
 	_layer.add_child(panel)
+	if auto_class != "":
+		for item in mission_loot:
+			if run.player.bag.has(item) and run.player.upgrade_score(item) > 0.0:
+				run.player.equip(str(item["id"]))
+		panel.refresh()
+		_auto(_on_debrief_done)
 
 
 func _on_debrief_done() -> void:
@@ -214,6 +237,29 @@ func show_death() -> void:
 
 
 # --- Helpers ------------------------------------------------------------------
+
+## Calls a step after a short pause, so captures show each screen.
+func _auto(step: Callable) -> void:
+	await get_tree().create_timer(AUTO_DELAY).timeout
+	if is_inside_tree():
+		step.call()
+
+
+## Simple autopilot choices: the first talents that can be taken, the first
+## skill on offer.
+func _auto_choose(panel: LevelUpPanel) -> void:
+	var p := run.player
+	while not p.skill_offers.is_empty():
+		p.choose_skill(str(p.current_offer()[0]))
+	var kit := ClassKits.kit(p.class_id)
+	var guard := 0
+	while p.talent_points > 0 and guard < 100:
+		guard += 1
+		for tree in kit["trees"]:
+			for t in tree["talents"]:
+				if p.talent_points > 0 and p.can_take_talent(str(t["id"])):
+					p.take_talent(str(t["id"]))
+	panel.refresh()
 
 func _column(at: Vector2, width: float) -> VBoxContainer:
 	var column := VBoxContainer.new()
