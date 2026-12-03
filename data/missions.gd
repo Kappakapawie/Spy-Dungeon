@@ -1,12 +1,12 @@
 class_name Missions
 extends RefCounted
-## The operation: three lairs, each a mission of four trash fights and a boss.
+## The three lairs, one per operation (spec 002): each sets the scene and the
+## enemies of its operation map's nodes and has the boss at the map's end.
 ## The Mountain Base ends with a second boss, the final one.
 ## Every lair has its own bruiser, gunman and specialist; the specialist is
 ## the one to answer (an interruptible heal, a poison to purge), so packs list
 ## him first and the team kills him first.
 
-const TRASH_PER_MISSION := 4
 ## Enemy health and damage grow by this much per Heat level.
 const HEAT_STEP := 0.15
 ## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
@@ -18,6 +18,10 @@ static var trash_difficulty := 1.35
 ## Trash health multiplier: packs took about 15 s of watching; spec 002 wants
 ## trash "fairly quick", 10-15 s, so 0.8 aims for about 12 s.
 const TRASH_HEALTH := 0.8
+## Elite hunter teams: four enemies instead of three, each this much tougher
+## and harder-hitting (about 1.6x a pack's health and 1.5x its damage).
+const ELITE_HEALTH := 1.2
+const ELITE_DAMAGE := 1.15
 
 
 static func lairs() -> Array:
@@ -38,22 +42,29 @@ static func lair(index: int) -> Dictionary:
 	return lairs()[index % lairs().size()]
 
 
-static func fight_count(index: int) -> int:
-	return TRASH_PER_MISSION + (lair(index)["bosses"] as Array).size()
+## A trash pack for one fight of a Mission node. Level matches the team;
+## Heat makes them tougher.
+static func trash(index: int, pack_index: int, level: int, heat: int) -> Array:
+	return _heated(_pack(lair(index), pack_index, level), heat)
 
 
-static func is_boss_fight(index: int, fight_index: int) -> bool:
-	return fight_index >= TRASH_PER_MISSION
-
-
-## Enemies for one fight. Level matches the team; Heat makes them tougher.
-static func enemies(index: int, fight_index: int, level: int, heat: int) -> Array:
+## An Elite node: a hunter team of four, tougher and harder-hitting than a
+## pack (ticket 002/02's comments have the maths).
+static func elite(index: int, level: int, heat: int) -> Array:
 	var l := lair(index)
-	var found: Array = []
-	if is_boss_fight(index, fight_index):
-		found = Bosses.enemies_of(str(l["bosses"][fight_index - TRASH_PER_MISSION]), level)
-	else:
-		found = _pack(l, fight_index, level)
+	var team := _pack(l, 0, level, ["specialist", "bruiser", "gunman", "bruiser"], ELITE_DAMAGE)
+	for e in team:
+		e["max_health"] = float(e["max_health"]) * ELITE_HEALTH
+		e["name"] = "Hunter " + str(e["name"])
+	return _heated(team, heat)
+
+
+## One of the lair's bosses (the Mountain Base has two, fought in a row).
+static func boss(index: int, slot: int, level: int, heat: int) -> Array:
+	return _heated(Bosses.enemies_of(str(lair(index)["bosses"][slot]), level), heat)
+
+
+static func _heated(found: Array, heat: int) -> Array:
 	var heat_scale := 1.0 + HEAT_STEP * heat
 	for e in found:
 		e["max_health"] = float(e["max_health"]) * heat_scale
@@ -77,14 +88,15 @@ static func _heat_abilities(abilities: Array, heat_scale: float) -> void:
 
 
 ## Four pack shapes per mission; the specialist (when present) leads.
-static func _pack(l: Dictionary, fight_index: int, level: int) -> Array:
+static func _pack(l: Dictionary, pack_index: int, level: int, shape: Array = [], damage: float = 1.0) -> Array:
 	var shapes := [
 		["specialist", "bruiser", "gunman"],
 		["bruiser", "bruiser", "gunman"],
 		["specialist", "gunman", "gunman"],
 		["specialist", "bruiser", "bruiser"],
 	]
-	var shape: Array = shapes[fight_index % shapes.size()]
+	if shape.is_empty():
+		shape = shapes[pack_index % shapes.size()]
 	var scale := (1.0 + AgentBuilder.LEVEL_GROWTH * (level - 1)) / (1.0 + AgentBuilder.LEVEL_GROWTH * (FirstPlayable.TEAM_LEVEL - 1))
 	var pack: Array = []
 	for i in shape.size():
@@ -92,16 +104,16 @@ static func _pack(l: Dictionary, fight_index: int, level: int) -> Array:
 		e["max_health"] = float(e["max_health"]) * scale * TRASH_HEALTH
 		for ability in e["abilities"]:
 			if ability.get("effect", "damage") == "damage":
-				ability["amount"] = float(ability["amount"]) * scale * trash_difficulty
+				ability["amount"] = float(ability["amount"]) * scale * trash_difficulty * damage
 			if ability.has("apply") and ability["apply"].get("kind", "") == "dot":
-				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * scale * trash_difficulty
+				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * scale * trash_difficulty * damage
 		pack.append(e)
 	return pack
 
 
 static func _archetype(l: Dictionary, kind: String, slot: int) -> Dictionary:
-	var spots: Array[Vector2] = [Vector2(4.0, 6.0), Vector2(0.0, 0.0), Vector2(4.0, -6.0)]
-	var spot: Vector2 = spots[slot % 3]
+	var spots: Array[Vector2] = [Vector2(4.0, 6.0), Vector2(0.0, 0.0), Vector2(4.0, -6.0), Vector2(8.0, 0.0)]
+	var spot: Vector2 = spots[slot % spots.size()]
 	var base := {"team": "enemies", "x": spot.x, "y": spot.y}
 	match kind:
 		"bruiser":

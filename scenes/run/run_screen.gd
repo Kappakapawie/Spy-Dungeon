@@ -1,8 +1,9 @@
 class_name RunScreen
 extends Control
-## One run, start to finish: recruit an agent, read the briefing, play each
-## mission fight by fight (after-action report and level-ups between fights,
-## a debrief at the end of each mission), until the agent dies.
+## One run, start to finish: recruit an agent, read the briefing, pick a
+## route across each operation map node by node (fights with a card or an
+## after-action report and level-ups between them; Safehouse, Fence and Intel
+## screens), a debrief after each boss, until the agent dies.
 ## The run is saved after every step, so the game can be closed any time.
 
 const FIGHT_SCENE := "res://scenes/fight/fight_view.tscn"
@@ -61,6 +62,8 @@ func _ready() -> void:
 		show_recruit()
 	elif run.phase == RunState.Phase.MISSION:
 		play_next_fight()
+	elif run.phase == RunState.Phase.MAP:
+		show_map()
 	elif run.phase == RunState.Phase.DEAD:
 		show_death()
 	else:
@@ -115,13 +118,10 @@ func show_briefing() -> void:
 	_clear()
 	var column := _column(Vector2(360, 100), 1200)
 	column.add_child(_label("Briefing", 44, ACCENT))
-	column.add_child(_label("Operation %d  ·  Heat %d  ·  Mission %d of %d: %s" % [
-		run.operation, run.heat, run.mission_index + 1, RunState.MISSIONS_PER_OPERATION, run.mission_name()], 24, Color.WHITE))
-	var lair := Missions.lair(run.mission_index)
-	var bosses: PackedStringArray = []
-	for b in lair["bosses"]:
-		bosses.append(str(Bosses.names().get(b, b)))
-	column.add_child(_label("Four Syndicate packs, then %s." % " and ".join(bosses), 20, Color.WHITE))
+	column.add_child(_label("Operation %d of %d  ·  Heat %d  ·  %s" % [
+		run.operation, RunState.OPERATIONS, run.heat, run.mission_name()], 24, Color.WHITE))
+	var lair := Missions.lair((run.operation - 1) % Missions.lairs().size())
+	column.add_child(_label("Pick your route across the lair: missions, elites, safehouses, the fence and intel. A Syndicate lieutenant waits at the end; Intel can tell you who.", 20, Color.WHITE))
 	var portrait := ComicPortrait.new(run.player.class_id, run.codename, MapArt.for_map(str(lair["id"])).accent)
 	portrait.position = Vector2(1520, 110)
 	_layer.add_child(portrait)
@@ -135,7 +135,7 @@ func show_briefing() -> void:
 	if roles.size() > 1:
 		var role_row := HBoxContainer.new()
 		role_row.add_theme_constant_override("separation", 12)
-		role_row.add_child(_label("Your role this mission:", 20, Color.WHITE))
+		role_row.add_child(_label("Your role this operation:", 20, Color.WHITE))
 		for role in roles:
 			var b := Button.new()
 			b.text = _role_name(str(role))
@@ -148,7 +148,7 @@ func show_briefing() -> void:
 	if not run.fallen_teammates.is_empty():
 		column.add_child(_label("Lost so far: " + ", ".join(PackedStringArray(run.fallen_teammates)), 18, BAD))
 	var start := Button.new()
-	start.text = "Start the mission"
+	start.text = "Go in"
 	start.custom_minimum_size = Vector2(320, 56)
 	start.add_theme_font_size_override("font_size", 24)
 	start.pressed.connect(_on_start_mission)
@@ -168,10 +168,115 @@ func _role_name(role: String) -> String:
 
 
 func _on_start_mission() -> void:
-	run.begin_mission()
+	run.begin_operation()
 	mission_loot.clear()
 	_save()
-	play_next_fight()
+	show_map()
+
+
+# --- The operation map ----------------------------------------------------------
+
+func show_map() -> void:
+	_clear()
+	var column := _column(Vector2(60, 40), 1800)
+	column.add_child(_label("Operation %d  ·  Heat %d  ·  %s  ·  %d credits" % [
+		run.operation, run.heat, run.mission_name(), run.credits], 36, ACCENT))
+	column.add_child(_label(_team_line(), 20, Color.WHITE))
+	var panel := MapPanel.new(run)
+	panel.node_chosen.connect(_on_node_chosen)
+	_layer.add_child(panel)
+	if auto_class != "":
+		var options := run.choices()
+		if not options.is_empty():
+			_auto(_on_node_chosen.bind(Autopilot.pick_node(run, options)))
+
+
+func _team_line() -> String:
+	var parts: PackedStringArray = []
+	var members: Array = [{"id": RunState.PLAYER_ID, "name": run.codename}]
+	members.append_array(run.teammates)
+	for m in members:
+		var state: Dictionary = run.team_state.get(str(m["id"]), {})
+		if bool(state.get("downed", false)):
+			parts.append("%s DOWN" % str(m["name"]))
+		else:
+			parts.append("%s %d%%" % [str(m["name"]), roundi(float(state.get("health_fraction", 1.0)) * 100.0)])
+	return "Team:  " + "  ·  ".join(parts)
+
+
+func _on_node_chosen(node_id: String) -> void:
+	if not run.choose_node(node_id):
+		return
+	_arrive(run.op_map.node(node_id), {})
+
+
+## Enters any node, reachable or not (tests use it to open a node's screen).
+func _enter(node_id: String) -> void:
+	_arrive(run.op_map.node(node_id), run.enter_node(node_id))
+
+
+func _arrive(n: Dictionary, result: Dictionary) -> void:
+	_save()
+	match str(n["type"]):
+		"safehouse":
+			_show_safehouse(result)
+		"fence":
+			_show_fence()
+		"intel":
+			_show_intel(result)
+		_:
+			play_next_fight()
+
+
+func _show_safehouse(result: Dictionary) -> void:
+	_clear()
+	var column := _column(Vector2(210, 30), 1500)
+	var revived: Array = result.get("revived", [])
+	var line := "Safehouse: the team is fully rested."
+	if not revived.is_empty():
+		line += " Back on their feet: " + ", ".join(PackedStringArray(revived)) + "."
+	column.add_child(_label(line, 28, ACCENT))
+	var panel := DebriefPanel.new(run.player, mission_loot)
+	panel.name = "DebriefPanel"
+	panel.finished.connect(func() -> void:
+		mission_loot.clear()
+		_save()
+		show_map())
+	column.add_child(panel)
+	if auto_class != "":
+		_auto(func() -> void: panel.finished.emit())
+
+
+func _show_fence() -> void:
+	_clear()
+	var panel := FencePanel.new(run)
+	panel.position = Vector2(210, 60)
+	panel.finished.connect(func() -> void:
+		_save()
+		show_map())
+	_layer.add_child(panel)
+	if auto_class != "":
+		Autopilot.shop(run)
+		panel.refresh()
+		_auto(func() -> void: panel.finished.emit())
+
+
+func _show_intel(result: Dictionary) -> void:
+	_clear()
+	var column := _column(Vector2(360, 200), 1200)
+	column.add_child(_label("Intel", 44, ACCENT))
+	var bosses: Array = result.get("bosses", [])
+	column.add_child(_label("Waiting at the end: " + " and ".join(PackedStringArray(bosses)) + ".", 26, Color.WHITE))
+	var revealed: Array = result.get("revealed", [])
+	var nodes := revealed.filter(func(id): return id != "boss").size()
+	column.add_child(_label("Every node on the map is now marked (%d were hidden)." % nodes, 20, Color.WHITE))
+	var back := Button.new()
+	back.text = "Back to the map"
+	back.custom_minimum_size = Vector2(260, 52)
+	back.pressed.connect(show_map)
+	column.add_child(back)
+	if auto_class != "":
+		_auto(show_map)
 
 
 # --- Fights -------------------------------------------------------------------
@@ -184,11 +289,13 @@ func play_next_fight() -> void:
 	view.rng_seed = run.fight_seed()
 	view.player_id = RunState.PLAYER_ID
 	view.progress = run.player
-	var label := run.mission_name() + ", fight %d of %d" % [run.fight_index + 1, run.fights_in_mission()]
+	var label := run.mission_name() + "  ·  Mission, fight %d of %d" % [run.fight_index + 1, run.fights_in_mission()]
 	if run.is_boss_fight():
 		label = str(Bosses.names().get(run.boss_id(), "Boss")) + "  ·  " + run.mission_name()
+	elif run.node_type() == "elite":
+		label = "Hunter team  ·  " + run.mission_name()
 	view.run_title = label
-	view.map_id = str(Missions.lair(run.mission_index)["id"])
+	view.map_id = str(Missions.lair(run.lair_index)["id"])
 	view.fight_finished.connect(_on_fight_finished)
 	_layer.add_child(view)
 
@@ -220,7 +327,7 @@ func _show_card(report: Dictionary) -> void:
 	card.add_child(column)
 	var summary: Dictionary = report["summary"]
 	column.add_child(_label("FIGHT WON  ·  fight %d of %d" % [int(report["fight"]), int(report["fights"])], 34, ACCENT))
-	var line := "+%d XP" % int(report["xp"])
+	var line := "+%d XP  ·  +%d credits" % [int(report["xp"]), int(report["credits"])]
 	if not (report["loot"] as Array).is_empty():
 		line += "  ·  %d item%s found" % [(report["loot"] as Array).size(), "" if (report["loot"] as Array).size() == 1 else "s"]
 	line += "  ·  %.0f s" % float(summary.get("seconds", 0.0))
@@ -260,8 +367,10 @@ func _on_level_up_done(report: Dictionary) -> void:
 
 
 func _continue_mission(report: Dictionary) -> void:
-	if bool(report["mission_complete"]):
+	if bool(report["operation_complete"]):
 		_show_debrief()
+	elif bool(report["node_complete"]):
+		show_map()
 	else:
 		play_next_fight()
 
@@ -299,7 +408,7 @@ func show_death() -> void:
 	var kit := ClassKits.kit(run.player.class_id)
 	column.add_child(_label("%s, level %d  ·  %s  ·  %s" % [str(kit["name"]), run.player.level,
 		str(run.death.get("cause", "")), str(run.death.get("where", ""))], 22, Color.WHITE))
-	column.add_child(_label("Operation %d  ·  Heat %d  ·  %d fights won  ·  %d missions  ·  %d kills  ·  %s in the field" % [
+	column.add_child(_label("Operation %d  ·  Heat %d  ·  %d fights won  ·  %d nodes cleared  ·  %d kills  ·  %s in the field" % [
 		run.operation, run.heat, run.fights_won, run.missions_won, run.kills,
 		FightLog.timestamp(roundi(run.game_seconds * Encounter.TICKS_PER_SECOND))], 20, Color.WHITE))
 	var recap: Dictionary = run.death.get("recap", {})

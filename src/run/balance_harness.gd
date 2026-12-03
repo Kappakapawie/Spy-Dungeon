@@ -5,8 +5,12 @@ extends RefCounted
 
 ## Seconds a player spends on screens between fights (reports, choices).
 const SCREEN_SECONDS_PER_FIGHT := 12.0
-## Seconds on the briefing and debrief per mission.
+## Seconds on the briefing, map and debrief per fight node.
 const SCREEN_SECONDS_PER_MISSION := 40.0
+## A typical route through an operation map: about five trash fights and one
+## elite before the boss (used to level the team for boss_fight).
+const ROUTE_TRASH_FIGHTS := 5
+const ROUTE_ELITES := 1
 ## The default watching speed.
 const WATCH_SPEED := 2.0
 
@@ -20,7 +24,12 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 	var boss_fights := {}
 	while run.phase != RunState.Phase.DEAD and fights < max_fights:
 		if run.phase == RunState.Phase.BRIEFING:
-			run.begin_mission()
+			run.begin_operation()
+			continue
+		if run.phase == RunState.Phase.MAP:
+			if not Autopilot.travel(run):
+				break
+			continue
 		var boss := run.boss_id() if run.is_boss_fight() else ""
 		var enc := Encounter.new(run.next_fight_setup(), run.fight_seed())
 		enc.run(300.0)
@@ -63,16 +72,18 @@ static func boss_fight(boss_id: String, run_seed: int, class_id: String = "infil
 		if bosses.has(boss_id):
 			lair_index = i
 			boss_slot = bosses.find(boss_id)
+	var route_xp := ROUTE_TRASH_FIGHTS * 3 * RunState.TRASH_XP + roundi(ROUTE_ELITES * 4 * RunState.TRASH_XP * RunState.ELITE_XP)
 	var xp := 0
 	for i in lair_index:
-		xp += Missions.TRASH_PER_MISSION * 3 * RunState.TRASH_XP
-		xp += (Missions.lairs()[i]["bosses"] as Array).size() * (RunState.TRASH_XP + RunState.BOSS_XP)
-	xp += Missions.TRASH_PER_MISSION * 3 * RunState.TRASH_XP + boss_slot * (RunState.TRASH_XP + RunState.BOSS_XP)
+		xp += route_xp + (Missions.lairs()[i]["bosses"] as Array).size() * (RunState.TRASH_XP + RunState.BOSS_XP)
+	xp += route_xp + boss_slot * (RunState.TRASH_XP + RunState.BOSS_XP)
 	run.player.gain_xp(xp)
 	Autopilot.choose(run.player)
-	run.mission_index = lair_index
-	run.begin_mission()
-	run.fight_index = Missions.TRASH_PER_MISSION + boss_slot
+	run.operation = lair_index + 1
+	run.heat = lair_index
+	run.begin_operation()
+	run.enter_node("boss")
+	run.fight_index = boss_slot
 	var enc := Encounter.new(run.next_fight_setup(), run.fight_seed())
 	enc.run(400.0)
 	return {"seconds": enc.time() / WATCH_SPEED, "won": enc.outcome == Encounter.Outcome.VICTORY,

@@ -12,7 +12,10 @@ const DROPS_PER_KILL := 2
 ## Ace 15 s, Phantom 16 s. Health scales fight time about linearly on a single
 ## target; the Traitor's Old Boys add time of their own, and the Phantom must
 ## die before its two-minute enrage (about 100 s of fight time).
-const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.7, "ace_of_spies": 3.5, "phantom_network": 2.3}
+## Since ticket 002/02 Heat rises every operation (+15% health each), so the
+## Embassy boss meets Heat 1 and the Mountain bosses Heat 2: their numbers are
+## the old ones divided by 1.15 and 1.3, giving the same lengths in a run.
+const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.35, "ace_of_spies": 2.7, "phantom_network": 1.77}
 ## Boss damage multiplier. A fight four times longer has to be sustainable:
 ## steady boss damage must stay under what the healer can keep up with, so the
 ## mechanics (Charm, Toast, burning ground, decoys, enrage) are what kill.

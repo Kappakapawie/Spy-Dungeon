@@ -30,10 +30,14 @@ func test_recruiting_starts_a_saved_run_at_the_briefing() -> void:
 	assert_true(SaveGame.has_save(), "the run is saved")
 
 
-func test_starting_a_mission_opens_the_first_fight() -> void:
+func test_choosing_a_mission_on_the_map_opens_the_first_fight() -> void:
 	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
 	screen.recruit("infiltrator")
 	screen._on_start_mission()
+	for n in screen.run.op_map.rows[0]:
+		if n["type"] == "mission":
+			screen._on_node_chosen(str(n["id"]))
+			break
 	await wait_frames(2)
 	var view: FightView = null
 	for child in screen._layer.get_children():
@@ -47,7 +51,11 @@ func test_starting_a_mission_opens_the_first_fight() -> void:
 func test_a_finished_fight_shows_the_after_action_report() -> void:
 	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
 	screen.recruit("infiltrator")
-	screen.run.begin_mission()
+	screen.run.begin_operation()
+	for n in screen.run.op_map.rows[0]:
+		if n["type"] == "mission":
+			screen.run.choose_node(str(n["id"]))
+			break
 	var setup := screen.run.next_fight_setup()
 	for u in setup["units"]:
 		if u["team"] == "enemies":

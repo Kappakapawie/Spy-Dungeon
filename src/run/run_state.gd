@@ -2,19 +2,32 @@ class_name RunState
 extends RefCounted
 ## One agent's run, from recruitment to death. Holds everything between fights
 ## and turns each finished fight into its consequences: experience, loot,
-## rests, deaths, missions and operations (ticket 08).
+## credits, rests, deaths and operations (ticket 08, spec 002).
 ##
-## Flow: start() -> BRIEFING -> begin_mission() -> MISSION: next_fight_setup(),
-## play it, resolve_fight() ... until the mission ends -> BRIEFING for the next
-## mission, or DEAD when the player's agent dies.
+## Flow: start() -> BRIEFING -> begin_operation() -> MAP: choose_node() ->
+## a fight node (Mission, Elite, the boss) is MISSION: next_fight_setup(), play
+## it, resolve_fight() ... until the node's fights are done -> MAP again.
+## Safehouse, Fence and Intel take effect at once and stay on the MAP.
+## Beating the boss ends the operation -> BRIEFING for the next one, or DEAD
+## when the player's agent dies.
 
-enum Phase { BRIEFING, MISSION, DEAD }
+## MAP is last so phases saved as numbers by older versions keep their meaning.
+enum Phase { BRIEFING, MISSION, DEAD, MAP }
 
 const PLAYER_ID := "player"
 const TRASH_XP := 100
 const BOSS_XP := 500
 const DROP_CHANCE := 0.4
-const MISSIONS_PER_OPERATION := 3
+## Elites give this much more experience per kill.
+const ELITE_XP := 1.5
+## Credits for winning a fight (after Slay the Spire's 10-20 gold a fight,
+## 25-35 an elite, about 100 a boss; see ticket 002/02's comments).
+const TRASH_CREDITS := 15
+const ELITE_CREDITS := 35
+const BOSS_CREDITS := 100
+## Operations in a run before Heat keeps climbing (ticket 05 adds the win).
+const OPERATIONS := 3
+const SAVE_VERSION := 2
 const TEAM_ROLES: Array[String] = ["tank", "healer", "dps", "dps", "dps"]
 ## Classes AI teammates are drawn from for each role (any of the nine, story 8).
 const ROLE_CLASSES := {
@@ -43,10 +56,17 @@ var team_state: Dictionary = {}
 var phase: Phase = Phase.BRIEFING
 var operation: int = 1
 var heat: int = 0
-var mission_index: int = 0
+## The lair of the current operation (0 Casino, 1 Embassy, 2 Mountain Base).
+var lair_index: int = 0
+var op_map: OperationMap
+## Fight number inside the current node.
 var fight_index: int = 0
 var fights_won: int = 0
+## Fight nodes (Missions, Elites, bosses) cleared.
 var missions_won: int = 0
+var credits: int = 0
+## What the Fence on the current node offers.
+var fence_stock: Array = []
 var kills: int = 0
 var game_seconds: float = 0.0
 var fallen_teammates: Array = []
@@ -71,21 +91,35 @@ static func start(class_id: String, role: String = "", run_seed: int = 1, legacy
 # --- Where we are -------------------------------------------------------------
 
 func mission_name() -> String:
-	return str(Missions.lair(mission_index)["name"])
+	return str(Missions.lair(lair_index)["name"])
+
+
+## The node the team is at (or {} before the first choice).
+func current_node() -> Dictionary:
+	return {} if op_map == null else op_map.position()
+
+
+func node_type() -> String:
+	return str(current_node().get("type", ""))
 
 
 func fights_in_mission() -> int:
-	return Missions.fight_count(mission_index)
+	return int(current_node().get("fights", 0))
 
 
 func is_boss_fight() -> bool:
-	return Missions.is_boss_fight(mission_index, fight_index)
+	return node_type() == "boss"
 
 
 func boss_id() -> String:
 	if not is_boss_fight():
 		return ""
-	return str(Missions.lair(mission_index)["bosses"][fight_index - Missions.TRASH_PER_MISSION])
+	return str(Missions.lair(lair_index)["bosses"][mini(fight_index, fights_in_mission() - 1)])
+
+
+## The nodes the team can move to next.
+func choices() -> Array:
+	return [] if op_map == null or phase != Phase.MAP else op_map.choices()
 
 
 ## Roughly how long the run took for a person watching at 2x speed, with
@@ -96,18 +130,96 @@ func estimated_minutes() -> float:
 
 
 func fight_seed() -> int:
-	return absi(hash([rng_seed, operation, mission_index, fight_index]))
+	return absi(hash([rng_seed, operation, str(current_node().get("id", "")), fight_index]))
 
 
 # --- Flow ---------------------------------------------------------------------
 
-## Starts the current mission: everyone fresh, fallen teammates replaced.
-func begin_mission() -> void:
-	phase = Phase.MISSION
+## Starts the current operation: a fresh map, everyone fresh, fallen
+## teammates replaced.
+func begin_operation() -> void:
+	lair_index = (operation - 1) % Missions.lairs().size()
+	op_map = OperationMap.generate(absi(hash([rng_seed, operation])), lair_index)
+	phase = Phase.MAP
 	fight_index = 0
+	fence_stock.clear()
 	team_state.clear()
 	_player_recap = {}
 	_fill_team()
+
+
+## Moves to one of the nodes on offer. False if it isn't one of them.
+func choose_node(node_id: String) -> bool:
+	if phase != Phase.MAP:
+		return false
+	for n in choices():
+		if n["id"] == node_id:
+			enter_node(node_id)
+			return true
+	return false
+
+
+## Moves to a node and applies it; no check that it can be reached (tests and
+## the balance harness use this to jump ahead). Returns what happened:
+## {type, revived (Safehouse), bosses (Intel), revealed (Intel)}.
+func enter_node(node_id: String) -> Dictionary:
+	var n := op_map.node(node_id)
+	op_map.route.append(node_id)
+	fight_index = 0
+	fence_stock.clear()
+	var result := {"type": str(n["type"])}
+	match str(n["type"]):
+		"mission", "elite", "boss":
+			phase = Phase.MISSION
+		"safehouse":
+			phase = Phase.MAP
+			result["revived"] = _full_rest()
+		"fence":
+			phase = Phase.MAP
+			var rng := RandomNumberGenerator.new()
+			rng.seed = fight_seed()
+			fence_stock = Fence.stock(rng, player.level + heat)
+		"intel":
+			phase = Phase.MAP
+			result["revealed"] = op_map.reveal_all()
+			var names: Array = []
+			for b in Missions.lair(lair_index)["bosses"]:
+				names.append(str(Bosses.names().get(b, b)))
+			result["bosses"] = names
+	return result
+
+
+## Safehouse: full health and mana, and the downed get back up.
+func _full_rest() -> Array:
+	var revived: Array = []
+	if bool(team_state.get(PLAYER_ID, {}).get("downed", false)):
+		revived.append(codename)
+	for mate in teammates:
+		if bool(team_state.get(str(mate["id"]), {}).get("downed", false)):
+			revived.append(str(mate["name"]))
+	team_state.clear()
+	return revived
+
+
+## Buys an item from the Fence. False if it isn't on sale or costs too much.
+func buy(item_id: String) -> bool:
+	for item in fence_stock:
+		if str(item["id"]) == item_id and credits >= Fence.price(item):
+			credits -= Fence.price(item)
+			fence_stock.erase(item)
+			player.pick_up(item)
+			return true
+	return false
+
+
+## Sells an item from the bag (not worn gear) to the Fence.
+func sell(item_id: String) -> bool:
+	for item in player.bag:
+		if str(item["id"]) == item_id:
+			player.bag.erase(item)
+			credits += Fence.sell_price(item)
+			return true
+	return false
 
 
 ## The Encounter setup for the next fight, with health and mana carried over.
@@ -127,7 +239,15 @@ func next_fight_setup() -> Dictionary:
 	for mate in teammates:
 		if mate["role"] == "tank":
 			tank_id = str(mate["id"])
-	var enemies := Missions.enemies(mission_index, fight_index, level, heat)
+	var enemies: Array
+	match node_type():
+		"boss":
+			enemies = Missions.boss(lair_index, fight_index, level, heat)
+		"elite":
+			enemies = Missions.elite(lair_index, level, heat)
+		_:
+			var pack := int(current_node().get("row", 0)) + int(current_node().get("col", 0)) + fight_index
+			enemies = Missions.trash(lair_index, pack, level, heat)
 	var threat := {}
 	var targets := {}
 	if tank_id != "" and not bool(team_state.get(tank_id, {}).get("downed", false)):
@@ -139,15 +259,16 @@ func next_fight_setup() -> Dictionary:
 
 
 ## Applies a finished fight. Returns a report for the screens:
-## {outcome, summary, xp, levels, loot, revived, fallen, mission_complete,
-##  operation_complete, run_over}
+## {outcome, summary, xp, levels, loot, credits, revived, fallen,
+##  node_complete, operation_complete, run_over, notable}
 func resolve_fight(enc: Encounter) -> Dictionary:
 	var report := {"outcome": enc.outcome, "summary": FightReport.summarize(enc, PLAYER_ID),
-		"xp": 0, "levels": 0, "loot": [], "revived": [], "fallen": [],
-		"mission_complete": false, "operation_complete": false, "run_over": false,
+		"xp": 0, "levels": 0, "loot": [], "credits": 0, "revived": [], "fallen": [],
+		"node_complete": false, "operation_complete": false, "run_over": false, "node": node_type(),
 		"boss": boss_id(), "mission": mission_name(), "fight": fight_index + 1, "fights": fights_in_mission(),
 		"notable": false}
 	var was_boss := is_boss_fight()
+	var was_elite := node_type() == "elite"
 	game_seconds += enc.time()
 	var recap := FightReport.death_recap(enc, PLAYER_ID)
 	if not recap.is_empty():
@@ -160,10 +281,15 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	fights_won += 1
 	var defeated := enc.events_of_type("defeated").size()
 	kills += defeated
-	var xp := defeated * TRASH_XP + (BOSS_XP if is_boss_fight() else 0)
+	var xp := defeated * TRASH_XP + (BOSS_XP if was_boss else 0)
+	if was_elite:
+		xp = roundi(xp * ELITE_XP)
 	report["xp"] = xp
 	report["levels"] = player.gain_xp(xp)
 	report["loot"] = _roll_loot(defeated)
+	var earned := BOSS_CREDITS if was_boss else (ELITE_CREDITS if was_elite else TRASH_CREDITS)
+	credits += earned
+	report["credits"] = earned
 	var revived := Rest.apply(enc.units)
 	report["revived"] = revived
 	for u in enc.units:
@@ -171,16 +297,21 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 			team_state[u.id] = {"health_fraction": u.health_fraction(), "resource": u.resource, "downed": u.downed}
 	fight_index += 1
 	if fight_index >= fights_in_mission():
-		_end_mission(report)
-	report["notable"] = _is_notable(enc, report, was_boss)
+		report["node_complete"] = true
+		missions_won += 1
+		if was_boss:
+			_end_operation(report)
+		else:
+			phase = Phase.MAP
+	report["notable"] = _is_notable(enc, report, was_boss or was_elite)
 	return report
 
 
 ## Whether a fight deserves the full after-action report rather than the short
-## card (spec 002): someone went down or came back, a rare drop, a boss kill,
-## or the end of the mission or run. Level-ups open their own panel anyway.
-func _is_notable(enc: Encounter, report: Dictionary, was_boss: bool) -> bool:
-	if was_boss or bool(report["run_over"]) or bool(report["mission_complete"]):
+## card (spec 002): someone went down or came back, a rare drop, a boss or
+## elite kill, or the end of the run. Level-ups open their own panel anyway.
+func _is_notable(enc: Encounter, report: Dictionary, was_big: bool) -> bool:
+	if was_big or bool(report["run_over"]):
 		return true
 	if not enc.events_of_type("downed").is_empty() or not enc.events_of_type("revived").is_empty():
 		return true
@@ -192,11 +323,11 @@ func _is_notable(enc: Encounter, report: Dictionary, was_boss: bool) -> bool:
 	return false
 
 
-func _end_mission(report: Dictionary) -> void:
-	report["mission_complete"] = true
-	# Anyone still down when the mission ends is gone for good (decision 0004).
+## The boss is down: anyone still down is gone for good (decision 0004, now
+## at the end of the operation), Heat rises and the next lair waits.
+func _end_operation(report: Dictionary) -> void:
 	if bool(team_state.get(PLAYER_ID, {}).get("downed", false)):
-		_die("Left behind at the end of the mission")
+		_die("Left behind when the operation ended")
 		report["run_over"] = true
 		return
 	for mate in teammates.duplicate():
@@ -204,21 +335,21 @@ func _end_mission(report: Dictionary) -> void:
 			teammates.erase(mate)
 			fallen_teammates.append(mate["name"])
 			report["fallen"].append(mate["name"])
-	missions_won += 1
-	mission_index += 1
-	if mission_index >= MISSIONS_PER_OPERATION:
-		mission_index = 0
-		operation += 1
-		heat += 1
-		report["operation_complete"] = true
+	operation += 1
+	heat += 1
+	lair_index = (operation - 1) % Missions.lairs().size()
+	report["operation_complete"] = true
 	phase = Phase.BRIEFING
 	team_state.clear()
 
 
 func _die(cause: String) -> void:
 	phase = Phase.DEAD
-	var fight_number := mini(fight_index + 1, fights_in_mission())
-	death = {"cause": cause, "where": "%s, fight %d of %d" % [mission_name(), fight_number, fights_in_mission()],
+	var fight_number := mini(fight_index + 1, maxi(fights_in_mission(), 1))
+	var where := mission_name()
+	if not current_node().is_empty():
+		where += ", %s, fight %d of %d" % [node_type().capitalize(), fight_number, maxi(fights_in_mission(), 1)]
+	death = {"cause": cause, "where": where,
 		"recap": _player_recap, "operation": operation, "heat": heat, "level": player.level}
 
 
@@ -249,7 +380,7 @@ func _pick_class(role: String) -> String:
 	return str(options[absi(hash([rng_seed, _recruits, role])) % options.size()])
 
 
-## Hybrids can change role between missions; the team reshuffles around them.
+## Hybrids can change role between operations; the team reshuffles around them.
 func change_player_role(new_role: String) -> bool:
 	if phase != Phase.BRIEFING or not player.set_role(new_role):
 		return false
@@ -309,6 +440,9 @@ func _roll_loot(defeated: int) -> Array:
 			loot.append(Items.generate(rng, item_level))
 	if is_boss_fight():
 		loot.append_array(Bosses.drop(boss_id(), rng, item_level))
+	if node_type() == "elite":
+		# Elites always drop something better than standard.
+		loot.append(Items.generate(rng, item_level, "classified" if rng.randf() < 0.3 else "field"))
 	for item in loot:
 		player.pick_up(item)
 	return loot
@@ -318,10 +452,11 @@ func _roll_loot(defeated: int) -> Array:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": 1, "seed": rng_seed, "codename": codename, "player": player.to_dict(),
+		"version": SAVE_VERSION, "seed": rng_seed, "codename": codename, "player": player.to_dict(),
 		"teammates": teammates.duplicate(true), "team_state": team_state.duplicate(true),
-		"phase": phase, "operation": operation, "heat": heat, "mission_index": mission_index,
-		"fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
+		"phase": phase, "operation": operation, "heat": heat, "lair_index": lair_index,
+		"map": {} if op_map == null else op_map.to_dict(), "credits": credits,
+		"fence_stock": fence_stock.duplicate(true), "fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
 		"death": death.duplicate(true), "recruits": _recruits,
 	}
@@ -334,12 +469,22 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.player = AgentProgress.from_dict(d["player"])
 	r.teammates = (d["teammates"] as Array).duplicate(true)
 	r.team_state = (d["team_state"] as Dictionary).duplicate(true)
-	var phases: Array = [Phase.BRIEFING, Phase.MISSION, Phase.DEAD]
+	var phases: Array = [Phase.BRIEFING, Phase.MISSION, Phase.DEAD, Phase.MAP]
 	r.phase = phases[clampi(int(d["phase"]), 0, phases.size() - 1)]
 	r.operation = int(d["operation"])
 	r.heat = int(d["heat"])
-	r.mission_index = int(d["mission_index"])
+	r.lair_index = int(d.get("lair_index", (r.operation - 1) % Missions.lairs().size()))
 	r.fight_index = int(d["fight_index"])
+	r.credits = int(d.get("credits", 0))
+	r.fence_stock = (d.get("fence_stock", []) as Array).duplicate(true)
+	var saved_map: Dictionary = d.get("map", {})
+	if int(d.get("version", 1)) < SAVE_VERSION or saved_map.is_empty():
+		# Saved before operation maps: pick up at the operation's briefing.
+		if r.phase != Phase.DEAD:
+			r.phase = Phase.BRIEFING
+			r.team_state.clear()
+	else:
+		r.op_map = OperationMap.from_dict(saved_map)
 	r.fights_won = int(d["fights_won"])
 	r.missions_won = int(d["missions_won"])
 	r.kills = int(d["kills"])

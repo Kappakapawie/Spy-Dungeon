@@ -44,6 +44,15 @@ func test_boss_fights_take_45_to_90_seconds_of_watching() -> void:
 		assert_between(average, 45.0, 90.0, id)
 
 
+## Starts the operation and walks into its first Mission node.
+func _enter_mission(run: RunState) -> void:
+	run.begin_operation()
+	for n in run.op_map.rows[0]:
+		if n["type"] == "mission":
+			run.choose_node(str(n["id"]))
+			return
+
+
 func _won_fight(run: RunState) -> Encounter:
 	var setup := run.next_fight_setup()
 	for u in setup["units"]:
@@ -57,21 +66,20 @@ func _won_fight(run: RunState) -> Encounter:
 
 func test_an_ordinary_win_is_not_notable() -> void:
 	var run := RunState.start("infiltrator", "dps", 3)
-	run.begin_mission()
+	_enter_mission(run)
 	var report := run.resolve_fight(_won_fight(run))
 	assert_false(bool(report["notable"]), "a quick clean win only gets the short card")
 
 
 func test_downs_and_bosses_are_notable() -> void:
 	var run := RunState.start("infiltrator", "dps", 3)
-	run.begin_mission()
+	_enter_mission(run)
 	var enc := _won_fight(run)
 	enc.events.append({"type": "downed", "target": str(run.teammates[0]["id"]), "tick": 1})
 	assert_true(bool(run.resolve_fight(enc)["notable"]), "someone went down")
 	var boss_run := RunState.start("infiltrator", "dps", 3)
-	boss_run.begin_mission()
-	while not boss_run.is_boss_fight():
-		boss_run.resolve_fight(_won_fight(boss_run))
+	boss_run.begin_operation()
+	boss_run.enter_node("boss")
 	assert_true(bool(boss_run.resolve_fight(_won_fight(boss_run))["notable"]), "a boss kill")
 
 
@@ -81,7 +89,7 @@ func test_an_ordinary_win_shows_a_card_and_moves_on() -> void:
 	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
 	screen.recruit("infiltrator")
 	screen.run = RunState.start("infiltrator", "dps", 3)  # a seed whose first fight drops no rare loot
-	screen.run.begin_mission()
+	_enter_mission(screen.run)
 	screen._on_fight_finished(_won_fight(screen.run))
 	await wait_process_frames(2)
 	var panel_found := false

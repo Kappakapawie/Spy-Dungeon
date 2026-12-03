@@ -61,17 +61,18 @@ func _ready() -> void:
 	if won:
 		var notes: Array[String] = []
 		notes.append("+%d experience" % int(report["xp"]))
+		notes.append("+%d credits" % int(report.get("credits", 0)))
 		if int(report["levels"]) > 0:
 			notes.append("LEVEL UP!")
 		var loot: Array = report["loot"]
 		if not loot.is_empty():
-			notes.append("%d item%s found (sort them out in the debrief at the end of the mission)" % [loot.size(), "" if loot.size() == 1 else "s"])
+			notes.append("%d item%s found (sort them out at a Safehouse, the Fence or after the boss)" % [loot.size(), "" if loot.size() == 1 else "s"])
 		for id in report["revived"]:
 			notes.append("%s was revived while resting" % str(agents.get(id, {}).get("name", id)))
 		for fallen_name in report["fallen"]:
 			notes.append("%s was left behind and is gone for good" % str(fallen_name))
-		if bool(report["mission_complete"]):
-			notes.append("MISSION COMPLETE")
+		if bool(report.get("node_complete", false)) and not bool(report["operation_complete"]):
+			notes.append("NODE CLEARED")
 		if bool(report["operation_complete"]):
 			notes.append("OPERATION COMPLETE: Heat rises, enemies get tougher and loot gets better")
 		column.add_child(_label("   ".join(notes), 18, GOOD))
