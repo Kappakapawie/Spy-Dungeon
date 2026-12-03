@@ -154,3 +154,27 @@ func has_effect(effect_id: String) -> bool:
 		if e.id == effect_id:
 			return true
 	return false
+
+
+## Healing received multiplier: each stack of a healing-taken effect removes
+## (1 - amount) of healing, never below zero.
+func healing_taken_multiplier() -> float:
+	var m := 1.0
+	for e in effects:
+		if e.kind == SimEffect.Kind.HEALING_TAKEN:
+			m -= (1.0 - e.amount) * e.stacks
+	return maxf(m, 0.0)
+
+
+func is_charmed() -> bool:
+	for e in effects:
+		if e.kind == SimEffect.Kind.CHARM:
+			return true
+	return false
+
+
+func effect_stacks(effect_id: String) -> int:
+	for e in effects:
+		if e.id == effect_id:
+			return e.stacks
+	return 0

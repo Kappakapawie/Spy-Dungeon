@@ -114,6 +114,8 @@ static func describe(item: Dictionary) -> String:
 		parts.append("+%d %s" % [int(stats[stat]), str(stat).capitalize()])
 	if item.has("weapon_damage"):
 		parts.append("%d weapon damage" % int(item["weapon_damage"]))
+	if item.has("bonus"):
+		parts.append(str(item["bonus"]))
 	return "%s %s · %s · %s" % [RARITY_NAMES[item["rarity"]], str(item["name"]), SLOT_NAMES[item["slot"]], ", ".join(parts)]
 
 

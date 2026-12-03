@@ -5,8 +5,9 @@ extends RefCounted
 enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, NONE }
 enum Target { ENEMY, ALLY, SELF, TANK }
 ## Which enemy an ENEMY ability picks by default: the team's focus target, or
-## one the team is not focusing (for crowd control).
-enum Pick { PRIMARY, SECONDARY }
+## one the team is not focusing (for crowd control), or (for enemies) the
+## opposing damage dealer with the most threat.
+enum Pick { PRIMARY, SECONDARY, STRONGEST }
 
 const _EFFECTS := {
 	"damage": Effect.DAMAGE, "heal": Effect.HEAL, "taunt": Effect.TAUNT,
@@ -14,7 +15,7 @@ const _EFFECTS := {
 	"threat_drop": Effect.THREAT_DROP, "none": Effect.NONE,
 }
 const _TARGETS := {"enemy": Target.ENEMY, "ally": Target.ALLY, "self": Target.SELF, "tank": Target.TANK}
-const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY}
+const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY, "strongest": Pick.STRONGEST}
 
 var id: String = ""
 var display_name: String = ""

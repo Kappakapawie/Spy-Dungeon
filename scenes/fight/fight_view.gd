@@ -4,7 +4,7 @@ extends Control
 ##
 ## Command-line options (after "--"): --speed=N, --seed=N, --log, --level=N
 ## (start the player's agent at level N with its choices open), --debrief
-## (open the debrief with sample loot).
+## (open the debrief with sample loot), --boss=dancer|gentleman_traitor.
 
 ## The camera keeps the fight in this screen area and zooms to fit it.
 const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
@@ -48,6 +48,8 @@ var _backdrop: ColorRect
 var _debrief: DebriefPanel
 var _fight_loot: Array = []
 var _fights_played := 0
+## Empty for the trash fight, or a boss id from Bosses.IDS.
+var boss_id := ""
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
 var speed := 2.0
@@ -77,7 +79,10 @@ func _ready() -> void:
 
 
 func start_fight() -> void:
-	encounter = Encounter.new(FirstPlayable.setup(FirstPlayable.DIFFICULTY, progress), rng_seed)
+	if boss_id != "":
+		encounter = Encounter.new(Bosses.fight(boss_id, progress.level, progress), rng_seed)
+	else:
+		encounter = Encounter.new(FirstPlayable.setup(FirstPlayable.DIFFICULTY, progress), rng_seed)
 	_accumulator = 0.0
 	_event_cursor = 0
 	_captions.clear()
@@ -105,6 +110,8 @@ func _parse_args() -> void:
 				progress.gain_xp(AgentProgress.xp_for_next(progress.level))
 			if progress.has_pending_choices():
 				call_deferred("_open_level_panel")
+		elif arg.begins_with("--boss="):
+			boss_id = arg.get_slice("=", 1)
 		elif arg == "--debrief":
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 99
@@ -431,7 +438,8 @@ func _threat_text(agent: SimUnit) -> Array:
 
 func _draw_clock() -> void:
 	var text := FightLog.timestamp(encounter.tick)
-	draw_string(_font, Vector2(24, 44), "Test fight  ·  " + text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+	var title := "Test fight" if boss_id == "" else str(Bosses.names().get(boss_id, boss_id))
+	draw_string(_font, Vector2(24, 44), title + "  ·  " + text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
 
 
 func _health_color(fraction: float) -> Color:
@@ -476,6 +484,10 @@ func _roll_loot() -> void:
 	for i in encounter.events_of_type("defeated").size():
 		if rng.randf() < DROP_CHANCE:
 			var item := Items.generate(rng, progress.level)
+			progress.pick_up(item)
+			_fight_loot.append(item)
+	if boss_id != "":
+		for item in Bosses.drop(boss_id, rng, progress.level):
 			progress.pick_up(item)
 			_fight_loot.append(item)
 

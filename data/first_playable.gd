@@ -20,6 +20,19 @@ const DIFFICULTY := 2.75
 ## enemies match its level so the tuning holds at any level.
 static func setup(difficulty: float = DIFFICULTY, player: AgentProgress = null) -> Dictionary:
 	var level := TEAM_LEVEL if player == null else player.level
+	var units := team(level, player)
+	units.append_array(pack(difficulty, level))
+	return {
+		"units": units,
+		# The tank opens the pull, so every enemy starts on the tank.
+		"threat": {"bruiser": {"bulwark": 300.0}, "gunman": {"bulwark": 300.0}, "fixer": {"bulwark": 300.0}},
+		"targets": {"bruiser": "bulwark", "gunman": "bulwark", "fixer": "bulwark"},
+	}
+
+
+## The five-agent demo team at a level, with the player's agent from its
+## progress when given.
+static func team(level: int = TEAM_LEVEL, player: AgentProgress = null) -> Array:
 	var knife_place := {"id": PLAYER_ID, "name": "Knife", "x": -21.0, "y": 3.0}
 	var knife: Dictionary
 	if player == null:
@@ -36,13 +49,7 @@ static func setup(difficulty: float = DIFFICULTY, player: AgentProgress = null) 
 		AgentBuilder.build({"class": "confessor", "id": "medic", "name": "Medic", "level": level,
 			"role": "healer", "skills": ["flash_patch"], "x": -30.0, "y": 0.0}),
 	]
-	units.append_array(pack(difficulty, level))
-	return {
-		"units": units,
-		# The tank opens the pull, so every enemy starts on the tank.
-		"threat": {"bruiser": {"bulwark": 300.0}, "gunman": {"bulwark": 300.0}, "fixer": {"bulwark": 300.0}},
-		"targets": {"bruiser": "bulwark", "gunman": "bulwark", "fixer": "bulwark"},
-	}
+	return units
 
 
 static func pack(difficulty: float = DIFFICULTY, level: int = TEAM_LEVEL) -> Array:

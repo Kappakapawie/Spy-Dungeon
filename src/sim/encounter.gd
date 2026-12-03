@@ -103,7 +103,9 @@ func step() -> void:
 		if not u.is_alive() or outcome != Outcome.ONGOING:
 			continue
 		if not u.is_disabled():
-			if u.team == SimUnit.Team.AGENTS:
+			if u.is_charmed():
+				_act_charmed(u)
+			elif u.team == SimUnit.Team.AGENTS:
 				_act_agent(u)
 			else:
 				_act_enemy(u)
@@ -163,13 +165,15 @@ func _tick_effects(u: SimUnit) -> void:
 func _apply_effect(target: SimUnit, effect: SimEffect) -> void:
 	for existing in target.effects.duplicate():
 		if existing.id == effect.id:
+			if effect.max_stacks > 1:
+				effect.stacks = mini(existing.stacks + 1, effect.max_stacks)
 			target.effects.erase(existing)
 	target.effects.append(effect)
 	if effect.disables() and target.casting != null:
 		target.casting = null
 		target.cast_target = null
 	_emit("effect_applied", {"source": effect.source_id, "target": target.id, "effect": effect.id,
-		"name": effect.display_name, "harmful": effect.harmful})
+		"name": effect.display_name, "harmful": effect.harmful, "stacks": effect.stacks})
 
 
 func _remove_effect(u: SimUnit, effect: SimEffect) -> void:
@@ -287,10 +291,26 @@ func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
 			return null
 		_:
 			if u.team == SimUnit.Team.ENEMIES:
+				if ab.pick == SimAbility.Pick.STRONGEST:
+					return _strongest_damage_dealer(u)
 				return u.current_target
 			if ab.pick == SimAbility.Pick.SECONDARY:
 				return _secondary_enemy(u)
 			return _primary_enemy(u)
+
+
+## The opposing non-tank with the most threat on this enemy (who hurts it most).
+func _strongest_damage_dealer(e: SimUnit) -> SimUnit:
+	var best: SimUnit = null
+	var best_threat := -1.0
+	for a in _alive(_other_team(e.team)):
+		if a.is_tank or a.is_charmed():
+			continue
+		var t := threat_of(e.id, a.id)
+		if t > best_threat:
+			best = a
+			best_threat = t
+	return best
 
 
 ## The enemy the team focuses: the first one not taken out by crowd control.
@@ -343,6 +363,24 @@ func _move_agent(u: SimUnit) -> void:
 	var angle := PI + (slot - 2) * SLOT_SPREAD
 	var spot := target.position + Vector2.from_angle(angle) * (reach * 0.8)
 	_move_toward_spot(u, target, spot, reach)
+
+
+## A charmed unit turns on its own side: it attacks the nearest ally with its
+## weapon and its first damage skill until the charm ends.
+func _act_charmed(u: SimUnit) -> void:
+	u.casting = null
+	var victim: SimUnit = null
+	for a in _alive(u.team):
+		if a != u and (victim == null or u.distance_to(a) < u.distance_to(victim)):
+			victim = a
+	if victim == null:
+		return
+	_try_swing(u, victim)
+	for ab in u.abilities:
+		if ab.effect == SimAbility.Effect.DAMAGE and ab.cast_time == 0.0 and _can_use(u, ab, victim):
+			_start(u, ab, victim)
+			return
+	_move_toward(u, victim, MELEE_RANGE)
 
 
 # --- Enemies -----------------------------------------------------------------
@@ -498,7 +536,11 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 			if u.crit_chance > 0.0 and _rng.randf() < u.crit_chance:
 				crit = true
 				amount *= 2.0
-			affected = _area(target, ab.radius, target.team)
+			if ab.target == SimAbility.Target.SELF:
+				# A self-centred blast hits the other side around the caster.
+				affected = _within(u, ab.radius, _other_team(u.team))
+			else:
+				affected = _area(target, ab.radius, target.team)
 			for victim in affected:
 				var hit := amount
 				if ab.physical:
@@ -549,6 +591,15 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 		u.setups = mini(u.setups + ab.combo_gain, MAX_SETUPS)
 	if ab.finisher:
 		u.setups = 0
+
+
+## Every living unit of a team within radius of a point unit (not including it).
+func _within(center: SimUnit, radius: float, team: SimUnit.Team) -> Array[SimUnit]:
+	var found: Array[SimUnit] = []
+	for other in _alive(team):
+		if other != center and other.distance_to(center) <= radius:
+			found.append(other)
+	return found
 
 
 ## The target plus every unit of its team within radius of it.
@@ -605,7 +656,7 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 func _heal(src: SimUnit, target: SimUnit, amount: float, ability_id: String) -> void:
 	if not target.is_alive():
 		return
-	var healed := minf(amount, target.max_health - target.health)
+	var healed := minf(amount * target.healing_taken_multiplier(), target.max_health - target.health)
 	target.health += healed
 	var source_id := src.id if src != null else ""
 	_emit("heal", {"source": source_id, "target": target.id, "ability": ability_id, "amount": healed})

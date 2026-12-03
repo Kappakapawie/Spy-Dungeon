@@ -76,6 +76,15 @@ static func build(spec: Dictionary) -> Dictionary:
 				for ability in abilities:
 					if ability["id"] == mod["ability"]:
 						_modify(ability, str(mod["field"]), mod)
+	# Boss items carry talent-like mods.
+	for item in spec.get("gear", []):
+		for mod in item.get("mods", []):
+			if mod.has("stat"):
+				_modify(unit, str(mod["stat"]), mod)
+			elif mod.has("ability"):
+				for ability in abilities:
+					if ability["id"] == mod["ability"]:
+						_modify(ability, str(mod["field"]), mod)
 	for ability in abilities:
 		for key in ["cooldown", "cast", "cost"]:
 			if ability.has(key):
