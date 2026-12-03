@@ -36,6 +36,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--auto="):
 			auto_class = arg.get_slice("=", 1)
+			# Never touch a real saved run.
+			SaveGame.current_path = "user://deaddrop_autopilot.json"
 	if resume and SaveGame.has_save():
 		run = SaveGame.load_run()
 	resume = false
