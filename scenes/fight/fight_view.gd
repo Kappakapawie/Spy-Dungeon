@@ -110,7 +110,6 @@ func _ready() -> void:
 	_ink.material = (_ink.material as ShaderMaterial).duplicate()
 	_ink.material.set_shader_parameter("halftone", map_art.halftone)
 	_ink.material.set_shader_parameter("ink_color", map_art.ink)
-	_banner.add_theme_color_override("font_color", map_art.accent)
 	start_fight()
 
 
@@ -730,7 +729,7 @@ func _draw_clock() -> void:
 	var w := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	var box := Rect2(Vector2(16, 14), Vector2(w + 28, 40))
 	_overlay.draw_rect(Rect2(box.position + Vector2(5, 5), box.size), INK)
-	_overlay.draw_rect(box, map_art.accent)
+	_overlay.draw_rect(box, PAPER)
 	_overlay.draw_rect(box, INK, false, 3.0)
 	_overlay.draw_string(_font, box.position + Vector2(14, 29), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 
