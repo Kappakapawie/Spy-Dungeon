@@ -1,4 +1,4 @@
-Status: in-progress
+Status: done
 Blocked by: 04
 
 # 06: Gear loot behaviour
@@ -12,9 +12,10 @@ Blocked by: 04
 Items in 8 slots and 4 rarities with the six stats, world drops from trash, the debrief screen with loot, equip comparison and the behaviour rule editor.
 
 ## Acceptance criteria
-- [ ] Trash packs can drop world items
-- [ ] The debrief shows loot with a comparison to what's equipped
-- [ ] Equipping changes the agent's stats in the next fight
-- [ ] Behaviour rules can be added, removed and reordered within the slot limit
+- [x] Trash packs can drop world items
+- [x] The debrief shows loot with a comparison to what's equipped
+- [x] Equipping changes the agent's stats in the next fight
+- [x] Behaviour rules can be added, removed and reordered within the slot limit
 
 ## Comments
+- 2026-12-03: Done. 66 tests pass on the creator's PC; debrief panel (loot with upgrade verdicts, rule editor) checked in Movie Maker frames.

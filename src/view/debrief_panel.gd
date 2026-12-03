@@ -163,7 +163,9 @@ func _rebuild_rules() -> void:
 			if skills[k] == rule.get("use", ""):
 				use_index = k
 		if use_index == -1:
-			use.add_item("(skill not slotted)", skills.size())
+			var missing := str(rule.get("use", ""))
+			var missing_name := str(kit["skills"].get(missing, {}).get("name", missing))
+			use.add_item("%s (not slotted: rule is skipped)" % missing_name, skills.size())
 			use_index = skills.size()
 		use.select(use_index)
 		use.custom_minimum_size = Vector2(240, 36)
