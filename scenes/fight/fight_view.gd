@@ -10,6 +10,7 @@ const SPEEDS: Array[float] = [0.0, 1.0, 2.0, 4.0]
 const SPEED_LABELS: Array[String] = ["Pause", "1×", "2×", "4×"]
 const CAPTION_SECONDS := 1.6
 const FLASH_SECONDS := 0.15
+const MAX_CAPTIONS_PER_UNIT := 2
 
 # Placeholder palette following 60/30/10: floor, structure, accent.
 const FLOOR := Color("16181e")
@@ -38,7 +39,7 @@ var _previous_positions: Dictionary = {}
 var _event_cursor := 0
 var _captions: Array[Dictionary] = []  # {text, unit, age, big}
 var _flashes: Dictionary = {}  # unit id -> seconds left
-var _last_player_rule := -1
+var _captioned_always_rules: Dictionary = {}
 var _font: Font
 
 var _log_panel: PanelContainer
@@ -61,7 +62,7 @@ func start_fight() -> void:
 	_event_cursor = 0
 	_captions.clear()
 	_flashes.clear()
-	_last_player_rule = -1
+	_captioned_always_rules.clear()
 	_log.clear()
 	_banner.visible = false
 	_restart.visible = false
@@ -134,8 +135,7 @@ func _consume_events() -> void:
 			_log.append_text(text + "\n")
 		match str(e["type"]):
 			"rule_fired":
-				if str(e["source"]) == player_id and int(e["rule"]) != _last_player_rule:
-					_last_player_rule = int(e["rule"])
+				if str(e["source"]) == player_id and _should_caption_rule(int(e["rule"])):
 					var label := str(e.get("label", ""))
 					_add_caption("Rule %d: %s" % [int(e["rule"]) + 1, label], player_id, false)
 			"damage":
@@ -152,7 +152,27 @@ func _consume_events() -> void:
 				_show_banner("OUT OF TIME")
 
 
+## Conditional rules are the player's decisions, so they get a caption every
+## time. "Always" rules are the baseline rotation: captioned once only.
+func _should_caption_rule(index: int) -> bool:
+	var player := encounter.unit(player_id)
+	if player == null or index >= player.rules.size():
+		return false
+	if player.rules[index].condition != SimRule.Condition.ALWAYS:
+		return true
+	if _captioned_always_rules.has(index):
+		return false
+	_captioned_always_rules[index] = true
+	return true
+
+
 func _add_caption(text: String, unit_id: String, big: bool) -> void:
+	var same_unit := 0
+	for i in range(_captions.size() - 1, -1, -1):
+		if str(_captions[i]["unit"]) == unit_id:
+			same_unit += 1
+			if same_unit >= MAX_CAPTIONS_PER_UNIT:
+				_captions.remove_at(i)
 	_captions.append({"text": text, "unit": unit_id, "age": 0.0, "big": big})
 
 

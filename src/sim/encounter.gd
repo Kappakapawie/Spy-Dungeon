@@ -26,6 +26,7 @@ const ARMOR_CONSTANT := 500.0
 const REACH_MARGIN := 0.1
 ## Radians between neighbouring agents' spots around a target.
 const SLOT_SPREAD := 0.6
+const SPOT_TOLERANCE := 0.3
 
 var units: Array[SimUnit] = []
 var tick: int = 0
@@ -390,9 +391,14 @@ func _move_toward(u: SimUnit, target: SimUnit, reach: float) -> void:
 
 
 func _move_toward_spot(u: SimUnit, target: SimUnit, spot: Vector2, reach: float) -> void:
-	if u.distance_to(target) <= reach:
-		return
+	# Agents only move when they have nothing to use, so a unit already in reach
+	# shuffles to its own spot between attacks instead of crowding its neighbours.
 	var to_spot := spot - u.position
+	if to_spot.length() < SPOT_TOLERANCE:
+		return
+	if u.distance_to(target) <= reach and to_spot.length() < reach:
+		u.position += to_spot.normalized() * minf(u.move_speed * TICK * 0.5, to_spot.length())
+		return
 	var travel := minf(u.move_speed * TICK, to_spot.length())
 	if travel <= 0.0:
 		return
