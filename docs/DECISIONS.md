@@ -46,3 +46,21 @@ Replaces the "in the browser" part of 0008. The creator wants to edit and upgrad
 
 ## 0015: Combat runs as a deterministic simulation separate from the visuals
 All combat rules (stats, abilities, threat, healing, AI behaviour) live in plain GDScript with a seeded random generator, and the top-down view only displays what the simulation says. This lets Claude test missions headless and replay them exactly, and lets the art change without touching the rules.
+
+## 0016: The creator controls their agent through behaviour rules
+Each agent follows an ordered list of "if this, then that" rules (4 slots, up to 6 with legacy upgrades), modelled on Final Fantasy XII's gambits. It gives indirect control that the creator can read on screen when a rule fires, which serves G1.
+
+## 0017: Six active skill slots; a new skill choice every other level
+Agents choose one of two new skills at levels 2, 4, 6, 8 and 10 and can have six slotted at once. Vanilla's joy of fitting new abilities into an existing kit becomes a decision about what to drop.
+
+## 0018: The starting classes are the three pure classes
+Enforcer (tank), Confessor (healer) and Infiltrator (DPS) teach the trinity in its simplest form; the six hybrids are the unlocks. Specifies 0011.
+
+## 0019: Runs escalate through operations and Heat
+An operation is three missions with four bosses; clearing one raises Heat (+15% enemy power, better loot) and starts the next. Makes "every story ends in death" (0013) concrete and gives going deeper its reward.
+
+## 0020: GUT is the test framework
+GUT 9.x is vendored under `addons/gut` because it runs headless from the command line and is written in GDScript, so it needs no extra runtime. It's the only third-party dependency.
+
+## 0021: Tests run on the creator's PC through screen control
+The creator prefers testing on their own computer. Claude writes code in its workspace, delivers each change to the PC as a git bundle, then (after the creator accepts a warning) uses screen control to update the local repo, run the headless tests with the console Godot binary and read the results file. The same session pushes to GitHub with the PC's credentials.

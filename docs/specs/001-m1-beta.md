@@ -1,5 +1,5 @@
-Status: in-progress
-Approval: pending (creator)
+Status: ready-for-agent
+Approval: approved by the creator, 2026-12-03
 Blocked by: None
 
 # 001: M1 playable single-player beta
@@ -165,7 +165,7 @@ HQ, Recruit, Briefing, Mission view (with HUD), Level-up panel, Debrief (report,
 - **Seam 2: Run state machine.** Commands → state. Catches progression bugs: levelling, talent rules, skill slots, loot, death and revive rules, Heat escalation, legacy offers, and saving and loading round trips.
 - **Balance harness (a report, not pass/fail).** Plays hundreds of seeded runs with automatic choices and reports run length, how deep runs reach, and win rates by class and boss. It has guard rails that do fail: a starter team clears the first mission at Heat 0 in at least 90% of seeds, and no class falls below 70% of the median survival.
 - **View:** not unit tested. Claude checks it visually through screenshots and by watching a build; the creator checks feel at steps 2.4 and 3.2 in `docs/PROCESS.md`.
-- **Tooling:** GUT 9.x, run headless with a Linux Godot binary in Claude's workspace.
+- **Tooling:** GUT 9.x, run headless on the creator's PC with the console Godot binary; Claude drives it by screen control after the creator accepts a warning (decision 0021). Results are written to a JUnit XML file that Claude reads directly.
 - **Prior art:** none yet; this spec sets the pattern.
 
 ## Out of Scope
@@ -178,9 +178,7 @@ HQ, Recruit, Briefing, Mission view (with HUD), Level-up panel, Debrief (report,
 
 ## Further Notes
 
-- **Needed from the creator before building** (one-time setup):
-  1. Install Godot 4.7 for Windows, to play builds and edit graphics.
-  2. Put the Godot 4.7 Linux download in the project folder so Claude can run tests headless (the workspace can't download it).
+- **Creator setup:** done. Godot 4.7.2 for Windows is in `C:\Claude\Godot`.
 - After approval, design choices from this spec go into `docs/DESIGN.md` and `docs/DECISIONS.md`, and the spec is split into tickets under `docs/specs/001-m1-beta/`.
 - Numbers in this spec (Heat scaling, the hybrid tax, threat thresholds) are starting points; slice 2.13 tunes them against G2.
 
