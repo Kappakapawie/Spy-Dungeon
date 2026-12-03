@@ -6,6 +6,7 @@ The vision is in `README.md`. This file holds the settled design; the reasons ar
 Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates are AI in M1) → play a mission chain live, watched from a top-down view with a speed control → pick talents and skills on level-up, and gear and behaviour between missions → chains get harder until the agent dies → pick a legacy upgrade → recruit the next agent.
 
 ## Rules settled so far
+- **Resting:** between fights the team only partly recovers (40% health, 50% mana), so wounds carry through a mission (0027).
 - **Death:** a downed agent can be revived by a teammate with a revive skill. It dies for good if the team wipes or the mission ends with it down (0004). Every story ends in death; there is no retirement (0013).
 - **Choices:** only at calm moments, never during combat (0006).
 - **Classes:** nine, modelled on vanilla-era roles, talent trees and counters, with original spy names. Three are available at the start (one tank, one healer, one DPS); the other six are unlocked (0011).

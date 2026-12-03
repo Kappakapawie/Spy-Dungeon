@@ -115,7 +115,23 @@ func test_a_confessor_revives_the_fallen_while_resting() -> void:
 	assert_eq(revived.size(), 1)
 	assert_eq(revived[0], "T")
 	assert_true(tank.is_alive())
-	assert_almost_eq(tank.health, tank.max_health, 0.01, "resting heals to full")
+	assert_almost_eq(tank.health, tank.max_health * 0.3, 0.01, "revived agents come back weakened")
+
+
+func test_resting_only_partly_recovers_the_team() -> void:
+	var enc := Encounter.new({"units": [
+		AgentBuilder.build({"class": "enforcer", "id": "T", "role": "tank"}),
+		AgentBuilder.build({"class": "confessor", "id": "P", "role": "healer"})]}, 1)
+	var tank := enc.unit("T")
+	var priest := enc.unit("P")
+	tank.health = tank.max_health * 0.2
+	priest.resource = priest.max_resource * 0.1
+	Rest.apply(enc.units)
+	assert_almost_eq(tank.health, tank.max_health * 0.6, 0.01, "20% + 40% of max health")
+	assert_almost_eq(priest.resource, priest.max_resource * 0.6, 0.01, "10% + 50% of max mana")
+	tank.health = tank.max_health * 0.9
+	Rest.apply(enc.units)
+	assert_almost_eq(tank.health, tank.max_health, 0.01, "never above max")
 
 
 func test_without_a_reviver_the_fallen_stay_down() -> void:

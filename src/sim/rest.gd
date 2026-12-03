@@ -1,7 +1,16 @@
 class_name Rest
 extends RefCounted
-## The pause between fights in a mission. Agents recover fully, and if anyone
-## on the team can revive while resting, downed agents get back up.
+## The short pause between fights in a mission. Agents only partly recover,
+## so damage and spent mana carry from fight to fight and a mission wears the
+## team down (decision 0027). If anyone on the team can revive while resting,
+## downed agents get back up, weakened.
+
+## Share of maximum health recovered while resting.
+const HEALTH_RECOVERY := 0.4
+## Share of maximum mana recovered while resting.
+const MANA_RECOVERY := 0.5
+## Revived agents come back at this share of maximum health.
+const REVIVE_HEALTH := 0.3
 
 
 ## Returns the ids of agents revived. Downed agents with no reviver stay down.
@@ -18,8 +27,10 @@ static func apply(units: Array[SimUnit]) -> Array[String]:
 			if not can_revive:
 				continue
 			u.downed = false
+			u.health = u.max_health * REVIVE_HEALTH
 			revived.append(u.id)
-		u.health = u.max_health
+		else:
+			u.health = minf(u.health + u.max_health * HEALTH_RECOVERY, u.max_health)
 		u.effects.clear()
 		u.casting = null
 		u.cast_target = null
@@ -28,6 +39,8 @@ static func apply(units: Array[SimUnit]) -> Array[String]:
 		match u.resource_kind:
 			SimUnit.ResourceKind.ADRENALINE:
 				u.resource = 0.0
+			SimUnit.ResourceKind.MANA:
+				u.resource = minf(u.resource + u.max_resource * MANA_RECOVERY, u.max_resource)
 			_:
 				u.resource = u.max_resource
 	return revived

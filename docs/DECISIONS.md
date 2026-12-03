@@ -79,3 +79,6 @@ Enforcer, Confessor and Infiltrator follow vanilla's Warrior, Priest and Rogue: 
 
 ## 0026: Tune fights with the balance probe, aiming for close calls
 The demo fight's enemy damage is set from a probe that plays 20 seeded fights per strength, aiming for someone going down in about a quarter of fights while the team still wins. The probe showed a cliff (no downs up to 2.7x, downs in most fights from 2.8x): outcomes swing on whether the healer keeps up, so small build differences will matter. Ticket 12 revisits this with full runs.
+
+## 0027: Resting between fights only partly recovers the team
+The creator wants damage to carry between fights. Resting restores 40% of max health and 50% of max mana; focus refills and adrenaline empties; revived agents come back at 30% health. A mission becomes a slow squeeze on the team, which makes healer mana, revives and defensive builds matter across a whole mission, not just one fight. Numbers are tuned in ticket 12.

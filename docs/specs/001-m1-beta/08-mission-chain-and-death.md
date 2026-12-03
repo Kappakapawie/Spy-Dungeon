@@ -14,6 +14,7 @@ The run state machine end to end: HQ, recruit, briefing with AI teammates fillin
 ## Acceptance criteria
 - [ ] A whole run plays from recruit to death
 - [ ] AI teammates fill exactly the open roles
+- [ ] Resting between fights restores only part of health and mana (decision 0027)
 - [ ] A downed agent revived before the mission ends survives; one still down at the end dies
 - [ ] A team wipe ends the run
 - [ ] Clearing an operation raises Heat
@@ -21,3 +22,4 @@ The run state machine end to end: HQ, recruit, briefing with AI teammates fillin
 - [ ] Quitting and restarting continues the run
 
 ## Comments
+- 2026-12-03 (creator): the team should not heal fully between fights. Implemented in `Rest` (decision 0027); the mission runner must use it.
