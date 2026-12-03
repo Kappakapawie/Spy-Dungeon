@@ -8,6 +8,8 @@ const MAX_LEVEL := 10
 ## Levels at which the agent is offered a choice of two new skills.
 const SKILL_LEVELS: Array[int] = [2, 4, 6, 8, 10]
 const OFFER_SIZE := 2
+const DEFAULT_RULE_SLOTS := 4
+const MAX_RULE_SLOTS := 6
 
 var class_id: String = ""
 var role: String = ""
@@ -19,6 +21,14 @@ var slotted: Array[String] = []
 var talent_points: int = 0
 ## Pending skill choices, oldest first; each is the ids on offer.
 var skill_offers: Array = []
+## Slot id -> item dictionary (see Items).
+var equipped: Dictionary = {}
+## Items picked up but not worn.
+var bag: Array = []
+## Behaviour rules in priority order: {when, below|at_least, use, label}.
+var rules: Array = []
+## How many behaviour rules the agent can have (legacy upgrades raise it to 6).
+var rule_slots: int = DEFAULT_RULE_SLOTS
 
 var _rng_seed: int = 1
 
@@ -30,6 +40,9 @@ func _init(class_name_id: String = "infiltrator", role_name: String = "", rng_se
 	for skill_id in kit.get("core", []):
 		slotted.append(str(skill_id))
 	_rng_seed = rng_seed
+	var role_rules: Array = kit.get("roles", {}).get(role, {}).get("rules", [])
+	for rule in role_rules.slice(0, rule_slots):
+		rules.append((rule as Dictionary).duplicate())
 
 
 ## Experience needed to go from this level to the next.
@@ -112,6 +125,65 @@ func set_slotted(skill_id: String, on: bool) -> bool:
 	return true
 
 
+# --- Gear --------------------------------------------------------------------
+
+func pick_up(item: Dictionary) -> void:
+	bag.append(item)
+
+
+## Wears an item from the bag; whatever was in that slot goes back in the bag.
+func equip(item_id: String) -> bool:
+	for item in bag:
+		if str(item["id"]) == item_id:
+			bag.erase(item)
+			var slot := str(item["slot"])
+			if equipped.has(slot):
+				bag.append(equipped[slot])
+			equipped[slot] = item
+			return true
+	return false
+
+
+## How much better (positive) or worse an item is than what is worn in its slot.
+func upgrade_score(item: Dictionary) -> float:
+	var worn: Dictionary = equipped.get(str(item["slot"]), {})
+	return Items.score(item, class_id) - Items.score(worn, class_id)
+
+
+# --- Behaviour rules ---------------------------------------------------------
+
+func add_rule(rule: Dictionary) -> bool:
+	if rules.size() >= rule_slots:
+		return false
+	rules.append(rule)
+	return true
+
+
+func remove_rule(index: int) -> bool:
+	if index < 0 or index >= rules.size():
+		return false
+	rules.remove_at(index)
+	return true
+
+
+## Moves a rule up (-1) or down (+1) in priority.
+func move_rule(index: int, direction: int) -> bool:
+	var target := index + direction
+	if index < 0 or index >= rules.size() or target < 0 or target >= rules.size():
+		return false
+	var rule = rules[index]
+	rules[index] = rules[target]
+	rules[target] = rule
+	return true
+
+
+func set_rule(index: int, rule: Dictionary) -> bool:
+	if index < 0 or index >= rules.size():
+		return false
+	rules[index] = rule
+	return true
+
+
 ## A spec for AgentBuilder; extra keys (id, name, x, y) are merged in.
 func build_spec(extra: Dictionary = {}) -> Dictionary:
 	var spec := {
@@ -121,6 +193,8 @@ func build_spec(extra: Dictionary = {}) -> Dictionary:
 		"talents": talents.duplicate(),
 		"skills": learned.duplicate(),
 		"slotted": slotted.duplicate(),
+		"gear": equipped.values(),
+		"rules": rules.duplicate(true),
 	}
 	spec.merge(extra, true)
 	return spec

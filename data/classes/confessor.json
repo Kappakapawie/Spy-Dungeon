@@ -665,5 +665,11 @@
     }
    ]
   }
- ]
+ ],
+ "stat_weights": {
+  "intellect": 1.0,
+  "wits": 0.9,
+  "stamina": 0.5,
+  "armor": 0.1
+ }
 }

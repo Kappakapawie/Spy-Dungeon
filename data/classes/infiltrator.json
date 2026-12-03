@@ -625,5 +625,12 @@
     }
    ]
   }
- ]
+ ],
+ "stat_weights": {
+  "might": 1.0,
+  "precision": 1.0,
+  "stamina": 0.4,
+  "armor": 0.2,
+  "weapon_damage": 0.8
+ }
 }

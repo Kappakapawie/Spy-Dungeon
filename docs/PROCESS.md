@@ -44,8 +44,8 @@ Each slice ends with something that runs and has tests. Slices are built in this
 | 2.3 | **First playable:** one room, five placeholder agents (tank, healer, 3 DPS) against one pack, top-down view, speed control | Watch a fight play out | ✅ |
 | 2.4 | 🗣 **You play it once:** does watching feel right? (Goal G1) | Postponed at your request; Claude's player-eye review is in the session log | ⏸ |
 | 2.5 | Three starting classes with full kits, talents and skills | Different builds play differently | ✅ |
-| 2.6 | Level-up choice screen for talents and skills | Make choices between fights | ⬜ |
-| 2.7 | Gear: world drops, per-boss loot tables, equip screen, behaviour settings | Loot after missions | ⬜ |
+| 2.6 | Level-up choice screen for talents and skills | Make choices between fights | ✅ |
+| 2.7 | Gear: world drops, per-boss loot tables, equip screen, behaviour settings | Loot after missions | 🔨 |
 | 2.8 | Bosses with unique skills, tactics and class counters | Bosses that punish bad team builds | ⬜ |
 | 2.9 | A full mission chain: escalation, revive, permadeath, run end | A whole run from recruit to death | ⬜ |
 | 2.10 | Legacy upgrades, class unlocks and the codex | Choose a permanent upgrade after each run | ⬜ |

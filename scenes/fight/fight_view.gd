@@ -3,7 +3,8 @@ extends Control
 ## says; it holds no game rules.
 ##
 ## Command-line options (after "--"): --speed=N, --seed=N, --log, --level=N
-## (start the player's agent at level N with its choices open).
+## (start the player's agent at level N with its choices open), --debrief
+## (open the debrief with sample loot).
 
 ## The camera keeps the fight in this screen area and zooms to fit it.
 const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
@@ -37,11 +38,16 @@ const RESOURCE_COLORS := {
 
 ## Experience for each enemy defeated.
 const XP_PER_KILL := 100
+## Chance that a defeated enemy drops a world item.
+const DROP_CHANCE := 0.4
 
 var encounter: Encounter
 var progress := AgentProgress.new("infiltrator", "dps", 1)
 var _level_panel: LevelUpPanel
 var _backdrop: ColorRect
+var _debrief: DebriefPanel
+var _fight_loot: Array = []
+var _fights_played := 0
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
 var speed := 2.0
@@ -99,6 +105,14 @@ func _parse_args() -> void:
 				progress.gain_xp(AgentProgress.xp_for_next(progress.level))
 			if progress.has_pending_choices():
 				call_deferred("_open_level_panel")
+		elif arg == "--debrief":
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 99
+			for i in 3:
+				var item := Items.generate(rng, progress.level, Items.RARITIES[i + 1])
+				progress.pick_up(item)
+				_fight_loot.append(item)
+			call_deferred("_open_debrief")
 
 
 func _process(delta: float) -> void:
@@ -173,8 +187,11 @@ func _consume_events() -> void:
 				var xp := XP_PER_KILL * encounter.events_of_type("defeated").size()
 				var levels := progress.gain_xp(xp)
 				_show_banner("MISSION SUCCESS  ·  +%d XP" % xp + ("  ·  LEVEL UP!" if levels > 0 else ""))
+				_roll_loot()
 				if progress.has_pending_choices():
 					_open_level_panel()
+				else:
+					_open_debrief()
 			"wipe":
 				_show_banner("TEAM WIPED")
 			"timeout":
@@ -445,6 +462,47 @@ func _close_level_panel() -> void:
 	_backdrop = null
 	if encounter.tick == 0:
 		# Choices made before the fight started: rebuild the team with them.
+		start_fight()
+		_set_speed(2.0)
+	else:
+		_open_debrief()
+
+
+func _roll_loot() -> void:
+	_fights_played += 1
+	_fight_loot.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([rng_seed, _fights_played, "loot"])
+	for i in encounter.events_of_type("defeated").size():
+		if rng.randf() < DROP_CHANCE:
+			var item := Items.generate(rng, progress.level)
+			progress.pick_up(item)
+			_fight_loot.append(item)
+
+
+func _open_debrief() -> void:
+	if _debrief != null:
+		return
+	_set_speed(0.0)
+	_restart.visible = false
+	if _backdrop == null:
+		_backdrop = ColorRect.new()
+		_backdrop.color = Color(0, 0, 0, 0.6)
+		_backdrop.size = Vector2(1920, 1080)
+		add_child(_backdrop)
+	_debrief = DebriefPanel.new(progress, _fight_loot)
+	_debrief.position = Vector2(210, 90)
+	_debrief.finished.connect(_close_debrief)
+	add_child(_debrief)
+
+
+func _close_debrief() -> void:
+	_debrief.queue_free()
+	_debrief = null
+	if _backdrop != null:
+		_backdrop.queue_free()
+		_backdrop = null
+	if encounter.tick == 0:
 		start_fight()
 		_set_speed(2.0)
 	else:

@@ -82,3 +82,9 @@ The demo fight's enemy damage is set from a probe that plays 20 seeded fights pe
 
 ## 0027: Resting between fights only partly recovers the team
 The creator wants damage to carry between fights. Resting restores 40% of max health and 50% of max mana; focus refills and adrenaline empties; revived agents come back at 30% health. A mission becomes a slow squeeze on the team, which makes healer mana, revives and defensive builds matter across a whole mission, not just one fight. Numbers are tuned in ticket 12.
+
+## 0028: Gear stats and what they do
+Six stats, each with one plain effect: Might (+1 power for adrenaline and focus users), Intellect (+1 power and +5 mana for mana users), Precision (+0.1% crit), Stamina (+10 health), Armor (+5 armor), Wits (+0.2 mana per second). Items get a stat budget from item level x slot x rarity (Standard 1.0, Field 1.3, Classified 1.7, Top Secret 2.2), split over 2 stats (3 from Classified), and each class weighs stats to say whether a drop is an upgrade. Kept simple so a player can judge loot at a glance, as in vanilla's primary-stat thinking.
+
+## 0029: Rule slots start at four; rules are edited between fights
+Agents start with their class's four default rules and can change the condition, threshold, skill and order, or remove and add rules, up to the slot limit (4, rising to 6 with legacy upgrades). Each rule gets a plain-language label that becomes its on-screen caption.

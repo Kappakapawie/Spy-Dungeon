@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Spec keys: class (required), id, name, level (1), role (kit default),
 ## talents ([]), skills (learned skills, []), slotted (optional full list of
-## slotted skills, max 6), rules (optional override), x, y.
+## slotted skills, max 6), gear (equipped items, []), rules (optional
+## override), x, y.
 
 const MAX_SLOTTED := 6
 ## Health, armor, mana and weapon damage grow by this much per level.
@@ -45,6 +46,7 @@ static func build(spec: Dictionary) -> Dictionary:
 		"x": float(spec.get("x", 0.0)),
 		"y": float(spec.get("y", 0.0)),
 	}
+	_apply_gear(unit, spec.get("gear", []), is_mana)
 	var role_stats: Dictionary = role_data.get("stats", {})
 	unit["threat_multiplier"] = float(role_stats.get("threat_multiplier", 1.0))
 	unit["armor"] = float(unit["armor"]) * float(role_stats.get("armor_mul", 1.0))
@@ -82,6 +84,32 @@ static func build(spec: Dictionary) -> Dictionary:
 	unit["abilities"] = abilities
 	unit["rules"] = spec.get("rules", role_data.get("rules", []))
 	return unit
+
+
+## Adds equipped items' stats (see Items for what each point does).
+static func _apply_gear(unit: Dictionary, gear: Array, is_mana: bool) -> void:
+	for item in gear:
+		var stats: Dictionary = item.get("stats", {})
+		for stat in stats:
+			var points := float(stats[stat])
+			match str(stat):
+				"might":
+					if not is_mana:
+						unit["power"] = float(unit["power"]) + points
+				"intellect":
+					if is_mana:
+						unit["power"] = float(unit["power"]) + points
+						unit["max_resource"] = float(unit["max_resource"]) + points * 5.0
+				"precision":
+					unit["crit"] = float(unit["crit"]) + points * 0.001
+				"stamina":
+					unit["max_health"] = float(unit["max_health"]) + points * 10.0
+				"armor":
+					unit["armor"] = float(unit["armor"]) + points * 5.0
+				"wits":
+					unit["mana_regen"] = float(unit["mana_regen"]) + points * 0.2
+		if item.has("weapon_damage") and float(unit["weapon_speed"]) > 0.0:
+			unit["weapon_damage"] = float(unit["weapon_damage"]) + float(item["weapon_damage"])
 
 
 ## Adds to or multiplies a number in a dictionary; "apply.amount" reaches into
