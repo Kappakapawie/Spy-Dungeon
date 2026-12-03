@@ -52,10 +52,12 @@ var _recruits: int = 0
 var _player_recap: Dictionary = {}
 
 
-static func start(class_id: String, role: String = "", run_seed: int = 1) -> RunState:
+static func start(class_id: String, role: String = "", run_seed: int = 1, legacy: Legacy = null) -> RunState:
 	var r := RunState.new()
 	r.rng_seed = run_seed
 	r.player = AgentProgress.new(class_id, role, run_seed)
+	if legacy != null:
+		legacy.apply_to(r.player, run_seed)
 	r.codename = CODENAMES[absi(hash([run_seed, "player"])) % CODENAMES.size()]
 	r._fill_team()
 	return r
@@ -79,6 +81,13 @@ func boss_id() -> String:
 	if not is_boss_fight():
 		return ""
 	return str(Missions.lair(mission_index)["bosses"][fight_index - Missions.TRASH_PER_MISSION])
+
+
+## Roughly how long the run took for a person watching at 2x speed, with
+## time on the screens between fights.
+func estimated_minutes() -> float:
+	return (game_seconds / BalanceHarness.WATCH_SPEED + fights_won * BalanceHarness.SCREEN_SECONDS_PER_FIGHT
+		+ (missions_won + 1) * BalanceHarness.SCREEN_SECONDS_PER_MISSION) / 60.0
 
 
 func fight_seed() -> int:

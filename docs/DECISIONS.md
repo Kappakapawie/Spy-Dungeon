@@ -97,3 +97,6 @@ An operation is the Casino (The Dancer), the Embassy Ball (The Gentleman Traitor
 
 ## 0032: Missions tuned with whole-run probes
 A balance harness plays whole runs headless with autopilot choices. Trash at 2.2x never cleared the first mission; 1.5x cleared it in 4 of 6 runs (17 minutes on average), 1.2x in 6 of 6 (24+ minutes). Trash damage is set to 1.35x to aim at goal G2 (15-30 minute runs) with most first missions cleared. Real minutes are estimated as game time at 2x speed plus about 12 seconds of screens per fight and 40 per mission.
+
+## 0033: The legacy pool
+After each death the player picks one of three upgrades for every future agent: a Field-grade starting item (up to 3), one extra talent point (up to 3, offered from Heat 1), one extra skill choice (up to 2), one more rule slot (up to 2, so 6), or +3% health, power or armor (all stat bonuses together capped at +15%), plus unlocking each locked class once its kit exists. Reaching higher Heat makes unlocks and talent points likelier. The legacy and the run history live in their own save file, apart from the current run.

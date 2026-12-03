@@ -12,6 +12,8 @@ const BAD := Color("ff6b5b")
 
 ## Set by the main menu before switching here: continue the saved run.
 static var resume := false
+## Set by the main menu to open a page instead of a run: "codex" or "history".
+static var start_page := ""
 
 ## Autopilot (command line "--auto=<class>"): plays a whole run with simple
 ## choices, for screen captures and balance checks. Empty when a person plays.
@@ -19,6 +21,7 @@ var auto_class := ""
 const AUTO_DELAY := 1.5
 
 var run: RunState
+var legacy: Legacy
 ## Items found during the current mission, shown together at its debrief.
 var mission_loot: Array = []
 
@@ -36,8 +39,18 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--auto="):
 			auto_class = arg.get_slice("=", 1)
-			# Never touch a real saved run.
+			# Never touch a real saved run or legacy.
 			SaveGame.current_path = "user://deaddrop_autopilot.json"
+			Legacy.current_path = "user://deaddrop_autopilot_legacy.json"
+	legacy = Legacy.load_or_new()
+	var page := start_page
+	start_page = ""
+	if page == "codex":
+		show_codex()
+		return
+	if page == "history":
+		show_history()
+		return
 	if resume and SaveGame.has_save():
 		run = SaveGame.load_run()
 	resume = false
@@ -68,8 +81,10 @@ func show_recruit() -> void:
 	var column := _column(Vector2(360, 120), 1200)
 	column.add_child(_label("Recruit an agent", 44, ACCENT))
 	column.add_child(_label("Pick a class. Your agent fights until it dies; then you recruit the next one.", 20, Color.WHITE))
-	for class_id in ClassKits.STARTING:
+	for class_id in legacy.unlocked:
 		var kit := ClassKits.kit(class_id)
+		if kit.is_empty():
+			continue
 		var b := Button.new()
 		b.text = "%s  (%s)\n%s" % [str(kit["name"]), str(kit["default_role"]).capitalize(), str(kit["fantasy"])]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -82,7 +97,7 @@ func show_recruit() -> void:
 
 
 func recruit(class_id: String) -> void:
-	run = RunState.start(class_id, "", randi())
+	run = RunState.start(class_id, "", randi(), legacy)
 	mission_loot.clear()
 	_save()
 	show_briefing()
@@ -232,11 +247,98 @@ func show_death() -> void:
 		for line in lines.slice(maxi(0, lines.size() - 8)):
 			column.add_child(_label(str(line), 16, Color(1, 1, 1, 0.75)))
 		column.add_child(_label("What could have saved them: " + str(recap["hint"]), 20, ACCENT))
+	if not bool(run.death.get("recorded", false)):
+		legacy.record(run, run.estimated_minutes())
+		run.death["recorded"] = true
+		legacy.save()
+	var offers := legacy.offers(run.heat, run.rng_seed)
+	if offers.is_empty():
+		column.add_child(_back_button())
+		return
+	column.add_child(_label("Choose a legacy for the next agent", 26, ACCENT))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	for u in offers:
+		var b := Button.new()
+		b.text = "%s\n%s" % [str(u["name"]), str(u["description"])]
+		b.custom_minimum_size = Vector2(440, 110)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.pressed.connect(_on_legacy_picked.bind(str(u["id"])))
+		row.add_child(b)
+	column.add_child(row)
+	if auto_class != "":
+		_auto(_on_legacy_picked.bind(str(offers[0]["id"])))
+
+
+func _on_legacy_picked(upgrade_id: String) -> void:
+	legacy.take(upgrade_id)
+	legacy.save()
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+func _back_button() -> Button:
 	var back := Button.new()
 	back.text = "Back to HQ"
 	back.custom_minimum_size = Vector2(260, 52)
 	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(MAIN_SCENE))
-	column.add_child(back)
+	return back
+
+
+# --- Codex and history ------------------------------------------------------------
+
+func show_codex() -> void:
+	_clear()
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(260, 40)
+	scroll.size = Vector2(1400, 1000)
+	_layer.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size = Vector2(1360, 0)
+	column.add_theme_constant_override("separation", 10)
+	scroll.add_child(column)
+	column.add_child(_back_button())
+	column.add_child(_label("Codex", 44, ACCENT))
+	column.add_child(_label("Classes", 28, ACCENT))
+	for c in Codex.classes():
+		var state := "unlocked" if legacy.unlocked.has(str(c["id"])) else "locked"
+		column.add_child(_label("%s  (based on %s, %s)" % [str(c["name"]), str(c["based_on"]), state], 22, Color.WHITE))
+		column.add_child(_label(str(c["text"]), 17, Color(1, 1, 1, 0.75)))
+	column.add_child(_label("Bosses and the spies behind them", 28, ACCENT))
+	for b in Codex.bosses():
+		column.add_child(_label("%s, inspired by %s" % [str(b["name"]), str(b["inspired_by"])], 22, Color.WHITE))
+		column.add_child(_label(str(b["history"]), 17, Color(1, 1, 1, 0.75)))
+		column.add_child(_label("In the game: " + str(b["mechanic"]), 17, ACCENT))
+
+
+func show_history() -> void:
+	_clear()
+	var column := _column(Vector2(260, 60), 1400)
+	column.add_child(_back_button())
+	column.add_child(_label("Run history", 44, ACCENT))
+	if legacy.history.is_empty():
+		column.add_child(_label("No agents lost yet.", 20, Color.WHITE))
+	var recent: Array = legacy.history.slice(maxi(0, legacy.history.size() - 15))
+	recent.reverse()
+	for h in recent:
+		var kit := ClassKits.kit(str(h["class"]))
+		column.add_child(_label("%s  ·  %s level %d  ·  Operation %d, Heat %d  ·  %d missions, %d fights  ·  %.0f min  ·  %s (%s)" % [
+			str(h["codename"]), str(kit.get("name", h["class"])), int(h["level"]), int(h["operation"]), int(h["heat"]),
+			int(h["missions"]), int(h["fights"]), float(h["minutes"]), str(h["cause"]), str(h["where"])], 18, Color.WHITE))
+	var bonuses: PackedStringArray = []
+	for u in legacy.pool() + _taken_unlocks():
+		var n := legacy.times_taken(str(u["id"]))
+		if n > 0:
+			bonuses.append("%s x%d" % [str(u["name"]), n])
+	if not bonuses.is_empty():
+		column.add_child(_label("Legacy so far: " + ", ".join(bonuses), 20, ACCENT))
+
+
+func _taken_unlocks() -> Array:
+	var found: Array = []
+	for class_id in legacy.unlocked:
+		if not ClassKits.STARTING.has(class_id):
+			found.append({"id": "unlock_" + class_id, "name": "Recruit: " + str(ClassKits.kit(class_id).get("name", class_id))})
+	return found
 
 
 # --- Helpers ------------------------------------------------------------------

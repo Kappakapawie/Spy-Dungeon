@@ -4,14 +4,21 @@ extends GutTest
 const TEST_SAVE := "user://test_run_screen.json"
 
 
+const TEST_LEGACY := "user://test_run_screen_legacy.json"
+
+
 func before_each() -> void:
 	SaveGame.current_path = TEST_SAVE
+	Legacy.current_path = TEST_LEGACY
 	SaveGame.clear()
+	Legacy.clear()
 
 
 func after_each() -> void:
 	SaveGame.clear()
+	Legacy.clear()
 	SaveGame.current_path = SaveGame.PATH
+	Legacy.current_path = Legacy.PATH
 
 
 func test_recruiting_starts_a_saved_run_at_the_briefing() -> void:
@@ -56,3 +63,15 @@ func test_a_finished_fight_shows_the_after_action_report() -> void:
 			found = true
 	assert_true(found, "after-action report shown")
 	assert_eq(screen.run.fight_index, 1)
+
+
+func test_the_codex_page_lists_the_bosses() -> void:
+	RunScreen.start_page = "codex"
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	await wait_frames(2)
+	assert_null(screen.run, "no run is started for the codex")
+	var text := ""
+	for label in screen.find_children("*", "Label", true, false):
+		text += (label as Label).text + " "
+	assert_string_contains(text, "Mata Hari")
+	assert_string_contains(text, "Garbo")

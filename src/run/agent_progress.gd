@@ -29,6 +29,8 @@ var bag: Array = []
 var rules: Array = []
 ## How many behaviour rules the agent can have (legacy upgrades raise it to 6).
 var rule_slots: int = DEFAULT_RULE_SLOTS
+## Stat bonuses from legacy upgrades, as talent-style mods.
+var legacy_mods: Array = []
 
 var _rng_seed: int = 1
 
@@ -193,11 +195,25 @@ func build_spec(extra: Dictionary = {}) -> Dictionary:
 		"talents": talents.duplicate(),
 		"skills": learned.duplicate(),
 		"slotted": slotted.duplicate(),
-		"gear": equipped.values(),
+		"gear": _gear_with_legacy(),
 		"rules": rules.duplicate(true),
 	}
 	spec.merge(extra, true)
 	return spec
+
+
+## Adds an extra skill choice now (a legacy upgrade).
+func grant_skill_offer() -> void:
+	var offer := _make_offer()
+	if not offer.is_empty():
+		skill_offers.append(offer)
+
+
+func _gear_with_legacy() -> Array:
+	var gear: Array = equipped.values()
+	if not legacy_mods.is_empty():
+		gear.append({"id": "legacy", "slot": "legacy", "rarity": "standard", "stats": {}, "mods": legacy_mods.duplicate(true)})
+	return gear
 
 
 # --- Saving ------------------------------------------------------------------
@@ -209,6 +225,7 @@ func to_dict() -> Dictionary:
 		"talent_points": talent_points, "skill_offers": skill_offers.duplicate(true),
 		"equipped": equipped.duplicate(true), "bag": bag.duplicate(true),
 		"rules": rules.duplicate(true), "rule_slots": rule_slots, "seed": _rng_seed,
+		"legacy_mods": legacy_mods.duplicate(true),
 	}
 
 
@@ -225,6 +242,7 @@ static func from_dict(d: Dictionary) -> AgentProgress:
 	p.bag = d.get("bag", []).duplicate(true)
 	p.rules = d.get("rules", []).duplicate(true)
 	p.rule_slots = int(d.get("rule_slots", DEFAULT_RULE_SLOTS))
+	p.legacy_mods = (d.get("legacy_mods", []) as Array).duplicate(true)
 	return p
 
 
