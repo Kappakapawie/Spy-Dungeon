@@ -1,0 +1,650 @@
+{
+ "id": "enforcer",
+ "name": "Enforcer",
+ "based_on": "Warrior",
+ "fantasy": "Bodyguard and street brawler. Builds adrenaline by hitting and being hit.",
+ "default_role": "tank",
+ "rest_revive": false,
+ "base": {
+  "max_health": 2400,
+  "armor": 500,
+  "power": 0,
+  "crit": 0.05,
+  "resource": "adrenaline",
+  "max_resource": 100,
+  "weapon_damage": 40,
+  "weapon_speed": 2.0
+ },
+ "roles": {
+  "tank": {
+   "stats": {
+    "threat_multiplier": 1.5,
+    "armor_mul": 1.2
+   },
+   "rules_only": false,
+   "rules": [
+    {
+     "when": "enemy_target_not_me",
+     "use": "taunt",
+     "label": "Taunt enemies off teammates"
+    },
+    {
+     "when": "self_health_below",
+     "below": 0.3,
+     "use": "shield_wall",
+     "label": "Shield Wall below 30%"
+    },
+    {
+     "when": "enemy_casting",
+     "use": "pummel",
+     "label": "Pummel casters"
+    },
+    {
+     "when": "always",
+     "use": "hammer_fist",
+     "label": "Hammer Fist"
+    }
+   ]
+  },
+  "dps": {
+   "stats": {},
+   "rules_only": false,
+   "rules": [
+    {
+     "when": "enemy_casting",
+     "use": "pummel",
+     "label": "Pummel casters"
+    },
+    {
+     "when": "target_health_below",
+     "below": 0.2,
+     "use": "execute",
+     "label": "Execute below 20%"
+    },
+    {
+     "when": "always",
+     "use": "mortal_strike",
+     "label": "Mortal Strike"
+    },
+    {
+     "when": "always",
+     "use": "hammer_fist",
+     "label": "Hammer Fist"
+    }
+   ]
+  }
+ },
+ "core": [
+  "hammer_fist",
+  "taunt",
+  "shield_wall"
+ ],
+ "learnable": [
+  "pummel",
+  "thunderclap",
+  "shield_block",
+  "second_wind",
+  "rend",
+  "cleave",
+  "intimidate",
+  "demoralizing_shout",
+  "revenge",
+  "execute"
+ ],
+ "skills": {
+  "hammer_fist": {
+   "name": "Hammer Fist",
+   "description": "A heavy blow that draws a lot of attention.",
+   "amount": 45,
+   "cost": 10,
+   "threat": 2.5
+  },
+  "taunt": {
+   "name": "Taunt",
+   "description": "Forces an enemy to attack you for 3 seconds and matches the top threat.",
+   "effect": "taunt",
+   "cooldown": 8,
+   "gcd": false
+  },
+  "shield_wall": {
+   "name": "Shield Wall",
+   "description": "Take 60% less damage for 10 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 60,
+   "gcd": false,
+   "apply": {
+    "id": "shield_wall",
+    "name": "Shield Wall",
+    "kind": "damage_taken",
+    "amount": 0.4,
+    "duration": 10
+   }
+  },
+  "pummel": {
+   "name": "Pummel",
+   "description": "Interrupts a cast and locks that skill for 4 seconds.",
+   "effect": "interrupt",
+   "cost": 10,
+   "cooldown": 10,
+   "gcd": false,
+   "lockout": 4
+  },
+  "thunderclap": {
+   "name": "Thunderclap",
+   "description": "Hits every enemy within 8 metres and draws their attention.",
+   "amount": 30,
+   "radius": 8,
+   "cost": 20,
+   "cooldown": 6,
+   "threat": 2.0,
+   "physical": false
+  },
+  "shield_block": {
+   "name": "Shield Block",
+   "description": "Take 30% less damage for 5 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cost": 10,
+   "cooldown": 10,
+   "gcd": false,
+   "apply": {
+    "id": "shield_block",
+    "name": "Shield Block",
+    "kind": "damage_taken",
+    "amount": 0.7,
+    "duration": 5
+   }
+  },
+  "second_wind": {
+   "name": "Second Wind",
+   "description": "Heals yourself for 350.",
+   "effect": "heal",
+   "target": "self",
+   "amount": 350,
+   "cooldown": 45,
+   "gcd": false
+  },
+  "rend": {
+   "name": "Rend",
+   "description": "A wound that deals 12 damage a second for 9 seconds.",
+   "effect": "none",
+   "cost": 10,
+   "apply": {
+    "id": "rend",
+    "name": "Rend",
+    "kind": "dot",
+    "amount": 12,
+    "duration": 9
+   }
+  },
+  "cleave": {
+   "name": "Cleave",
+   "description": "Hits the target and every enemy within 4 metres of it.",
+   "amount": 55,
+   "radius": 4,
+   "cost": 20,
+   "cooldown": 3
+  },
+  "intimidate": {
+   "name": "Intimidate",
+   "description": "Stuns an enemy for 3 seconds.",
+   "effect": "none",
+   "cost": 15,
+   "cooldown": 30,
+   "apply": {
+    "id": "intimidate",
+    "name": "Intimidated",
+    "kind": "stun",
+    "duration": 3
+   }
+  },
+  "demoralizing_shout": {
+   "name": "Demoralizing Shout",
+   "description": "Enemies within 10 metres deal 15% less damage for 15 seconds.",
+   "effect": "none",
+   "radius": 10,
+   "cost": 10,
+   "apply": {
+    "id": "demoralized",
+    "name": "Demoralized",
+    "kind": "damage_done",
+    "amount": 0.85,
+    "duration": 15
+   }
+  },
+  "revenge": {
+   "name": "Revenge",
+   "description": "A cheap counter-attack with extra threat.",
+   "amount": 80,
+   "cost": 5,
+   "cooldown": 5,
+   "threat": 2.5
+  },
+  "execute": {
+   "name": "Execute",
+   "description": "A huge blow. Best on enemies below 20% health.",
+   "amount": 180,
+   "cost": 15
+  },
+  "mortal_strike": {
+   "name": "Mortal Strike",
+   "description": "A brutal strike.",
+   "amount": 160,
+   "cost": 25,
+   "cooldown": 6
+  },
+  "bloodthirst": {
+   "name": "Bloodthirst",
+   "description": "A fast, vicious strike.",
+   "amount": 140,
+   "cost": 25,
+   "cooldown": 6
+  },
+  "shield_slam": {
+   "name": "Shield Slam",
+   "description": "A slam with the shield that draws a great deal of attention.",
+   "amount": 130,
+   "cost": 20,
+   "cooldown": 6,
+   "threat": 3.0
+  }
+ },
+ "trees": [
+  {
+   "id": "arms",
+   "name": "Arms",
+   "talents": [
+    {
+     "id": "deep_wounds",
+     "name": "Deep Wounds",
+     "tier": 1,
+     "description": "Rend deals 4 more damage a second.",
+     "mods": [
+      {
+       "ability": "rend",
+       "field": "apply.amount",
+       "add": 4
+      }
+     ]
+    },
+    {
+     "id": "heavy_swings",
+     "name": "Heavy Swings",
+     "tier": 1,
+     "description": "Auto-attacks deal 10% more damage.",
+     "mods": [
+      {
+       "stat": "weapon_damage",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "tactical_mastery",
+     "name": "Tactical Mastery",
+     "tier": 2,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "improved_cleave",
+     "name": "Improved Cleave",
+     "tier": 2,
+     "description": "Cleave deals 30% more damage.",
+     "mods": [
+      {
+       "ability": "cleave",
+       "field": "amount",
+       "mul": 1.3
+      }
+     ]
+    },
+    {
+     "id": "anger_management",
+     "name": "Anger Management",
+     "tier": 3,
+     "description": "+10 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "wide_swing",
+     "name": "Wide Swing",
+     "tier": 3,
+     "description": "Thunderclap reaches 4 metres further.",
+     "mods": [
+      {
+       "ability": "thunderclap",
+       "field": "radius",
+       "add": 4
+      }
+     ]
+    },
+    {
+     "id": "impale",
+     "name": "Impale",
+     "tier": 4,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "improved_execute",
+     "name": "Improved Execute",
+     "tier": 4,
+     "description": "Execute costs 5 less adrenaline.",
+     "mods": [
+      {
+       "ability": "execute",
+       "field": "cost",
+       "add": -5
+      }
+     ]
+    },
+    {
+     "id": "sweeping_strikes",
+     "name": "Sweeping Strikes",
+     "tier": 5,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "mortal_strike_talent",
+     "name": "Mortal Strike",
+     "tier": 5,
+     "description": "Learn Mortal Strike, a brutal strike on a 6-second cooldown.",
+     "mods": [
+      {
+       "grant": "mortal_strike"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fury",
+   "name": "Fury",
+   "talents": [
+    {
+     "id": "cruelty",
+     "name": "Cruelty",
+     "tier": 1,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "booming_voice",
+     "name": "Booming Voice",
+     "tier": 1,
+     "description": "Demoralizing Shout lasts 10 seconds longer.",
+     "mods": [
+      {
+       "ability": "demoralizing_shout",
+       "field": "apply.duration",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "unbridled_wrath",
+     "name": "Unbridled Wrath",
+     "tier": 2,
+     "description": "+8 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 8
+      }
+     ]
+    },
+    {
+     "id": "improved_thunderclap",
+     "name": "Improved Thunderclap",
+     "tier": 2,
+     "description": "Thunderclap costs 5 less adrenaline.",
+     "mods": [
+      {
+       "ability": "thunderclap",
+       "field": "cost",
+       "add": -5
+      }
+     ]
+    },
+    {
+     "id": "enrage",
+     "name": "Enrage",
+     "tier": 3,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "piercing_howl",
+     "name": "Piercing Howl",
+     "tier": 3,
+     "description": "Demoralizing Shout reaches 5 metres further.",
+     "mods": [
+      {
+       "ability": "demoralizing_shout",
+       "field": "radius",
+       "add": 5
+      }
+     ]
+    },
+    {
+     "id": "flurry",
+     "name": "Flurry",
+     "tier": 4,
+     "description": "Auto-attacks are 15% faster.",
+     "mods": [
+      {
+       "stat": "weapon_speed",
+       "mul": 0.85
+      }
+     ]
+    },
+    {
+     "id": "improved_intimidate",
+     "name": "Improved Intimidate",
+     "tier": 4,
+     "description": "Intimidate's cooldown is 10 seconds shorter.",
+     "mods": [
+      {
+       "ability": "intimidate",
+       "field": "cooldown",
+       "add": -10
+      }
+     ]
+    },
+    {
+     "id": "death_wish",
+     "name": "Death Wish",
+     "tier": 5,
+     "description": "+4% critical chance and +10 power.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      },
+      {
+       "stat": "power",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "bloodthirst_talent",
+     "name": "Bloodthirst",
+     "tier": 5,
+     "description": "Learn Bloodthirst, a fast and vicious strike.",
+     "mods": [
+      {
+       "grant": "bloodthirst"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "protection",
+   "name": "Protection",
+   "talents": [
+    {
+     "id": "toughness",
+     "name": "Toughness",
+     "tier": 1,
+     "description": "+10% armor.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "shield_specialization",
+     "name": "Shield Specialization",
+     "tier": 1,
+     "description": "+5% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.05
+      }
+     ]
+    },
+    {
+     "id": "defiance",
+     "name": "Defiance",
+     "tier": 2,
+     "description": "Cause 15% more threat.",
+     "mods": [
+      {
+       "stat": "threat_multiplier",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "improved_taunt",
+     "name": "Improved Taunt",
+     "tier": 2,
+     "description": "Taunt's cooldown is 2 seconds shorter.",
+     "mods": [
+      {
+       "ability": "taunt",
+       "field": "cooldown",
+       "add": -2
+      }
+     ]
+    },
+    {
+     "id": "improved_shield_wall",
+     "name": "Improved Shield Wall",
+     "tier": 3,
+     "description": "Shield Wall's cooldown is 20 seconds shorter.",
+     "mods": [
+      {
+       "ability": "shield_wall",
+       "field": "cooldown",
+       "add": -20
+      }
+     ]
+    },
+    {
+     "id": "last_stand",
+     "name": "Last Stand",
+     "tier": 3,
+     "description": "Second Wind heals 50% more.",
+     "mods": [
+      {
+       "ability": "second_wind",
+       "field": "amount",
+       "mul": 1.5
+      }
+     ]
+    },
+    {
+     "id": "improved_revenge",
+     "name": "Improved Revenge",
+     "tier": 4,
+     "description": "Revenge deals 25% more damage.",
+     "mods": [
+      {
+       "ability": "revenge",
+       "field": "amount",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "anticipation",
+     "name": "Anticipation",
+     "tier": 4,
+     "description": "+10% armor and +5% maximum health.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.1
+      },
+      {
+       "stat": "max_health",
+       "mul": 1.05
+      }
+     ]
+    },
+    {
+     "id": "one_handed_mastery",
+     "name": "One-Handed Mastery",
+     "tier": 5,
+     "description": "+10% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "shield_slam_talent",
+     "name": "Shield Slam",
+     "tier": 5,
+     "description": "Learn Shield Slam, which draws a great deal of attention.",
+     "mods": [
+      {
+       "grant": "shield_slam"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -41,7 +41,20 @@ var move_speed: float = 7.0
 var abilities: Array[SimAbility] = []
 var rules: Array[SimRule] = []
 
+## Auto-attack: damage per swing and seconds between swings (0 = none).
+var weapon_damage: float = 0.0
+var weapon_speed: float = 0.0
+## Class trait: revives downed allies while the team rests.
+var rest_revive: bool = false
+## Acts only through its behaviour rules, with no fallback rotation (healers).
+var rules_only: bool = false
+var class_id: String = ""
+
 var downed: bool = false
+var effects: Array[SimEffect] = []
+var setups: int = 0
+var setup_target: SimUnit = null
+var swing_ticks: int = 0
 
 # Running state, in ticks.
 var gcd_ticks: int = 0
@@ -75,6 +88,11 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.mana_regen = float(d.get("mana_regen", 0.0))
 	u.position = Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
 	u.move_speed = float(d.get("speed", 7.0))
+	u.weapon_damage = float(d.get("weapon_damage", 0.0))
+	u.weapon_speed = float(d.get("weapon_speed", 0.0))
+	u.rest_revive = bool(d.get("rest_revive", false))
+	u.rules_only = bool(d.get("rules_only", false))
+	u.class_id = str(d.get("class", ""))
 	for a in d.get("abilities", []):
 		u.abilities.append(SimAbility.from_dict(a))
 	for r in d.get("rules", []):
@@ -99,3 +117,40 @@ func ability(ability_id: String) -> SimAbility:
 
 func distance_to(other: SimUnit) -> float:
 	return position.distance_to(other.position)
+
+
+func is_disabled() -> bool:
+	for e in effects:
+		if e.disables():
+			return true
+	return false
+
+
+func damage_taken_multiplier() -> float:
+	var m := 1.0
+	for e in effects:
+		if e.kind == SimEffect.Kind.DAMAGE_TAKEN:
+			m *= e.amount
+	return m
+
+
+func damage_done_multiplier() -> float:
+	var m := 1.0
+	for e in effects:
+		if e.kind == SimEffect.Kind.DAMAGE_DONE:
+			m *= e.amount
+	return m
+
+
+func dispellable_harm() -> SimEffect:
+	for e in effects:
+		if e.harmful and e.dispellable:
+			return e
+	return null
+
+
+func has_effect(effect_id: String) -> bool:
+	for e in effects:
+		if e.id == effect_id:
+			return true
+	return false

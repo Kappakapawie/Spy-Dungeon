@@ -2,16 +2,27 @@ class_name SimAbility
 extends RefCounted
 ## One skill a unit can use: what it does, to whom, and what it costs.
 
-enum Effect { DAMAGE, HEAL, TAUNT }
-enum Target { ENEMY, ALLY, SELF }
+enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, NONE }
+enum Target { ENEMY, ALLY, SELF, TANK }
+## Which enemy an ENEMY ability picks by default: the team's focus target, or
+## one the team is not focusing (for crowd control).
+enum Pick { PRIMARY, SECONDARY }
 
-const _EFFECTS := {"damage": Effect.DAMAGE, "heal": Effect.HEAL, "taunt": Effect.TAUNT}
-const _TARGETS := {"enemy": Target.ENEMY, "ally": Target.ALLY, "self": Target.SELF}
+const _EFFECTS := {
+	"damage": Effect.DAMAGE, "heal": Effect.HEAL, "taunt": Effect.TAUNT,
+	"interrupt": Effect.INTERRUPT, "dispel": Effect.DISPEL, "revive": Effect.REVIVE,
+	"threat_drop": Effect.THREAT_DROP, "none": Effect.NONE,
+}
+const _TARGETS := {"enemy": Target.ENEMY, "ally": Target.ALLY, "self": Target.SELF, "tank": Target.TANK}
+const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY}
 
 var id: String = ""
 var display_name: String = ""
+var description: String = ""
 var effect: Effect = Effect.DAMAGE
 var target: Target = Target.ENEMY
+var pick: Pick = Pick.PRIMARY
+## Damage or healing; for THREAT_DROP the fraction of threat removed.
 var amount: float = 0.0
 var cost: float = 0.0
 ## Seconds; stored on the unit as ticks while running.
@@ -22,15 +33,30 @@ var reach: float = 5.0
 var on_global_cooldown: bool = true
 var threat_multiplier: float = 1.0
 var physical: bool = true
+## Area: also hits every other enemy (or heals every ally) within this many
+## metres of the target. 0 means single target.
+var radius: float = 0.0
+## Optional timed effect (see SimEffect.from_dict) put on the target or on self.
+var apply: Dictionary = {}
+var apply_to_self: bool = false
+## Setups (combo points) gained on the target, and finishers that spend them.
+var combo_gain: int = 0
+var finisher: bool = false
+var per_point: float = 0.0
+## Interrupts: seconds the interrupted ability stays locked.
+var lockout: float = 4.0
+## Revives: whether it works during a fight.
+var in_combat: bool = false
 
 
 static func from_dict(d: Dictionary) -> SimAbility:
 	var a := SimAbility.new()
 	a.id = str(d.get("id", ""))
 	a.display_name = str(d.get("name", a.id))
+	a.description = str(d.get("description", ""))
 	a.effect = _EFFECTS[str(d.get("effect", "damage"))]
-	var default_target := "enemy" if a.effect != Effect.HEAL else "ally"
-	a.target = _TARGETS[str(d.get("target", default_target))]
+	a.target = _TARGETS[str(d.get("target", _default_target(a.effect)))]
+	a.pick = _PICKS[str(d.get("pick", "primary"))]
 	a.amount = float(d.get("amount", 0.0))
 	a.cost = float(d.get("cost", 0.0))
 	a.cooldown = float(d.get("cooldown", 0.0))
@@ -39,4 +65,21 @@ static func from_dict(d: Dictionary) -> SimAbility:
 	a.on_global_cooldown = bool(d.get("gcd", true))
 	a.threat_multiplier = float(d.get("threat", 1.0))
 	a.physical = bool(d.get("physical", true))
+	a.radius = float(d.get("radius", 0.0))
+	a.apply = d.get("apply", {})
+	a.apply_to_self = bool(d.get("apply_to_self", a.target == Target.SELF))
+	a.combo_gain = int(d.get("combo_gain", 0))
+	a.finisher = bool(d.get("finisher", false))
+	a.per_point = float(d.get("per_point", 0.0))
+	a.lockout = float(d.get("lockout", 4.0))
+	a.in_combat = bool(d.get("in_combat", false))
 	return a
+
+
+static func _default_target(effect_kind: Effect) -> String:
+	match effect_kind:
+		Effect.HEAL, Effect.DISPEL, Effect.REVIVE:
+			return "ally"
+		Effect.THREAT_DROP:
+			return "self"
+	return "enemy"

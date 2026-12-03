@@ -2,6 +2,12 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-03 (session 6)
+- **Done:** Ticket 03, the first playable fight (top-down view, speed control, team frames with threat as share of pull, rule captions, fight log), verified on the creator's PC. The creator postponed the feel check (2.4) and asked for Claude's player-eye view instead: readable, but no stakes, no decisions in the rules, nothing to react to, a diagram look and a noisy log. Started ticket 04: effects, auto-attacks, interrupts, dispels, crowd control, setups, revives, the three starting kits as JSON, the agent builder, a Fixer to answer, a framing camera, 2x default speed and a filtered colour log.
+- **Next:** Run ticket 04's tests on the creator's PC and tune the demo fight for stakes.
+- **Blockers:** None.
+- **Spec status:** 001: tickets 01-03 done, 04 in progress.
+
 ## 2026-12-03 (session 5)
 - **Done:** Ticket 02, the combat simulation core: deterministic 0.1 s ticks, threat with 110%/130% switching, taunt, heal threat, three resources, global cooldown, casts, armor, movement, behaviour rules, event log. 21 tests pass on the creator's PC. The session script now fails on script errors (GUT exits 0 when a test file can't load).
 - **Next:** Ticket 03, the first playable fight on screen.

@@ -27,6 +27,10 @@ const REACH_MARGIN := 0.1
 ## Radians between neighbouring agents' spots around a target.
 const SLOT_SPREAD := 0.6
 const SPOT_TOLERANCE := 0.3
+const MAX_SETUPS := 5
+const REVIVE_HEALTH := 0.3
+## Enemies only heal allies below this health fraction.
+const ENEMY_HEAL_BELOW := 0.8
 
 var units: Array[SimUnit] = []
 var tick: int = 0
@@ -79,6 +83,13 @@ func events_of_type(type: String) -> Array[Dictionary]:
 	return found
 
 
+func tank_of(team: SimUnit.Team) -> SimUnit:
+	for u in _alive(team):
+		if u.is_tank:
+			return u
+	return null
+
+
 # --- Running -----------------------------------------------------------------
 
 func step() -> void:
@@ -87,13 +98,15 @@ func step() -> void:
 	for u in units:
 		if u.is_alive():
 			_update_timers(u)
+	_check_outcome()
 	for u in units:
 		if not u.is_alive() or outcome != Outcome.ONGOING:
 			continue
-		if u.team == SimUnit.Team.AGENTS:
-			_act_agent(u)
-		else:
-			_act_enemy(u)
+		if not u.is_disabled():
+			if u.team == SimUnit.Team.AGENTS:
+				_act_agent(u)
+			else:
+				_act_enemy(u)
 		_check_outcome()
 	tick += 1
 
@@ -113,10 +126,11 @@ func run(max_seconds: float = 300.0) -> Outcome:
 	return outcome
 
 
-# --- Timers and resources ----------------------------------------------------
+# --- Timers, resources and effects -------------------------------------------
 
 func _update_timers(u: SimUnit) -> void:
 	u.gcd_ticks = maxi(u.gcd_ticks - 1, 0)
+	u.swing_ticks = maxi(u.swing_ticks - 1, 0)
 	for ability_id in u.cooldown_ticks:
 		u.cooldown_ticks[ability_id] = maxi(int(u.cooldown_ticks[ability_id]) - 1, 0)
 	u.taunt_ticks = maxi(u.taunt_ticks - 1, 0)
@@ -126,6 +140,42 @@ func _update_timers(u: SimUnit) -> void:
 		SimUnit.ResourceKind.MANA:
 			if tick - u.last_mana_spend_tick >= MANA_REGEN_DELAY_TICKS:
 				u.resource = minf(u.resource + u.mana_regen * TICK, u.max_resource)
+	_tick_effects(u)
+
+
+func _tick_effects(u: SimUnit) -> void:
+	var ended: Array[SimEffect] = []
+	for e in u.effects.duplicate():
+		if not u.is_alive():
+			break
+		e.ticks_left -= 1
+		if e.ticks_left >= 0 and e.ticks_left % TICKS_PER_SECOND == 0:
+			if e.kind == SimEffect.Kind.DOT:
+				_deal_damage(unit(e.source_id), u, e.amount, false, e.id, 1.0)
+			elif e.kind == SimEffect.Kind.HOT:
+				_heal(unit(e.source_id), u, e.amount, e.id)
+		if e.ticks_left <= 0:
+			ended.append(e)
+	for e in ended:
+		_remove_effect(u, e)
+
+
+func _apply_effect(target: SimUnit, effect: SimEffect) -> void:
+	for existing in target.effects.duplicate():
+		if existing.id == effect.id:
+			target.effects.erase(existing)
+	target.effects.append(effect)
+	if effect.disables() and target.casting != null:
+		target.casting = null
+		target.cast_target = null
+	_emit("effect_applied", {"source": effect.source_id, "target": target.id, "effect": effect.id,
+		"name": effect.display_name, "harmful": effect.harmful})
+
+
+func _remove_effect(u: SimUnit, effect: SimEffect) -> void:
+	if u.effects.has(effect):
+		u.effects.erase(effect)
+		_emit("effect_ended", {"target": u.id, "effect": effect.id, "name": effect.display_name})
 
 
 # --- Agents ------------------------------------------------------------------
@@ -134,6 +184,7 @@ func _act_agent(u: SimUnit) -> void:
 	if u.casting != null:
 		_progress_cast(u)
 		return
+	_try_swing(u, _primary_enemy(u))
 	for i in u.rules.size():
 		var rule := u.rules[i]
 		var ab := u.ability(rule.ability_id)
@@ -144,12 +195,24 @@ func _act_agent(u: SimUnit) -> void:
 			_emit("rule_fired", {"source": u.id, "rule": i, "label": rule.label, "ability": ab.id, "target": target.id})
 			_start(u, ab, target)
 			return
-	for ab in u.abilities:
-		var target := _default_target(u, ab)
-		if target != null and _can_use(u, ab, target):
-			_start(u, ab, target)
-			return
+	if not u.rules_only:
+		# Skills named in a rule are used only when their rule says so; the
+		# rest are used whenever they are ready.
+		for ab in u.abilities:
+			if _ruled(u, ab.id):
+				continue
+			var target := _default_target(u, ab)
+			if target != null and _can_use(u, ab, target):
+				_start(u, ab, target)
+				return
 	_move_agent(u)
+
+
+func _ruled(u: SimUnit, ability_id: String) -> bool:
+	for rule in u.rules:
+		if rule.ability_id == ability_id:
+			return true
+	return false
 
 
 func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
@@ -162,11 +225,40 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 		SimRule.Condition.ALLY_HEALTH_BELOW:
 			var ally := _lowest_ally(u)
 			if ally != null and ally.health_fraction() < rule.threshold:
-				return ally
+				return ally if ab.target != SimAbility.Target.ENEMY else _default_target(u, ab)
+		SimRule.Condition.TANK_HEALTH_BELOW:
+			var tank := tank_of(u.team)
+			if tank != null and tank.health_fraction() < rule.threshold:
+				return tank if ab.target != SimAbility.Target.ENEMY else _default_target(u, ab)
+		SimRule.Condition.TARGET_HEALTH_BELOW:
+			var focus := _primary_enemy(u)
+			if focus != null and focus.health_fraction() < rule.threshold:
+				return focus
 		SimRule.Condition.ENEMY_TARGET_NOT_ME:
-			for e in _alive(SimUnit.Team.ENEMIES):
-				if e.current_target != null and e.current_target != u:
+			for e in _alive(_other_team(u.team)):
+				if e.current_target != null and e.current_target != u and not e.is_disabled():
 					return e
+		SimRule.Condition.ENEMY_CASTING:
+			for e in _alive(_other_team(u.team)):
+				if e.casting != null and u.distance_to(e) <= ab.reach:
+					return e
+		SimRule.Condition.ALLY_HAS_DISPELLABLE:
+			for a in _alive(u.team):
+				if a.dispellable_harm() != null:
+					return a
+		SimRule.Condition.ALLY_DOWNED:
+			for a in units:
+				if a.team == u.team and a.downed:
+					return a
+		SimRule.Condition.SETUPS_AT_LEAST:
+			if u.setups >= int(rule.threshold) and u.setup_target != null and u.setup_target.is_alive():
+				return u.setup_target if ab.target == SimAbility.Target.ENEMY else _default_target(u, ab)
+		SimRule.Condition.RESOURCE_AT_LEAST:
+			if u.resource >= rule.threshold:
+				return _default_target(u, ab)
+		SimRule.Condition.ENEMIES_AT_LEAST:
+			if _alive(_other_team(u.team)).size() >= int(rule.threshold):
+				return _default_target(u, ab)
 	return null
 
 
@@ -174,14 +266,56 @@ func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
 	match ab.target:
 		SimAbility.Target.SELF:
 			return u
+		SimAbility.Target.TANK:
+			return tank_of(u.team)
 		SimAbility.Target.ALLY:
+			match ab.effect:
+				SimAbility.Effect.DISPEL:
+					for a in _alive(u.team):
+						if a.dispellable_harm() != null:
+							return a
+					return null
+				SimAbility.Effect.REVIVE:
+					for a in units:
+						if a.team == u.team and a.downed:
+							return a
+					return null
 			var ally := _lowest_ally(u)
-			if ally != null and ally.health_fraction() < 1.0:
+			var limit := ENEMY_HEAL_BELOW if u.team == SimUnit.Team.ENEMIES else 1.0
+			if ally != null and ally.health_fraction() < limit:
 				return ally
 			return null
 		_:
-			var foes := _alive(_other_team(u.team))
-			return foes[0] if not foes.is_empty() else null
+			if u.team == SimUnit.Team.ENEMIES:
+				return u.current_target
+			if ab.pick == SimAbility.Pick.SECONDARY:
+				return _secondary_enemy(u)
+			return _primary_enemy(u)
+
+
+## The enemy the team focuses: the first one not taken out by crowd control.
+func _primary_enemy(u: SimUnit) -> SimUnit:
+	var foes := _alive(_other_team(u.team))
+	for e in foes:
+		if not _is_incapacitated(e):
+			return e
+	return foes[0] if not foes.is_empty() else null
+
+
+## An enemy the team is not focusing and that is not already controlled.
+func _secondary_enemy(u: SimUnit) -> SimUnit:
+	var primary := _primary_enemy(u)
+	for e in _alive(_other_team(u.team)):
+		if e != primary and not e.is_disabled():
+			return e
+	return null
+
+
+func _is_incapacitated(u: SimUnit) -> bool:
+	for e in u.effects:
+		if e.kind == SimEffect.Kind.INCAPACITATE:
+			return true
+	return false
 
 
 func _lowest_ally(u: SimUnit) -> SimUnit:
@@ -197,13 +331,14 @@ func _move_agent(u: SimUnit) -> void:
 	for ab in u.abilities:
 		if ab.target == SimAbility.Target.ENEMY:
 			reach = minf(reach, ab.reach)
+	if u.weapon_speed > 0.0:
+		reach = minf(reach, MELEE_RANGE)
 	if reach == INF:
 		return
-	var foes := _alive(SimUnit.Team.ENEMIES)
-	if foes.is_empty():
+	var target := _primary_enemy(u)
+	if target == null:
 		return
 	# Each agent heads for its own spot around the target so the team spreads out.
-	var target := foes[0]
 	var slot := _alive(SimUnit.Team.AGENTS).find(u)
 	var angle := PI + (slot - 2) * SLOT_SPREAD
 	var spot := target.position + Vector2.from_angle(angle) * (reach * 0.8)
@@ -220,13 +355,18 @@ func _act_enemy(e: SimUnit) -> void:
 	var target := e.current_target
 	if target == null:
 		return
+	_try_swing(e, target)
 	for ab in e.abilities:
-		if ab.target == SimAbility.Target.ENEMY and _can_use(e, ab, target):
-			_start(e, ab, target)
+		var ability_target := _default_target(e, ab)
+		if ability_target != null and _can_use(e, ab, ability_target):
+			_start(e, ab, ability_target)
 			return
 	var reach := INF
 	for ab in e.abilities:
-		reach = minf(reach, ab.reach)
+		if ab.target == SimAbility.Target.ENEMY:
+			reach = minf(reach, ab.reach)
+	if e.weapon_speed > 0.0:
+		reach = minf(reach, MELEE_RANGE)
 	if reach != INF:
 		_move_toward(e, target, reach)
 
@@ -272,8 +412,26 @@ func _set_target(e: SimUnit, target: SimUnit) -> void:
 
 # --- Using abilities ---------------------------------------------------------
 
+func _try_swing(u: SimUnit, target: SimUnit) -> void:
+	if u.weapon_speed <= 0.0 or target == null or not target.is_alive() or u.swing_ticks > 0:
+		return
+	if u.distance_to(target) > MELEE_RANGE:
+		return
+	u.swing_ticks = roundi(u.weapon_speed * TICKS_PER_SECOND)
+	var amount := u.weapon_damage + u.power * 0.5
+	var crit := false
+	if u.crit_chance > 0.0 and _rng.randf() < u.crit_chance:
+		crit = true
+		amount *= 2.0
+	amount *= 1.0 - target.armor / (target.armor + ARMOR_CONSTANT)
+	_deal_damage(u, target, amount, crit, "attack", 1.0)
+
+
 func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
-	if not target.is_alive():
+	if ab.effect == SimAbility.Effect.REVIVE:
+		if target.is_alive() or (not ab.in_combat):
+			return false
+	elif not target.is_alive():
 		return false
 	if int(u.cooldown_ticks.get(ab.id, 0)) > 0:
 		return false
@@ -281,6 +439,19 @@ func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
 		return false
 	if ab.cost > 0.0 and u.resource < ab.cost:
 		return false
+	match ab.effect:
+		SimAbility.Effect.INTERRUPT:
+			if target.casting == null:
+				return false
+		SimAbility.Effect.DISPEL:
+			if target.dispellable_harm() == null:
+				return false
+	if ab.finisher and (u.setups <= 0 or u.setup_target != target):
+		return false
+	if not ab.apply.is_empty() and ab.effect == SimAbility.Effect.NONE:
+		var recipient := u if ab.apply_to_self else target
+		if recipient.has_effect(str(ab.apply.get("id", ""))):
+			return false
 	if ab.target != SimAbility.Target.SELF and u.distance_to(target) > ab.reach:
 		return false
 	return true
@@ -312,36 +483,114 @@ func _progress_cast(u: SimUnit) -> void:
 	var target := u.cast_target
 	u.casting = null
 	u.cast_target = null
-	if target != null and target.is_alive():
+	if target != null and (target.is_alive() or ab.effect == SimAbility.Effect.REVIVE):
 		_resolve(u, ab, target)
 
 
 func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
+	var affected: Array[SimUnit] = [target]
 	match ab.effect:
 		SimAbility.Effect.DAMAGE:
 			var amount := ab.amount + u.power
+			if ab.finisher:
+				amount += ab.per_point * u.setups
 			var crit := false
 			if u.crit_chance > 0.0 and _rng.randf() < u.crit_chance:
 				crit = true
 				amount *= 2.0
-			if ab.physical:
-				amount *= 1.0 - target.armor / (target.armor + ARMOR_CONSTANT)
-			_deal_damage(u, target, amount, crit, ab)
+			affected = _area(target, ab.radius, target.team)
+			for victim in affected:
+				var hit := amount
+				if ab.physical:
+					hit *= 1.0 - victim.armor / (victim.armor + ARMOR_CONSTANT)
+				_deal_damage(u, victim, hit, crit, ab.id, ab.threat_multiplier)
 		SimAbility.Effect.HEAL:
-			var healed := minf(ab.amount + u.power, target.max_health - target.health)
-			target.health += healed
-			_emit("heal", {"source": u.id, "target": target.id, "ability": ab.id, "amount": healed})
-			_add_heal_threat(u, healed)
+			affected = _area(target, ab.radius, target.team)
+			for patient in affected:
+				_heal(u, patient, ab.amount + u.power, ab.id)
+		SimAbility.Effect.NONE:
+			affected = _area(target, ab.radius, target.team)
 		SimAbility.Effect.TAUNT:
 			_taunt(u, target)
+		SimAbility.Effect.INTERRUPT:
+			if target.casting != null:
+				var stopped := target.casting
+				target.casting = null
+				target.cast_target = null
+				var lock := roundi(ab.lockout * TICKS_PER_SECOND)
+				target.cooldown_ticks[stopped.id] = maxi(int(target.cooldown_ticks.get(stopped.id, 0)), lock)
+				_emit("interrupted", {"source": u.id, "target": target.id, "ability": stopped.id})
+				if u.team == SimUnit.Team.AGENTS and target.team == SimUnit.Team.ENEMIES:
+					_add_threat(target, u, ab.threat_multiplier * u.threat_multiplier * 50.0)
+		SimAbility.Effect.DISPEL:
+			var harm := target.dispellable_harm()
+			if harm != null:
+				target.effects.erase(harm)
+				_emit("dispelled", {"source": u.id, "target": target.id, "effect": harm.id, "name": harm.display_name})
+		SimAbility.Effect.REVIVE:
+			_revive(target, u.id)
+		SimAbility.Effect.THREAT_DROP:
+			for enemy_id in _threat:
+				var table: Dictionary = _threat[enemy_id]
+				if table.has(u.id):
+					table[u.id] = float(table[u.id]) * (1.0 - ab.amount)
+			_emit("threat_dropped", {"source": u.id, "amount": ab.amount})
+	if not ab.apply.is_empty():
+		if ab.apply_to_self:
+			_apply_effect(u, SimEffect.from_dict(ab.apply, u.id))
+		else:
+			for victim in affected:
+				if victim.is_alive():
+					_apply_effect(victim, SimEffect.from_dict(ab.apply, u.id))
+	if ab.combo_gain > 0:
+		if u.setup_target != target:
+			u.setups = 0
+			u.setup_target = target
+		u.setups = mini(u.setups + ab.combo_gain, MAX_SETUPS)
+	if ab.finisher:
+		u.setups = 0
 
 
-func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ab: SimAbility) -> void:
+## The target plus every unit of its team within radius of it.
+func _area(center: SimUnit, radius: float, team: SimUnit.Team) -> Array[SimUnit]:
+	var hit: Array[SimUnit] = [center]
+	if radius <= 0.0:
+		return hit
+	for other in _alive(team):
+		if other != center and other.distance_to(center) <= radius:
+			hit.append(other)
+	return hit
+
+
+func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability_id: String, threat_multiplier: float) -> void:
+	if not dst.is_alive():
+		return
+	if src != null:
+		amount *= src.damage_done_multiplier()
+	amount *= dst.damage_taken_multiplier()
+	var absorbed := 0.0
+	for shield in dst.effects.duplicate():
+		if shield.kind != SimEffect.Kind.ABSORB or amount <= 0.0:
+			continue
+		var soak := minf(shield.amount, amount)
+		shield.amount -= soak
+		amount -= soak
+		absorbed += soak
+		if shield.amount <= 0.0:
+			_remove_effect(dst, shield)
+	if absorbed > 0.0:
+		_emit("absorbed", {"source": src.id if src != null else "", "target": dst.id, "amount": absorbed})
+	for cc in dst.effects.duplicate():
+		if cc.kind == SimEffect.Kind.INCAPACITATE:
+			_remove_effect(dst, cc)
+	if amount <= 0.0:
+		return
 	dst.health -= amount
-	_emit("damage", {"source": src.id, "target": dst.id, "ability": ab.id, "amount": amount, "crit": crit})
-	if src.team == SimUnit.Team.AGENTS and dst.team == SimUnit.Team.ENEMIES:
-		_add_threat(dst, src, amount * ab.threat_multiplier * src.threat_multiplier)
-	if src.resource_kind == SimUnit.ResourceKind.ADRENALINE:
+	var source_id := src.id if src != null else ""
+	_emit("damage", {"source": source_id, "target": dst.id, "ability": ability_id, "amount": amount, "crit": crit})
+	if src != null and src.team == SimUnit.Team.AGENTS and dst.team == SimUnit.Team.ENEMIES:
+		_add_threat(dst, src, amount * threat_multiplier * src.threat_multiplier)
+	if src != null and src.resource_kind == SimUnit.ResourceKind.ADRENALINE:
 		src.resource = minf(src.resource + amount * ADRENALINE_FROM_DEALT, src.max_resource)
 	if dst.resource_kind == SimUnit.ResourceKind.ADRENALINE:
 		dst.resource = minf(dst.resource + amount * ADRENALINE_FROM_TAKEN, dst.max_resource)
@@ -349,7 +598,25 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ab: Sim
 		dst.health = 0.0
 		dst.downed = true
 		dst.casting = null
-		_emit("downed" if dst.team == SimUnit.Team.AGENTS else "defeated", {"target": dst.id, "source": src.id})
+		dst.effects.clear()
+		_emit("downed" if dst.team == SimUnit.Team.AGENTS else "defeated", {"target": dst.id, "source": source_id})
+
+
+func _heal(src: SimUnit, target: SimUnit, amount: float, ability_id: String) -> void:
+	if not target.is_alive():
+		return
+	var healed := minf(amount, target.max_health - target.health)
+	target.health += healed
+	var source_id := src.id if src != null else ""
+	_emit("heal", {"source": source_id, "target": target.id, "ability": ability_id, "amount": healed})
+	if src != null:
+		_add_heal_threat(src, healed)
+
+
+func _revive(target: SimUnit, source_id: String) -> void:
+	target.downed = false
+	target.health = target.max_health * REVIVE_HEALTH
+	_emit("revived", {"source": source_id, "target": target.id})
 
 
 func _add_threat(enemy: SimUnit, source: SimUnit, amount: float) -> void:

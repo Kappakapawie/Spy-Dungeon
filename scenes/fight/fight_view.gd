@@ -4,8 +4,12 @@ extends Control
 ##
 ## Command-line options (after "--"): --speed=N, --seed=N, --log
 
-const PIXELS_PER_METRE := 18.0
-const ARENA_ORIGIN := Vector2(1060.0, 430.0)
+## The camera keeps the fight in this screen area and zooms to fit it.
+const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
+const MIN_ZOOM := 14.0
+const MAX_ZOOM := 34.0
+const CAMERA_SMOOTHING := 3.0
+const ROOM := Rect2(-38.0, -18.0, 52.0, 36.0)
 const SPEEDS: Array[float] = [0.0, 1.0, 2.0, 4.0]
 const SPEED_LABELS: Array[String] = ["Pause", "1×", "2×", "4×"]
 const CAPTION_SECONDS := 1.6
@@ -32,7 +36,9 @@ const RESOURCE_COLORS := {
 var encounter: Encounter
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
-var speed := 1.0
+var speed := 2.0
+var _zoom := 18.0
+var _camera_center := Vector2(-15.0, 0.0)
 
 var _accumulator := 0.0
 var _previous_positions: Dictionary = {}
@@ -67,6 +73,7 @@ func start_fight() -> void:
 	_banner.visible = false
 	_restart.visible = false
 	_snapshot_positions()
+	_update_camera(1.0, true)
 	_set_speed(speed)
 
 
@@ -95,6 +102,7 @@ func _process(delta: float) -> void:
 		if float(c["age"]) < CAPTION_SECONDS:
 			alive_captions.append(c)
 	_captions = alive_captions
+	_update_camera(delta, false)
 	for unit_id in _flashes.keys():
 		_flashes[unit_id] = float(_flashes[unit_id]) - delta
 		if float(_flashes[unit_id]) <= 0.0:
@@ -130,9 +138,12 @@ func _consume_events() -> void:
 	while _event_cursor < encounter.events.size():
 		var e := encounter.events[_event_cursor]
 		_event_cursor += 1
-		var text := FightLog.line(e, encounter)
-		if text != "":
-			_log.append_text(text + "\n")
+		if FightLog.is_notable(e, encounter, player_id):
+			var text := FightLog.line(e, encounter)
+			if text != "":
+				_log.push_color(FightLog.color(e, encounter, player_id))
+				_log.add_text(text + "\n")
+				_log.pop()
 		match str(e["type"]):
 			"rule_fired":
 				if str(e["source"]) == player_id and _should_caption_rule(int(e["rule"])):
@@ -192,7 +203,29 @@ func _screen_position(u: SimUnit) -> Vector2:
 	if encounter.outcome == Encounter.Outcome.ONGOING and _previous_positions.has(u.id):
 		var t := clampf(_accumulator / Encounter.TICK, 0.0, 1.0)
 		current = (_previous_positions[u.id] as Vector2).lerp(u.position, t)
-	return ARENA_ORIGIN + current * PIXELS_PER_METRE
+	return _to_screen(current)
+
+
+func _to_screen(world: Vector2) -> Vector2:
+	return VIEW_AREA.get_center() + (world - _camera_center) * _zoom
+
+
+## Frames everyone still in the fight, easing toward the new framing.
+func _update_camera(delta: float, snap: bool) -> void:
+	var points: Array[Vector2] = []
+	for u in encounter.units:
+		if u.is_alive() or u.team == SimUnit.Team.AGENTS:
+			points.append(u.position)
+	if points.is_empty():
+		return
+	var bounds := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		bounds = bounds.expand(p)
+	bounds = bounds.grow_individual(8.0, 7.0, 8.0, 7.0)
+	var zoom := clampf(minf(VIEW_AREA.size.x / bounds.size.x, VIEW_AREA.size.y / bounds.size.y), MIN_ZOOM, MAX_ZOOM)
+	var weight := 1.0 if snap else clampf(delta * CAMERA_SMOOTHING, 0.0, 1.0)
+	_zoom = lerpf(_zoom, zoom, weight)
+	_camera_center = _camera_center.lerp(bounds.get_center(), weight)
 
 
 # --- Drawing -----------------------------------------------------------------
@@ -216,13 +249,13 @@ func _draw() -> void:
 
 
 func _draw_room() -> void:
-	var room := Rect2(ARENA_ORIGIN + Vector2(-38, -18) * PIXELS_PER_METRE, Vector2(52, 36) * PIXELS_PER_METRE)
+	var room := Rect2(_to_screen(ROOM.position), ROOM.size * _zoom)
 	draw_rect(room, STRUCTURE.darkened(0.3))
-	for i in range(0, 53, 4):
-		var x := room.position.x + i * PIXELS_PER_METRE
+	for i in range(0, int(ROOM.size.x) + 1, 4):
+		var x := room.position.x + i * _zoom
 		draw_line(Vector2(x, room.position.y), Vector2(x, room.end.y), STRUCTURE, 1.0)
-	for j in range(0, 37, 4):
-		var y := room.position.y + j * PIXELS_PER_METRE
+	for j in range(0, int(ROOM.size.y) + 1, 4):
+		var y := room.position.y + j * _zoom
 		draw_line(Vector2(room.position.x, y), Vector2(room.end.x, y), STRUCTURE, 1.0)
 	draw_rect(room, STRUCTURE.lightened(0.15), false, 4.0)
 
@@ -245,6 +278,7 @@ func _draw_unit(u: SimUnit) -> void:
 		draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), INK, 4.0)
 	if u.casting != null:
 		draw_arc(p, radius + 11.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 24, ACCENT, 3.0)
+	_draw_effect_markers(u, p, radius)
 	var name_size := 16
 	var name_width := _font.get_string_size(u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
 	draw_string(_font, p + Vector2(-name_width / 2.0, radius + 22.0), u.display_name,
@@ -253,6 +287,31 @@ func _draw_unit(u: SimUnit) -> void:
 		var bar := Rect2(p + Vector2(-26, -radius - 14.0), Vector2(52, 6))
 		draw_rect(bar, INK)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.health_fraction(), bar.size.y)), _health_color(u.health_fraction()))
+
+
+## Small readable markers: a blue ring for shields, a green dot for poison or
+## bleeding, and a tag for crowd control.
+func _draw_effect_markers(u: SimUnit, p: Vector2, radius: float) -> void:
+	var has_shield := false
+	var has_dot := false
+	var control := ""
+	for e in u.effects:
+		match e.kind:
+			SimEffect.Kind.ABSORB:
+				has_shield = true
+			SimEffect.Kind.DOT:
+				has_dot = true
+			SimEffect.Kind.STUN:
+				control = "STUNNED"
+			SimEffect.Kind.INCAPACITATE:
+				control = "OUT COLD"
+	if has_shield:
+		draw_arc(p, radius + 5.0, 0.0, TAU, 32, Color("7fd3ff"), 3.0)
+	if has_dot:
+		draw_circle(p + Vector2(radius, -radius), 6.0, Color("8fe34a"))
+	if control != "":
+		var w := _font.get_string_size(control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(_font, p + Vector2(-w / 2.0, -radius - 20.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("b9b9ff"))
 
 
 func _cast_progress(u: SimUnit) -> float:

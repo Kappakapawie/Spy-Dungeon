@@ -1,0 +1,103 @@
+class_name AgentBuilder
+extends RefCounted
+## Turns a build (class, level, role, talents, learned skills) into a unit
+## dictionary the Encounter can run.
+##
+## Spec keys: class (required), id, name, level (1), role (kit default),
+## talents ([]), skills (learned skills, []), slotted (optional full list of
+## slotted skills, max 6), rules (optional override), x, y.
+
+const MAX_SLOTTED := 6
+## Health, armor, mana and weapon damage grow by this much per level.
+const LEVEL_GROWTH := 0.08
+const POWER_PER_LEVEL := 5.0
+
+
+static func build(spec: Dictionary) -> Dictionary:
+	var class_id := str(spec["class"])
+	var kit := ClassKits.kit(class_id)
+	var level := int(spec.get("level", 1))
+	var role := str(spec.get("role", kit["default_role"]))
+	var role_data: Dictionary = kit["roles"].get(role, {})
+	var growth := 1.0 + LEVEL_GROWTH * (level - 1)
+	var base: Dictionary = kit["base"]
+	var is_mana := str(base.get("resource", "none")) == "mana"
+
+	var unit := {
+		"id": str(spec.get("id", class_id)),
+		"name": str(spec.get("name", kit["name"])),
+		"class": class_id,
+		"team": "agents",
+		"role": role,
+		"tank": role == "tank",
+		"rest_revive": bool(kit.get("rest_revive", false)),
+		"rules_only": bool(role_data.get("rules_only", false)),
+		"max_health": float(base.get("max_health", 1000)) * growth,
+		"armor": float(base.get("armor", 0)) * growth,
+		"power": float(base.get("power", 0)) + POWER_PER_LEVEL * (level - 1),
+		"crit": float(base.get("crit", 0)),
+		"resource": str(base.get("resource", "none")),
+		"max_resource": float(base.get("max_resource", 100)) * (growth if is_mana else 1.0),
+		"mana_regen": float(base.get("mana_regen", 0)) * growth,
+		"weapon_damage": float(base.get("weapon_damage", 0)) * growth,
+		"weapon_speed": float(base.get("weapon_speed", 0)),
+		"threat_multiplier": 1.0,
+		"x": float(spec.get("x", 0.0)),
+		"y": float(spec.get("y", 0.0)),
+	}
+	var role_stats: Dictionary = role_data.get("stats", {})
+	unit["threat_multiplier"] = float(role_stats.get("threat_multiplier", 1.0))
+	unit["armor"] = float(unit["armor"]) * float(role_stats.get("armor_mul", 1.0))
+
+	# Skills: core plus learned, at most six slotted; talents may grant more.
+	var slotted: Array = spec.get("slotted", (kit["core"] as Array) + (spec.get("skills", []) as Array))
+	slotted = slotted.slice(0, MAX_SLOTTED)
+	var talents: Array = spec.get("talents", [])
+	for talent_id in talents:
+		for mod in ClassKits.talent(class_id, str(talent_id)).get("mods", []):
+			if mod.has("grant") and not slotted.has(mod["grant"]):
+				slotted.append(mod["grant"])
+	var abilities: Array = []
+	for skill_id in slotted:
+		if not kit["skills"].has(skill_id):
+			push_error("Unknown skill %s for %s" % [skill_id, class_id])
+			continue
+		var ability: Dictionary = (kit["skills"][skill_id] as Dictionary).duplicate(true)
+		ability["id"] = skill_id
+		abilities.append(ability)
+
+	for talent_id in talents:
+		for mod in ClassKits.talent(class_id, str(talent_id)).get("mods", []):
+			if mod.has("stat"):
+				_modify(unit, str(mod["stat"]), mod)
+			elif mod.has("ability"):
+				for ability in abilities:
+					if ability["id"] == mod["ability"]:
+						_modify(ability, str(mod["field"]), mod)
+	for ability in abilities:
+		for key in ["cooldown", "cast", "cost"]:
+			if ability.has(key):
+				ability[key] = maxf(float(ability[key]), 0.0)
+
+	unit["abilities"] = abilities
+	unit["rules"] = spec.get("rules", role_data.get("rules", []))
+	return unit
+
+
+## Adds to or multiplies a number in a dictionary; "apply.amount" reaches into
+## the ability's applied effect.
+static func _modify(target: Dictionary, path: String, mod: Dictionary) -> void:
+	var holder := target
+	var key := path
+	if path.contains("."):
+		var parts := path.split(".")
+		if not target.has(parts[0]):
+			return
+		holder = target[parts[0]]
+		key = parts[1]
+	var value := float(holder.get(key, 0.0))
+	if mod.has("add"):
+		value += float(mod["add"])
+	if mod.has("mul"):
+		value *= float(mod["mul"])
+	holder[key] = value

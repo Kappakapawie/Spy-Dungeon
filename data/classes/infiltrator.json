@@ -1,0 +1,629 @@
+{
+ "id": "infiltrator",
+ "name": "Infiltrator",
+ "based_on": "Rogue",
+ "fantasy": "Silent assassin. Builds setups on a target with focus, then cashes them in.",
+ "default_role": "dps",
+ "rest_revive": false,
+ "base": {
+  "max_health": 1800,
+  "armor": 200,
+  "power": 0,
+  "crit": 0.15,
+  "resource": "focus",
+  "max_resource": 100,
+  "weapon_damage": 35,
+  "weapon_speed": 1.6
+ },
+ "roles": {
+  "dps": {
+   "stats": {},
+   "rules_only": false,
+   "rules": [
+    {
+     "when": "enemy_casting",
+     "use": "kick",
+     "label": "Kick casters"
+    },
+    {
+     "when": "setups_at_least",
+     "at_least": 4,
+     "use": "take_down",
+     "label": "Take Down at 4 setups"
+    },
+    {
+     "when": "always",
+     "use": "backstab",
+     "label": "Backstab"
+    },
+    {
+     "when": "always",
+     "use": "quick_cut",
+     "label": "Quick Cut"
+    }
+   ]
+  }
+ },
+ "core": [
+  "quick_cut",
+  "take_down",
+  "kick"
+ ],
+ "learnable": [
+  "backstab",
+  "garrote",
+  "evasion",
+  "vanish",
+  "sap",
+  "kidney_shot",
+  "blade_rush",
+  "expose_weakness",
+  "hemorrhage",
+  "feint"
+ ],
+ "skills": {
+  "quick_cut": {
+   "name": "Quick Cut",
+   "description": "A quick strike that builds one setup.",
+   "amount": 40,
+   "cost": 40,
+   "combo_gain": 1
+  },
+  "take_down": {
+   "name": "Take Down",
+   "description": "Spends all setups: 30 damage plus 45 for each setup.",
+   "amount": 30,
+   "per_point": 45,
+   "cost": 35,
+   "finisher": true
+  },
+  "kick": {
+   "name": "Kick",
+   "description": "Interrupts a cast and locks that skill for 5 seconds.",
+   "effect": "interrupt",
+   "cost": 25,
+   "cooldown": 10,
+   "gcd": false,
+   "lockout": 5
+  },
+  "backstab": {
+   "name": "Backstab",
+   "description": "A heavy strike that builds one setup.",
+   "amount": 95,
+   "cost": 60,
+   "combo_gain": 1
+  },
+  "garrote": {
+   "name": "Garrote",
+   "description": "Deals 18 damage a second for 18 seconds and builds one setup.",
+   "effect": "none",
+   "cost": 50,
+   "combo_gain": 1,
+   "apply": {
+    "id": "garrote",
+    "name": "Garrote",
+    "kind": "dot",
+    "amount": 18,
+    "duration": 18
+   }
+  },
+  "evasion": {
+   "name": "Evasion",
+   "description": "Take 50% less damage for 15 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 60,
+   "gcd": false,
+   "apply": {
+    "id": "evasion",
+    "name": "Evasion",
+    "kind": "damage_taken",
+    "amount": 0.5,
+    "duration": 15
+   }
+  },
+  "vanish": {
+   "name": "Vanish",
+   "description": "Drops all your threat on every enemy.",
+   "effect": "threat_drop",
+   "amount": 1.0,
+   "cooldown": 90,
+   "gcd": false
+  },
+  "sap": {
+   "name": "Sap",
+   "description": "Knocks out an enemy the team is not fighting for 15 seconds; damage wakes it.",
+   "effect": "none",
+   "pick": "secondary",
+   "cost": 35,
+   "cooldown": 30,
+   "apply": {
+    "id": "sap",
+    "name": "Sapped",
+    "kind": "incapacitate",
+    "duration": 15
+   }
+  },
+  "kidney_shot": {
+   "name": "Kidney Shot",
+   "description": "Spends all setups to stun the target for 3 seconds.",
+   "effect": "none",
+   "cost": 25,
+   "cooldown": 20,
+   "finisher": true,
+   "apply": {
+    "id": "kidney_shot",
+    "name": "Kidney Shot",
+    "kind": "stun",
+    "duration": 3
+   }
+  },
+  "blade_rush": {
+   "name": "Blade Rush",
+   "description": "Deal 25% more damage for 15 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 60,
+   "gcd": false,
+   "apply": {
+    "id": "blade_rush",
+    "name": "Blade Rush",
+    "kind": "damage_done",
+    "amount": 1.25,
+    "duration": 15
+   }
+  },
+  "expose_weakness": {
+   "name": "Expose Weakness",
+   "description": "The target takes 10% more damage from everyone for 20 seconds.",
+   "effect": "none",
+   "cost": 25,
+   "apply": {
+    "id": "exposed",
+    "name": "Exposed",
+    "kind": "damage_taken",
+    "amount": 1.1,
+    "duration": 20
+   }
+  },
+  "hemorrhage": {
+   "name": "Hemorrhage",
+   "description": "A strike that builds one setup and makes the target take 5% more damage.",
+   "amount": 70,
+   "cost": 35,
+   "combo_gain": 1,
+   "apply": {
+    "id": "hemorrhage",
+    "name": "Hemorrhage",
+    "kind": "damage_taken",
+    "amount": 1.05,
+    "duration": 15
+   }
+  },
+  "feint": {
+   "name": "Feint",
+   "description": "Drops 30% of your threat on every enemy.",
+   "effect": "threat_drop",
+   "amount": 0.3,
+   "cost": 20,
+   "cooldown": 10,
+   "gcd": false
+  },
+  "mutilate": {
+   "name": "Mutilate",
+   "description": "A double strike that builds two setups.",
+   "amount": 150,
+   "cost": 55,
+   "combo_gain": 2
+  },
+  "flurry_strike": {
+   "name": "Flurry Strike",
+   "description": "Hits the target and every enemy within 5 metres, building one setup.",
+   "amount": 60,
+   "radius": 5,
+   "cost": 30,
+   "combo_gain": 1
+  },
+  "shadow_strike": {
+   "name": "Shadow Strike",
+   "description": "A strike from the shadows that builds two setups.",
+   "amount": 140,
+   "cost": 50,
+   "combo_gain": 2
+  }
+ },
+ "trees": [
+  {
+   "id": "assassination",
+   "name": "Assassination",
+   "talents": [
+    {
+     "id": "malice",
+     "name": "Malice",
+     "tier": 1,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "improved_take_down",
+     "name": "Improved Take Down",
+     "tier": 1,
+     "description": "Take Down deals 15% more per setup.",
+     "mods": [
+      {
+       "ability": "take_down",
+       "field": "per_point",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "murder",
+     "name": "Murder",
+     "tier": 2,
+     "description": "+10 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "improved_garrote",
+     "name": "Improved Garrote",
+     "tier": 2,
+     "description": "Garrote deals 25% more damage.",
+     "mods": [
+      {
+       "ability": "garrote",
+       "field": "apply.amount",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "lethality",
+     "name": "Lethality",
+     "tier": 3,
+     "description": "+4% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      }
+     ]
+    },
+    {
+     "id": "vile_poisons",
+     "name": "Vile Poisons",
+     "tier": 3,
+     "description": "Auto-attacks deal 15% more damage.",
+     "mods": [
+      {
+       "stat": "weapon_damage",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "improved_kidney_shot",
+     "name": "Improved Kidney Shot",
+     "tier": 4,
+     "description": "Kidney Shot's cooldown is 6 seconds shorter.",
+     "mods": [
+      {
+       "ability": "kidney_shot",
+       "field": "cooldown",
+       "add": -6
+      }
+     ]
+    },
+    {
+     "id": "relentless_strikes",
+     "name": "Relentless Strikes",
+     "tier": 4,
+     "description": "Take Down costs 10 less focus.",
+     "mods": [
+      {
+       "ability": "take_down",
+       "field": "cost",
+       "add": -10
+      }
+     ]
+    },
+    {
+     "id": "seal_fate",
+     "name": "Seal Fate",
+     "tier": 5,
+     "description": "+5% critical chance and +10 power.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.05
+      },
+      {
+       "stat": "power",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "mutilate_talent",
+     "name": "Mutilate",
+     "tier": 5,
+     "description": "Learn Mutilate, a double strike that builds two setups.",
+     "mods": [
+      {
+       "grant": "mutilate"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "combat",
+   "name": "Combat",
+   "talents": [
+    {
+     "id": "improved_quick_cut",
+     "name": "Improved Quick Cut",
+     "tier": 1,
+     "description": "Quick Cut costs 5 less focus.",
+     "mods": [
+      {
+       "ability": "quick_cut",
+       "field": "cost",
+       "add": -5
+      }
+     ]
+    },
+    {
+     "id": "precision",
+     "name": "Precision",
+     "tier": 1,
+     "description": "+2% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.02
+      }
+     ]
+    },
+    {
+     "id": "lightning_reflexes",
+     "name": "Lightning Reflexes",
+     "tier": 2,
+     "description": "+5% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.05
+      }
+     ]
+    },
+    {
+     "id": "improved_kick",
+     "name": "Improved Kick",
+     "tier": 2,
+     "description": "Kick's cooldown is 3 seconds shorter.",
+     "mods": [
+      {
+       "ability": "kick",
+       "field": "cooldown",
+       "add": -3
+      }
+     ]
+    },
+    {
+     "id": "dual_wield",
+     "name": "Dual Wield Specialization",
+     "tier": 3,
+     "description": "Auto-attacks deal 15% more damage.",
+     "mods": [
+      {
+       "stat": "weapon_damage",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "aggression",
+     "name": "Aggression",
+     "tier": 3,
+     "description": "Quick Cut deals 20% more damage.",
+     "mods": [
+      {
+       "ability": "quick_cut",
+       "field": "amount",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "blade_speed",
+     "name": "Blade Speed",
+     "tier": 4,
+     "description": "Auto-attacks are 15% faster.",
+     "mods": [
+      {
+       "stat": "weapon_speed",
+       "mul": 0.85
+      }
+     ]
+    },
+    {
+     "id": "endurance",
+     "name": "Endurance",
+     "tier": 4,
+     "description": "Evasion's cooldown is 20 seconds shorter.",
+     "mods": [
+      {
+       "ability": "evasion",
+       "field": "cooldown",
+       "add": -20
+      }
+     ]
+    },
+    {
+     "id": "weapon_expertise",
+     "name": "Weapon Expertise",
+     "tier": 5,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "flurry_strike_talent",
+     "name": "Flurry Strike",
+     "tier": 5,
+     "description": "Learn Flurry Strike, which hits every enemy close to the target.",
+     "mods": [
+      {
+       "grant": "flurry_strike"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "subtlety",
+   "name": "Subtlety",
+   "talents": [
+    {
+     "id": "opportunity",
+     "name": "Opportunity",
+     "tier": 1,
+     "description": "Backstab deals 20% more damage.",
+     "mods": [
+      {
+       "ability": "backstab",
+       "field": "amount",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "elusiveness",
+     "name": "Elusiveness",
+     "tier": 1,
+     "description": "Vanish's cooldown is 30 seconds shorter.",
+     "mods": [
+      {
+       "ability": "vanish",
+       "field": "cooldown",
+       "add": -30
+      }
+     ]
+    },
+    {
+     "id": "master_of_deception",
+     "name": "Master of Deception",
+     "tier": 2,
+     "description": "+20% armor.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "improved_sap",
+     "name": "Improved Sap",
+     "tier": 2,
+     "description": "Sap costs 15 less focus.",
+     "mods": [
+      {
+       "ability": "sap",
+       "field": "cost",
+       "add": -15
+      }
+     ]
+    },
+    {
+     "id": "setup",
+     "name": "Setup",
+     "tier": 3,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "dirty_tricks",
+     "name": "Dirty Tricks",
+     "tier": 3,
+     "description": "Sap's cooldown is 10 seconds shorter.",
+     "mods": [
+      {
+       "ability": "sap",
+       "field": "cooldown",
+       "add": -10
+      }
+     ]
+    },
+    {
+     "id": "serrated_blades",
+     "name": "Serrated Blades",
+     "tier": 4,
+     "description": "Hemorrhage deals 25% more damage.",
+     "mods": [
+      {
+       "ability": "hemorrhage",
+       "field": "amount",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "initiative",
+     "name": "Initiative",
+     "tier": 4,
+     "description": "+12 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 12
+      }
+     ]
+    },
+    {
+     "id": "cheat_death",
+     "name": "Cheat Death",
+     "tier": 5,
+     "description": "+10% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "shadow_strike_talent",
+     "name": "Shadow Strike",
+     "tier": 5,
+     "description": "Learn Shadow Strike, which builds two setups.",
+     "mods": [
+      {
+       "grant": "shadow_strike"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

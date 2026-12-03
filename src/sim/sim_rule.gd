@@ -3,17 +3,39 @@ extends RefCounted
 ## One behaviour rule: "when <condition>, use <ability>". Agents check their
 ## rules top to bottom every tick and the first one that can fire, fires.
 
-enum Condition { ALWAYS, SELF_HEALTH_BELOW, ALLY_HEALTH_BELOW, ENEMY_TARGET_NOT_ME }
+enum Condition {
+	ALWAYS,
+	SELF_HEALTH_BELOW,
+	ALLY_HEALTH_BELOW,
+	TANK_HEALTH_BELOW,
+	TARGET_HEALTH_BELOW,
+	ENEMY_TARGET_NOT_ME,
+	ENEMY_CASTING,
+	ALLY_HAS_DISPELLABLE,
+	ALLY_DOWNED,
+	SETUPS_AT_LEAST,
+	RESOURCE_AT_LEAST,
+	ENEMIES_AT_LEAST,
+}
 
 const _CONDITIONS := {
 	"always": Condition.ALWAYS,
 	"self_health_below": Condition.SELF_HEALTH_BELOW,
 	"ally_health_below": Condition.ALLY_HEALTH_BELOW,
+	"tank_health_below": Condition.TANK_HEALTH_BELOW,
+	"target_health_below": Condition.TARGET_HEALTH_BELOW,
 	"enemy_target_not_me": Condition.ENEMY_TARGET_NOT_ME,
+	"enemy_casting": Condition.ENEMY_CASTING,
+	"ally_has_dispellable": Condition.ALLY_HAS_DISPELLABLE,
+	"ally_downed": Condition.ALLY_DOWNED,
+	"setups_at_least": Condition.SETUPS_AT_LEAST,
+	"resource_at_least": Condition.RESOURCE_AT_LEAST,
+	"enemies_at_least": Condition.ENEMIES_AT_LEAST,
 }
 
 var condition: Condition = Condition.ALWAYS
-## Health fraction (0..1) for the health conditions.
+## A health fraction (0..1) for the health conditions, or a count/amount for
+## SETUPS_AT_LEAST, RESOURCE_AT_LEAST and ENEMIES_AT_LEAST.
 var threshold: float = 1.0
 var ability_id: String = ""
 ## Short text shown on screen when the rule fires.
@@ -23,7 +45,7 @@ var label: String = ""
 static func from_dict(d: Dictionary) -> SimRule:
 	var r := SimRule.new()
 	r.condition = _CONDITIONS[str(d.get("when", "always"))]
-	r.threshold = float(d.get("below", 1.0))
+	r.threshold = float(d.get("below", d.get("at_least", 1.0)))
 	r.ability_id = str(d.get("use", ""))
 	r.label = str(d.get("label", ""))
 	return r

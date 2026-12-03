@@ -6,7 +6,7 @@ Claude updates it at the end of every session.
 **Who does what.** You own the *why*. Claude decides the *what* and *how*, researches it, builds it and tests it.
 You're only needed at the 🗣 steps.
 
-**Status:** ✅ done · 🔨 in progress · ⬜ not started · 🗣 needs you
+**Status:** ✅ done · 🔨 in progress · ⬜ not started · ⏸ postponed · 🗣 needs you
 
 ---
 
@@ -41,9 +41,9 @@ Each slice ends with something that runs and has tests. Slices are built in this
 | 2.0 | 🗣 **One-time setup:** you put Godot 4.7.2 for Windows in `C:\Claude\Godot` | — | ✅ |
 | 2.1 | Godot project skeleton, headless test runner, Windows export | An empty game window opens | ✅ |
 | 2.2 | Combat simulation core: stats, abilities, cooldowns, threat, healing, AI targeting, seeded replays | Tests only | ✅ |
-| 2.3 | **First playable:** one room, five placeholder agents (tank, healer, 3 DPS) against one pack, top-down view, speed control | Watch a fight play out | ⬜ |
-| 2.4 | 🗣 **You play it once:** does watching feel right? (Goal G1) | — | ⬜ |
-| 2.5 | Three starting classes with full kits, talents and skills | Different builds play differently | ⬜ |
+| 2.3 | **First playable:** one room, five placeholder agents (tank, healer, 3 DPS) against one pack, top-down view, speed control | Watch a fight play out | ✅ |
+| 2.4 | 🗣 **You play it once:** does watching feel right? (Goal G1) | Postponed at your request; Claude's player-eye review is in the session log | ⏸ |
+| 2.5 | Three starting classes with full kits, talents and skills | Different builds play differently | 🔨 |
 | 2.6 | Level-up choice screen for talents and skills | Make choices between fights | ⬜ |
 | 2.7 | Gear: world drops, per-boss loot tables, equip screen, behaviour settings | Loot after missions | ⬜ |
 | 2.8 | Bosses with unique skills, tactics and class counters | Bosses that punish bad team builds | ⬜ |

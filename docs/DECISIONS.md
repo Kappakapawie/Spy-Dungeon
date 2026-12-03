@@ -67,3 +67,12 @@ The creator prefers testing on their own computer. Claude writes code in its wor
 
 ## 0022: Test sessions run through two scripts opened from File Explorer
 Screen control can't type into terminals, and Godot isn't an installed app it can watch. So `tools/claude-session.cmd` (update from the bundle, run tests, push if green) and `tools/claude-view.cmd` (run the game in Movie Maker mode and save frames as PNGs) are copied to the project root and opened from File Explorer; Claude reads their logs and frames directly. Refines 0021.
+
+## 0023: Class kits are JSON files in data/classes/
+Spec 001 said Godot Resources; JSON was chosen instead because it can be read and edited in any text editor, diffs cleanly, and a whole kit fits in one file. The JSON files must be added to the export filter when exporting a build.
+
+## 0024: Rules own the skills they name; the team focuses the first enemy
+A skill named in a behaviour rule is used only when that rule fires; unruled skills are used whenever ready. Healers act only through their rules so they don't spend mana on scratches. The team's focus target is the first enemy in the pack that isn't crowd-controlled, so packs are ordered "kill first" first. Keeps every action traceable to a rule or a simple default (G1).
+
+## 0025: Starting class numbers
+Enforcer, Confessor and Infiltrator follow vanilla's Warrior, Priest and Rogue: adrenaline from hitting and being hit, mana that regenerates after 5 seconds of not spending, focus plus setups. Talents are one point each, two per tier, five tiers; tier N needs 2 x (N-1) points in its tree, and the tier-5 capstone grants a skill. Stats grow 8% per level. All numbers are starting points for tuning (ticket 12).
