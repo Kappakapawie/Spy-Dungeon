@@ -40,7 +40,7 @@ Each slice ends with something that runs and has tests. Slices are built in this
 |---|-------|-----------------------------|--------|
 | 2.0 | 🗣 **One-time setup:** you put Godot 4.7.2 for Windows in `C:\Claude\Godot` | — | ✅ |
 | 2.1 | Godot project skeleton, headless test runner, Windows export | An empty game window opens | ✅ |
-| 2.2 | Combat simulation core: stats, abilities, cooldowns, threat, healing, AI targeting, seeded replays | Tests only | ⬜ |
+| 2.2 | Combat simulation core: stats, abilities, cooldowns, threat, healing, AI targeting, seeded replays | Tests only | ✅ |
 | 2.3 | **First playable:** one room, five placeholder agents (tank, healer, 3 DPS) against one pack, top-down view, speed control | Watch a fight play out | ⬜ |
 | 2.4 | 🗣 **You play it once:** does watching feel right? (Goal G1) | — | ⬜ |
 | 2.5 | Three starting classes with full kits, talents and skills | Different builds play differently | ⬜ |
