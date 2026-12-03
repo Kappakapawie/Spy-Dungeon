@@ -177,6 +177,9 @@ func _on_start_mission() -> void:
 # --- The operation map ----------------------------------------------------------
 
 func show_map() -> void:
+	if not run.reward_offers.is_empty():
+		_show_reward()
+		return
 	_clear()
 	var column := _column(Vector2(60, 40), 1800)
 	column.add_child(_label("Operation %d  ·  Heat %d  ·  %s  ·  %d credits" % [
@@ -189,6 +192,22 @@ func show_map() -> void:
 		var options := run.choices()
 		if not options.is_empty():
 			_auto(_on_node_chosen.bind(Autopilot.pick_node(run, options)))
+
+
+func _show_reward() -> void:
+	_clear()
+	var panel := RewardPanel.new(run.reward_offers, run.node_type() == "elite")
+	panel.position = Vector2(210, 200)
+	panel.picked.connect(_on_reward_picked)
+	_layer.add_child(panel)
+	if auto_class != "":
+		_auto(_on_reward_picked.bind(Autopilot.pick_reward(run.player, run.reward_offers)))
+
+
+func _on_reward_picked(index: int) -> void:
+	if run.take_reward(index):
+		_save()
+		show_map()
 
 
 func _team_line() -> String:
@@ -370,7 +389,7 @@ func _continue_mission(report: Dictionary) -> void:
 	if bool(report["operation_complete"]):
 		_show_debrief()
 	elif bool(report["node_complete"]):
-		show_map()
+		show_map()  # shows the reward choice first when one is waiting
 	else:
 		play_next_fight()
 

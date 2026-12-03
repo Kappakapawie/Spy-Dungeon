@@ -17,7 +17,9 @@ enum Phase { BRIEFING, MISSION, DEAD, MAP }
 const PLAYER_ID := "player"
 const TRASH_XP := 100
 const BOSS_XP := 500
-const DROP_CHANCE := 0.4
+## Chance a defeated enemy drops an item. Lowered from 0.4 in ticket 002/03 so
+## gear mostly comes from reward choices rather than raining from every pack.
+const DROP_CHANCE := 0.15
 ## Elites give this much more experience per kill.
 const ELITE_XP := 1.5
 ## Credits for winning a fight (after Slay the Spire's 10-20 gold a fight,
@@ -67,6 +69,8 @@ var missions_won: int = 0
 var credits: int = 0
 ## What the Fence on the current node offers.
 var fence_stock: Array = []
+## Rewards to pick from after a Mission or Elite; the map waits until one is taken.
+var reward_offers: Array = []
 var kills: int = 0
 var game_seconds: float = 0.0
 var fallen_teammates: Array = []
@@ -150,7 +154,7 @@ func begin_operation() -> void:
 
 ## Moves to one of the nodes on offer. False if it isn't one of them.
 func choose_node(node_id: String) -> bool:
-	if phase != Phase.MAP:
+	if phase != Phase.MAP or not reward_offers.is_empty():
 		return false
 	for n in choices():
 		if n["id"] == node_id:
@@ -199,6 +203,38 @@ func _full_rest() -> Array:
 			revived.append(str(mate["name"]))
 	team_state.clear()
 	return revived
+
+
+## After a Mission or Elite: offers for the player, and each AI teammate
+## takes one of its own (decision 0039: you shape only your own agent).
+func _offer_rewards(elite: bool) -> void:
+	var node_id := str(current_node().get("id", ""))
+	var item_level := player.level + heat
+	reward_offers = Rewards.offers(player, absi(hash([rng_seed, operation, node_id])), elite, item_level)
+	for mate in teammates:
+		var progress := teammate_progress(mate)
+		var offers := Rewards.offers(progress, absi(hash([rng_seed, operation, node_id, mate["id"]])), elite, item_level)
+		var taken: Array = mate.get("rewards", [])
+		taken.append(offers[Autopilot.pick_reward(progress, offers, false)])
+		mate["rewards"] = taken
+
+
+## Takes one of the offered rewards. False if there is no such offer.
+func take_reward(index: int) -> bool:
+	if index < 0 or index >= reward_offers.size():
+		return false
+	var offer: Dictionary = reward_offers[index]
+	match str(offer["kind"]):
+		"gear":
+			player.pick_up(offer["item"])
+			if player.upgrade_score(offer["item"]) > 0.0:
+				player.equip(str(offer["item"]["id"]))
+		"skill":
+			player.learn_skill(str(offer["skill"]))
+		"credits":
+			credits += int(offer["amount"])
+	reward_offers.clear()
+	return true
 
 
 ## Buys an item from the Fence. False if it isn't on sale or costs too much.
@@ -303,6 +339,7 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 			_end_operation(report)
 		else:
 			phase = Phase.MAP
+			_offer_rewards(was_elite)
 	report["notable"] = _is_notable(enc, report, was_boss or was_elite)
 	return report
 
@@ -407,11 +444,26 @@ func _recruit_name() -> String:
 ## AI teammates level with the player and make the same simple choices as the
 ## autopilot, so they get skills and talents too.
 func _build_teammate(mate: Dictionary, level: int, spot: Vector2) -> Dictionary:
+	var mate_progress := teammate_progress(mate, level)
+	return AgentBuilder.build(mate_progress.build_spec({"id": mate["id"], "name": mate["name"], "x": spot.x, "y": spot.y}))
+
+
+## An AI teammate as an agent: levelled with the player, autopilot choices,
+## wearing and knowing the rewards it has taken.
+func teammate_progress(mate: Dictionary, level: int = -1) -> AgentProgress:
+	if level < 0:
+		level = player.level
 	var mate_progress := AgentProgress.new(str(mate["class"]), str(mate["role"]), absi(hash([rng_seed, mate["id"]])))
 	while mate_progress.level < level:
 		mate_progress.gain_xp(AgentProgress.xp_for_next(mate_progress.level))
+	for reward in mate.get("rewards", []):
+		match str(reward["kind"]):
+			"gear":
+				mate_progress.pick_up(reward["item"])
+			"skill":
+				mate_progress.learn_skill(str(reward["skill"]))
 	Autopilot.choose(mate_progress)
-	return AgentBuilder.build(mate_progress.build_spec({"id": mate["id"], "name": mate["name"], "x": spot.x, "y": spot.y}))
+	return mate_progress
 
 
 func _take_spot(role: String, used: Dictionary) -> Vector2:
@@ -456,7 +508,8 @@ func to_dict() -> Dictionary:
 		"teammates": teammates.duplicate(true), "team_state": team_state.duplicate(true),
 		"phase": phase, "operation": operation, "heat": heat, "lair_index": lair_index,
 		"map": {} if op_map == null else op_map.to_dict(), "credits": credits,
-		"fence_stock": fence_stock.duplicate(true), "fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
+		"fence_stock": fence_stock.duplicate(true), "reward_offers": reward_offers.duplicate(true),
+		"fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
 		"death": death.duplicate(true), "recruits": _recruits,
 	}
@@ -477,6 +530,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.fight_index = int(d["fight_index"])
 	r.credits = int(d.get("credits", 0))
 	r.fence_stock = (d.get("fence_stock", []) as Array).duplicate(true)
+	r.reward_offers = (d.get("reward_offers", []) as Array).duplicate(true)
 	var saved_map: Dictionary = d.get("map", {})
 	if int(d.get("version", 1)) < SAVE_VERSION or saved_map.is_empty():
 		# Saved before operation maps: pick up at the operation's briefing.

@@ -33,6 +33,8 @@ static func choose(p: AgentProgress) -> void:
 ## Picks the next node on the map, enters it and handles what it offers.
 ## False if there is nothing to choose.
 static func travel(run: RunState) -> bool:
+	if not run.reward_offers.is_empty():
+		run.take_reward(pick_reward(run.player, run.reward_offers))
 	var options := run.choices()
 	if options.is_empty():
 		return false
@@ -82,3 +84,23 @@ static func shop(run: RunState) -> void:
 	if not best.is_empty():
 		run.buy(str(best["id"]))
 		run.player.equip(str(best["id"]))
+
+
+## Which reward to take: the biggest gear upgrade, else a skill, else credits
+## (teammates have no use for credits, so they take spare gear instead).
+static func pick_reward(p: AgentProgress, offers: Array, wants_credits: bool = true) -> int:
+	var best := -1
+	var best_gain := 0.0
+	for i in offers.size():
+		if offers[i]["kind"] == "gear" and p.upgrade_score(offers[i]["item"]) > best_gain:
+			best = i
+			best_gain = p.upgrade_score(offers[i]["item"])
+	if best >= 0:
+		return best
+	for i in offers.size():
+		if offers[i]["kind"] == "skill":
+			return i
+	for i in offers.size():
+		if offers[i]["kind"] == ("credits" if wants_credits else "gear"):
+			return i
+	return 0

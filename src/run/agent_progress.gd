@@ -100,6 +100,19 @@ func choose_skill(skill_id: String) -> bool:
 	return true
 
 
+## Learns a skill outside the level-up offers (a reward); slots it if there
+## is room. False if it can't be learned or is already known.
+func learn_skill(skill_id: String) -> bool:
+	if learned.has(skill_id) or not ClassKits.learnable(class_id, role).has(skill_id):
+		return false
+	learned.append(skill_id)
+	for offer in skill_offers:
+		(offer as Array).erase(skill_id)
+	if slotted.size() < AgentBuilder.MAX_SLOTTED:
+		slotted.append(skill_id)
+	return true
+
+
 func known_skills() -> Array[String]:
 	var known: Array[String] = []
 	for skill_id in ClassKits.core(class_id, role):
