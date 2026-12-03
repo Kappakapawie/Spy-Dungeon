@@ -116,10 +116,11 @@
   },
   "purge": {
    "name": "Purge",
-   "description": "Removes one poison or curse from an ally.",
+   "description": "Removes one poison, curse or charm from an ally after a 1.5-second cast.",
    "effect": "dispel",
    "cost": 30,
-   "reach": 30
+   "reach": 30,
+   "cast": 1.5
   },
   "flash_patch": {
    "name": "Flash Patch",

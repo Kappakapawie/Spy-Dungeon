@@ -36,6 +36,10 @@ var units: Array[SimUnit] = []
 var tick: int = 0
 var outcome: Outcome = Outcome.ONGOING
 var events: Array[Dictionary] = []
+## Burning ground and other hazards: {name, position, radius, dps, ticks_left,
+## harms (team), source}.
+var zones: Array[Dictionary] = []
+var _summon_count := 0
 
 var _rng := RandomNumberGenerator.new()
 var _threat: Dictionary = {}  # enemy id -> {unit id: float}, insertion-ordered
@@ -95,15 +99,21 @@ func tank_of(team: SimUnit.Team) -> SimUnit:
 func step() -> void:
 	if outcome != Outcome.ONGOING:
 		return
-	for u in units:
+	# Iterate over a snapshot: summons can join the fight mid-tick.
+	var acting := units.duplicate()
+	for u in acting:
 		if u.is_alive():
 			_update_timers(u)
+	_update_zones()
+	_check_enrage()
 	_check_outcome()
-	for u in units:
+	for u in acting:
 		if not u.is_alive() or outcome != Outcome.ONGOING:
 			continue
 		if not u.is_disabled():
-			if u.is_charmed():
+			if u.team == SimUnit.Team.AGENTS and _escape_zone(u):
+				pass
+			elif u.is_charmed():
 				_act_charmed(u)
 			elif u.team == SimUnit.Team.AGENTS:
 				_act_agent(u)
@@ -126,6 +136,85 @@ func run(max_seconds: float = 300.0) -> Outcome:
 		outcome = Outcome.TIMEOUT
 		_emit("timeout", {})
 	return outcome
+
+
+# --- Zones, phases, enrage ----------------------------------------------------
+
+func _update_zones() -> void:
+	for z in zones.duplicate():
+		z["ticks_left"] = int(z["ticks_left"]) - 1
+		if int(z["ticks_left"]) % TICKS_PER_SECOND == 0:
+			for u in _alive(z["harms"]):
+				if u.position.distance_to(z["position"]) <= float(z["radius"]):
+					_deal_damage(unit(str(z["source"])), u, float(z["dps"]), false, str(z["id"]), 1.0)
+		if int(z["ticks_left"]) <= 0:
+			zones.erase(z)
+
+
+## Agents standing in a hazard step out before doing anything else.
+func _escape_zone(u: SimUnit) -> bool:
+	for z in zones:
+		if z["harms"] != u.team:
+			continue
+		var center: Vector2 = z["position"]
+		var radius := float(z["radius"])
+		var offset := u.position - center
+		if offset.length() > radius:
+			continue
+		u.casting = null
+		u.cast_target = null
+		var away := offset.normalized() if offset.length() > 0.01 else Vector2.LEFT
+		u.position += away * minf(u.move_speed * TICK, radius + 0.5 - offset.length())
+		return true
+	return false
+
+
+func _in_zone(point: Vector2, team: SimUnit.Team) -> Dictionary:
+	for z in zones:
+		if z["harms"] == team and point.distance_to(z["position"]) <= float(z["radius"]):
+			return z
+	return {}
+
+
+func _check_phase(u: SimUnit) -> void:
+	while u.phase_index < u.phases.size() and u.health_fraction() < float(u.phases[u.phase_index]["below"]):
+		var phase: Dictionary = u.phases[u.phase_index]
+		u.phase_index += 1
+		u.display_name = str(phase.get("name", u.display_name))
+		u.abilities.clear()
+		for a in phase.get("abilities", []):
+			u.abilities.append(SimAbility.from_dict(a))
+		u.casting = null
+		u.cast_target = null
+		u.cooldown_ticks.clear()
+		_emit("phase_change", {"target": u.id, "name": u.display_name})
+
+
+func _check_enrage() -> void:
+	for u in _alive(SimUnit.Team.ENEMIES):
+		if u.enrage_after > 0.0 and tick == roundi(u.enrage_after * TICKS_PER_SECOND):
+			_apply_effect(u, SimEffect.from_dict({"id": "enraged", "name": "Enraged", "kind": "damage_done",
+				"amount": 3.0, "duration": 9999.0}, u.id))
+			_emit("enraged", {"target": u.id})
+
+
+func _summon(u: SimUnit, ab: SimAbility) -> void:
+	var at := units.find(u)
+	for i in ab.summons.size():
+		var d: Dictionary = (ab.summons[i] as Dictionary).duplicate(true)
+		_summon_count += 1
+		d["id"] = "%s_%d" % [str(d.get("id", "summon")), _summon_count]
+		d["team"] = "enemies" if u.team == SimUnit.Team.ENEMIES else "agents"
+		var angle := TAU * float(i) / float(maxi(ab.summons.size(), 1))
+		d["x"] = u.position.x + cos(angle) * 3.0
+		d["y"] = u.position.y + sin(angle) * 3.0
+		var summoned := SimUnit.from_dict(d)
+		summoned.current_target = u.current_target
+		# Summons go in front of their summoner so the team deals with them first.
+		units.insert(at, summoned)
+		at += 1
+		_threat[summoned.id] = {}
+		_emit("summoned", {"source": u.id, "target": summoned.id, "name": summoned.display_name})
 
 
 # --- Timers, resources and effects -------------------------------------------
@@ -362,6 +451,12 @@ func _move_agent(u: SimUnit) -> void:
 	var slot := _alive(SimUnit.Team.AGENTS).find(u)
 	var angle := PI + (slot - 2) * SLOT_SPREAD
 	var spot := target.position + Vector2.from_angle(angle) * (reach * 0.8)
+	var fire := _in_zone(spot, u.team)
+	if not fire.is_empty():
+		# Pick the edge of the fire on the agent's side instead.
+		var center: Vector2 = fire["position"]
+		var side := (u.position - center).normalized() if u.position.distance_to(center) > 0.01 else Vector2.LEFT
+		spot = center + side * (float(fire["radius"]) + 0.8)
 	_move_toward_spot(u, target, spot, reach)
 
 
@@ -573,6 +668,8 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 				_emit("dispelled", {"source": u.id, "target": target.id, "effect": harm.id, "name": harm.display_name})
 		SimAbility.Effect.REVIVE:
 			_revive(target, u.id)
+		SimAbility.Effect.SUMMON:
+			_summon(u, ab)
 		SimAbility.Effect.THREAT_DROP:
 			for enemy_id in _threat:
 				var table: Dictionary = _threat[enemy_id]
@@ -586,6 +683,12 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 			for victim in affected:
 				if victim.is_alive():
 					_apply_effect(victim, SimEffect.from_dict(ab.apply, u.id))
+	if not ab.zone.is_empty():
+		zones.append({"id": str(ab.zone.get("id", ab.id)), "name": str(ab.zone.get("name", ab.display_name)),
+			"position": target.position, "radius": float(ab.zone.get("radius", 4.0)),
+			"dps": float(ab.zone.get("dps", 50.0)), "ticks_left": roundi(float(ab.zone.get("duration", 8.0)) * TICKS_PER_SECOND),
+			"harms": _other_team(u.team), "source": u.id})
+		_emit("zone_created", {"source": u.id, "name": str(ab.zone.get("name", ab.display_name))})
 	if ab.combo_gain > 0:
 		if u.setup_target != target:
 			u.setups = 0
@@ -647,6 +750,8 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 		src.resource = minf(src.resource + amount * ADRENALINE_FROM_DEALT, src.max_resource)
 	if dst.resource_kind == SimUnit.ResourceKind.ADRENALINE:
 		dst.resource = minf(dst.resource + amount * ADRENALINE_FROM_TAKEN, dst.max_resource)
+	if dst.health > 0.0 and not dst.phases.is_empty():
+		_check_phase(dst)
 	if dst.health <= 0.0:
 		dst.health = 0.0
 		dst.downed = true

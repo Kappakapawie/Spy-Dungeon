@@ -1,5 +1,5 @@
 extends GutTest
-## The Dancer and The Gentleman Traitor: each mechanic, its counter, and what
+## The four M1 bosses: each mechanic, its counter, and what
 ## happens without the counter (ticket 07).
 
 
@@ -129,3 +129,79 @@ func test_boss_item_bonuses_apply() -> void:
 	var plain := AgentBuilder.build({"class": "infiltrator"})
 	var armed := AgentBuilder.build({"class": "infiltrator", "gear": [derringer]})
 	assert_almost_eq(float(armed["crit"]) - float(plain["crit"]), 0.02, 0.0001)
+
+
+func test_ace_of_spies_changes_disguise_at_66_and_33_percent() -> void:
+	var ace: Dictionary = Bosses.enemies_of("ace_of_spies")[0]
+	ace["max_health"] = 1000.0
+	ace["health"] = 670.0
+	var enc := Encounter.new({"units": [
+		{"id": "D", "team": "agents", "max_health": 100000.0, "x": 2.0, "abilities": [{"id": "hit", "amount": 100.0}]},
+		ace]}, 1)
+	# Each hit takes about 67 after armor, so it crosses 66% at once and 33% within 10 hits.
+	enc.step_seconds(10.0)
+	var phases := enc.events_of_type("phase_change")
+	assert_eq(phases.size(), 2, "two disguise changes on the way down")
+	assert_eq(phases[0]["name"], "Ace of Spies (the Diplomat)")
+	assert_eq(phases[1]["name"], "Ace of Spies (the Sailor)")
+
+
+func test_ace_sets_the_ground_on_fire_and_agents_step_out() -> void:
+	var enc := Encounter.new(Bosses.fight("ace_of_spies"), 1)
+	enc.step_seconds(20.0)
+	assert_gt(enc.events_of_type("zone_created").size(), 0, "Incendiary Charge lands")
+	var burns := 0
+	for e in enc.events_of_type("damage"):
+		if e["ability"] == "incendiary":
+			burns += 1
+	# Agents leave the fire within a second, so the fire rarely burns anyone twice.
+	assert_lt(burns, enc.events_of_type("zone_created").size() * 3, "agents don't stand in the fire")
+
+
+func test_the_phantom_network_summons_decoys_and_a_real_agent() -> void:
+	var enc := Encounter.new(Bosses.fight("phantom_network"), 1)
+	enc.step_seconds(2.0)
+	var summoned := enc.events_of_type("summoned")
+	assert_eq(summoned.size(), 3)
+	var decoy_hits := 0
+	var real_hits := 0
+	enc.step_seconds(10.0)
+	for e in enc.events_of_type("damage"):
+		var source := str(e["source"])
+		if source.begins_with("decoy"):
+			decoy_hits += 1
+		if source.begins_with("real_agent"):
+			real_hits += 1
+	assert_eq(decoy_hits, 0, "decoys never hurt anyone")
+	assert_gt(real_hits, 0, "the real agent does")
+
+
+func test_the_team_deals_with_summons_before_the_boss() -> void:
+	var enc := Encounter.new(Bosses.fight("phantom_network"), 1)
+	enc.step_seconds(1.0)
+	var focus_first := ""
+	for u in enc.units:
+		if u.team == SimUnit.Team.ENEMIES and u.is_alive():
+			focus_first = u.id
+			break
+	assert_true(focus_first.begins_with("decoy") or focus_first.begins_with("real_agent"), "summons are first in line")
+
+
+func test_the_phantom_network_enrages_after_two_minutes() -> void:
+	var phantom: Dictionary = Bosses.enemies_of("phantom_network")[0]
+	phantom["max_health"] = 1000000.0
+	phantom["abilities"] = [phantom["abilities"][1]]  # no summons for this check
+	var enc := Encounter.new({"units": [{"id": "T", "team": "agents", "max_health": 1000000.0, "x": 2.0}, phantom]}, 1)
+	enc.step_seconds(119.0)
+	assert_eq(enc.events_of_type("enraged").size(), 0)
+	enc.step_seconds(2.0)
+	assert_eq(enc.events_of_type("enraged").size(), 1)
+	var last := 0.0
+	for e in enc.events_of_type("damage"):
+		last = float(e["amount"])
+	assert_almost_eq(last, 600.0, 0.01, "200 x 3 when enraged")
+
+
+func test_every_boss_has_a_full_loot_table() -> void:
+	for boss_id in Bosses.IDS:
+		assert_eq(Bosses.loot_table(boss_id).size(), 6, boss_id)

@@ -88,3 +88,6 @@ Six stats, each with one plain effect: Might (+1 power for adrenaline and focus 
 
 ## 0029: Rule slots start at four; rules are edited between fights
 Agents start with their class's four default rules and can change the condition, threshold, skill and order, or remove and add rules, up to the slot limit (4, rising to 6 with legacy upgrades). Each rule gets a plain-language label that becomes its on-screen caption.
+
+## 0030: Boss mechanics and their counters
+The Dancer's Charm is instant and lasts 8 seconds; Purge (now a 1.5-second cast) ends it, so the charmed agent gets a moment to hurt the team and the healer pays in healing time. Poisoned Toast stacks to 75% less healing and can't be purged. Each Old Boy alive gives nearby enemies +15% damage. Ace of Spies changes disguise and skills at 66% and 33% health and leaves burning ground that agents step out of. The Phantom Network summons two decoys and one real agent every 15 seconds (summons come before their summoner in the team's kill order) and enrages to triple damage at two minutes. Each boss has a six-item loot table with talent-like bonuses; two drop per kill.

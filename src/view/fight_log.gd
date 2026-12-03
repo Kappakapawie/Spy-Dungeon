@@ -45,6 +45,14 @@ static func describe(e: Dictionary, enc: Encounter) -> String:
 			return "%s puts %s on %s" % [src, str(e.get("name", "")), dst]
 		"threat_dropped":
 			return "%s slips out of the enemies' attention" % src
+		"phase_change":
+			return "Disguise change: %s" % str(e.get("name", ""))
+		"summoned":
+			return "%s brings in %s" % [src, str(e.get("name", ""))]
+		"enraged":
+			return "%s is ENRAGED!" % dst
+		"zone_created":
+			return "%s sets the ground on fire" % src
 		"target_changed":
 			return "%s turns on %s" % [src, dst]
 		"downed":
@@ -74,6 +82,8 @@ static func is_notable(e: Dictionary, enc: Encounter, player_id: String) -> bool
 				and agent.rules[index].condition != SimRule.Condition.ALWAYS
 		"interrupted", "dispelled", "revived", "taunt", "downed", "defeated", "victory", "wipe", "timeout", "threat_dropped":
 			return true
+		"phase_change", "summoned", "enraged", "zone_created":
+			return true
 		"target_changed":
 			var target := enc.unit(str(e["target"]))
 			return target != null and not target.is_tank
@@ -97,7 +107,7 @@ static func color(e: Dictionary, enc: Encounter, player_id: String) -> Color:
 	match str(e["type"]):
 		"interrupted", "dispelled", "revived", "victory", "taunt":
 			return Color("7fd17f")
-		"downed", "wipe", "target_changed":
+		"downed", "wipe", "target_changed", "enraged", "zone_created", "phase_change", "summoned":
 			return Color("ff6b5b")
 		"effect_applied":
 			var target := enc.unit(str(e["target"]))

@@ -2,7 +2,7 @@ class_name SimAbility
 extends RefCounted
 ## One skill a unit can use: what it does, to whom, and what it costs.
 
-enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, NONE }
+enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, SUMMON, NONE }
 enum Target { ENEMY, ALLY, SELF, TANK }
 ## Which enemy an ENEMY ability picks by default: the team's focus target, or
 ## one the team is not focusing (for crowd control), or (for enemies) the
@@ -12,7 +12,7 @@ enum Pick { PRIMARY, SECONDARY, STRONGEST }
 const _EFFECTS := {
 	"damage": Effect.DAMAGE, "heal": Effect.HEAL, "taunt": Effect.TAUNT,
 	"interrupt": Effect.INTERRUPT, "dispel": Effect.DISPEL, "revive": Effect.REVIVE,
-	"threat_drop": Effect.THREAT_DROP, "none": Effect.NONE,
+	"threat_drop": Effect.THREAT_DROP, "summon": Effect.SUMMON, "none": Effect.NONE,
 }
 const _TARGETS := {"enemy": Target.ENEMY, "ally": Target.ALLY, "self": Target.SELF, "tank": Target.TANK}
 const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY, "strongest": Pick.STRONGEST}
@@ -48,6 +48,10 @@ var per_point: float = 0.0
 var lockout: float = 4.0
 ## Revives: whether it works during a fight.
 var in_combat: bool = false
+## Ground zone left at the target's feet: {name, radius, dps, duration}.
+var zone: Dictionary = {}
+## Summons: unit dictionaries to bring into the fight.
+var summons: Array = []
 
 
 static func from_dict(d: Dictionary) -> SimAbility:
@@ -74,6 +78,8 @@ static func from_dict(d: Dictionary) -> SimAbility:
 	a.per_point = float(d.get("per_point", 0.0))
 	a.lockout = float(d.get("lockout", 4.0))
 	a.in_combat = bool(d.get("in_combat", false))
+	a.zone = d.get("zone", {})
+	a.summons = d.get("summons", [])
 	return a
 
 
@@ -81,6 +87,6 @@ static func _default_target(effect_kind: Effect) -> String:
 	match effect_kind:
 		Effect.HEAL, Effect.DISPEL, Effect.REVIVE:
 			return "ally"
-		Effect.THREAT_DROP:
+		Effect.THREAT_DROP, Effect.SUMMON:
 			return "self"
 	return "enemy"

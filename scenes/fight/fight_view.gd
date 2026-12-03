@@ -4,7 +4,7 @@ extends Control
 ##
 ## Command-line options (after "--"): --speed=N, --seed=N, --log, --level=N
 ## (start the player's agent at level N with its choices open), --debrief
-## (open the debrief with sample loot), --boss=dancer|gentleman_traitor.
+## (open the debrief with sample loot), --boss=<id from Bosses.IDS>.
 
 ## The camera keeps the fight in this screen area and zooms to fit it.
 const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
@@ -275,6 +275,11 @@ func _update_camera(delta: float, snap: bool) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), FLOOR)
 	_draw_room()
+	for z in encounter.zones:
+		var center := _to_screen(z["position"])
+		var r := float(z["radius"]) * _zoom
+		draw_circle(center, r, Color(ACCENT, 0.22))
+		draw_arc(center, r, 0.0, TAU, 48, ACCENT, 3.0)
 	for u in encounter.units:
 		if u.team == SimUnit.Team.ENEMIES and u.is_alive() and u.current_target != null:
 			draw_line(_screen_position(u), _screen_position(u.current_target), Color(0.85, 0.25, 0.2, 0.35), 2.0)

@@ -49,6 +49,12 @@ var rest_revive: bool = false
 ## Acts only through its behaviour rules, with no fallback rotation (healers).
 var rules_only: bool = false
 var class_id: String = ""
+## Bosses: health thresholds that switch name and skills,
+## [{below, name, abilities}], highest threshold first.
+var phases: Array = []
+var phase_index: int = 0
+## Bosses: seconds until the boss enrages (0 = never).
+var enrage_after: float = 0.0
 
 var downed: bool = false
 var effects: Array[SimEffect] = []
@@ -93,6 +99,8 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.rest_revive = bool(d.get("rest_revive", false))
 	u.rules_only = bool(d.get("rules_only", false))
 	u.class_id = str(d.get("class", ""))
+	u.phases = d.get("phases", [])
+	u.enrage_after = float(d.get("enrage_after", 0.0))
 	for a in d.get("abilities", []):
 		u.abilities.append(SimAbility.from_dict(a))
 	for r in d.get("rules", []):

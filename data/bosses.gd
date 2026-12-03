@@ -5,12 +5,13 @@ extends RefCounted
 ## Numbers are tuned at the demo team's level (FirstPlayable.TEAM_LEVEL) and
 ## scale with the team like trash does.
 
-const IDS: Array[String] = ["dancer", "gentleman_traitor"]
+const IDS: Array[String] = ["dancer", "gentleman_traitor", "ace_of_spies", "phantom_network"]
 const DROPS_PER_KILL := 2
 
 
 static func names() -> Dictionary:
-	return {"dancer": "The Dancer", "gentleman_traitor": "The Gentleman Traitor"}
+	return {"dancer": "The Dancer", "gentleman_traitor": "The Gentleman Traitor",
+		"ace_of_spies": "Ace of Spies", "phantom_network": "The Phantom Network"}
 
 
 ## A full boss fight with the demo team. The boss's adds come first in the
@@ -36,11 +37,27 @@ static func enemies_of(boss_id: String, level: int = FirstPlayable.TEAM_LEVEL) -
 		"gentleman_traitor":
 			enemies = _old_boys()
 			enemies.append(_gentleman_traitor())
+		"ace_of_spies":
+			enemies = [_ace_of_spies()]
+		"phantom_network":
+			enemies = [_phantom_network()]
 	for e in enemies:
 		e["max_health"] = float(e["max_health"]) * scale
-		for ability in e["abilities"]:
-			if ability.get("effect", "damage") == "damage":
-				ability["amount"] = float(ability["amount"]) * scale
+		_scale_abilities(e["abilities"], scale)
+		for phase in e.get("phases", []):
+			_scale_abilities(phase["abilities"], scale)
+	return enemies
+
+
+static func _scale_abilities(abilities: Array, scale: float) -> void:
+	for ability in abilities:
+		if ability.get("effect", "damage") == "damage":
+			ability["amount"] = float(ability["amount"]) * scale
+		if ability.has("zone"):
+			ability["zone"]["dps"] = float(ability["zone"]["dps"]) * scale
+		for summon in ability.get("summons", []):
+			summon["max_health"] = float(summon["max_health"]) * scale
+			_scale_abilities(summon.get("abilities", []), scale)
 	return enemies
 
 
@@ -90,6 +107,47 @@ static func _old_boys() -> Array:
 	return boys
 
 
+## Inspired by Sidney Reilly, master of disguise. Changes identity at 66% and
+## 33% health, each disguise leaving more burning ground under his target.
+## Ranged agents stay out of it; melee keep having to move.
+static func _ace_of_spies() -> Dictionary:
+	var fire := {"id": "incendiary", "name": "Incendiary Ground", "radius": 4.0, "dps": 120.0, "duration": 10.0}
+	return {"id": "ace_of_spies", "name": "Ace of Spies (the Count)", "team": "enemies", "boss": true,
+		"max_health": 9000.0, "armor": 250.0, "x": 0.0, "y": 0.0,
+		"abilities": [
+			{"id": "incendiary", "name": "Incendiary Charge", "effect": "none", "cooldown": 12.0, "reach": 30.0, "zone": fire},
+			{"id": "rapier", "name": "Rapier", "amount": 260.0},
+		],
+		"phases": [
+			{"below": 0.66, "name": "Ace of Spies (the Diplomat)", "abilities": [
+				{"id": "incendiary", "name": "Incendiary Charge", "effect": "none", "cooldown": 8.0, "reach": 30.0, "zone": fire},
+				{"id": "pistol_whip", "name": "Pistol Whip", "amount": 280.0},
+			]},
+			{"below": 0.33, "name": "Ace of Spies (the Sailor)", "abilities": [
+				{"id": "incendiary", "name": "Incendiary Charge", "effect": "none", "cooldown": 6.0, "reach": 30.0,
+					"zone": {"id": "incendiary", "name": "Incendiary Ground", "radius": 5.0, "dps": 120.0, "duration": 10.0}},
+				{"id": "dock_brawl", "name": "Dock Brawl", "target": "self", "amount": 200.0, "radius": 8.0, "cooldown": 10.0},
+				{"id": "haymaker", "name": "Haymaker", "amount": 280.0},
+			]},
+		]}
+
+
+## Inspired by Juan Pujol Garcia ("Garbo") and his 27 invented agents. Summons
+## two harmless decoys and one real agent every 15 seconds, and enrages after
+## two minutes, so the team must switch targets and kill fast.
+static func _phantom_network() -> Dictionary:
+	var decoy := {"id": "decoy", "name": "Invented Agent", "max_health": 500.0, "abilities": []}
+	var real := {"id": "real_agent", "name": "Real Agent", "max_health": 900.0,
+		"abilities": [{"id": "pistol", "name": "Pistol Shot", "amount": 120.0, "reach": 25.0}]}
+	return {"id": "phantom_network", "name": "The Phantom Network", "team": "enemies", "boss": true,
+		"max_health": 8000.0, "armor": 200.0, "x": 0.0, "y": 0.0, "enrage_after": 120.0,
+		"abilities": [
+			{"id": "summon_network", "name": "Activate the Network", "effect": "summon", "cooldown": 15.0,
+				"gcd": false, "summons": [decoy, decoy, real]},
+			{"id": "silenced_pistol", "name": "Silenced Pistol", "amount": 200.0, "reach": 20.0},
+		]}
+
+
 # --- Loot --------------------------------------------------------------------
 
 ## Each boss has six unique items; two drop per kill. "stats" are shares of
@@ -125,6 +183,36 @@ static func loot_table(boss_id: String) -> Array:
 					"mods": [{"stat": "armor", "mul": 1.05}], "bonus": "+5% armor"},
 				{"name": "Double Agent's Gloves", "slot": "hands", "stats": {"might": 0.5, "precision": 0.5},
 					"mods": [{"ability": "take_down", "field": "per_point", "mul": 1.08}], "bonus": "Take Down deals 8% more per setup"},
+			]
+		"ace_of_spies":
+			return [
+				{"name": "Reilly's Many Passports", "slot": "gadget", "stats": {"precision": 0.5, "might": 0.5},
+					"mods": [{"stat": "max_health", "mul": 1.03}], "bonus": "+3% maximum health"},
+				{"name": "Fireproof Greatcoat", "slot": "chest", "stats": {"armor": 0.5, "stamina": 0.5},
+					"mods": [{"stat": "armor", "mul": 1.05}], "bonus": "+5% armor"},
+				{"name": "Count's Rapier", "slot": "weapon", "stats": {"might": 0.6, "precision": 0.4},
+					"mods": [{"stat": "crit", "add": 0.02}], "bonus": "+2% critical chance"},
+				{"name": "Sailor's Deck Shoes", "slot": "feet", "stats": {"stamina": 0.5, "wits": 0.5},
+					"mods": [{"stat": "mana_regen", "mul": 1.08}], "bonus": "+8% mana regeneration"},
+				{"name": "Diplomat's Pouch", "slot": "off_hand", "stats": {"intellect": 0.6, "stamina": 0.4},
+					"mods": [{"ability": "flash_patch", "field": "cost", "mul": 0.9}], "bonus": "Flash Patch costs 10% less"},
+				{"name": "Smoke-Stained Gloves", "slot": "hands", "stats": {"might": 0.5, "precision": 0.5},
+					"mods": [{"ability": "backstab", "field": "amount", "mul": 1.1}], "bonus": "Backstab deals 10% more damage"},
+			]
+		"phantom_network":
+			return [
+				{"name": "Garbo's Ledger of 27 Names", "slot": "gadget", "stats": {"intellect": 0.5, "wits": 0.5},
+					"mods": [{"stat": "power", "add": 12.0}], "bonus": "+12 power"},
+				{"name": "Handler's Fedora", "slot": "head", "stats": {"stamina": 0.5, "armor": 0.5},
+					"mods": [{"stat": "threat_multiplier", "mul": 1.1}], "bonus": "Cause 10% more threat"},
+				{"name": "Silenced Pistol of Lisbon", "slot": "weapon", "stats": {"might": 0.5, "precision": 0.5},
+					"mods": [{"stat": "crit", "add": 0.03}], "bonus": "+3% critical chance"},
+				{"name": "Double-Cross Trench Coat", "slot": "chest", "stats": {"intellect": 0.5, "stamina": 0.5},
+					"mods": [{"ability": "renew", "field": "apply.amount", "mul": 1.15}], "bonus": "Renew heals 15% more"},
+				{"name": "Fortitude Cufflinks", "slot": "hands", "stats": {"armor": 0.5, "stamina": 0.5},
+					"mods": [{"ability": "shield_block", "field": "cooldown", "add": -3.0}], "bonus": "Shield Block's cooldown is 3 seconds shorter"},
+				{"name": "Operation Bodyguard Boots", "slot": "feet", "stats": {"might": 0.5, "stamina": 0.5},
+					"mods": [{"ability": "kick", "field": "cooldown", "add": -2.0}], "bonus": "Kick's cooldown is 2 seconds shorter"},
 			]
 	return []
 
