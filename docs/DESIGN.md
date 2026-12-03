@@ -3,11 +3,11 @@
 The vision is in `README.md`. This file holds the settled design; the reasons are in `docs/DECISIONS.md`.
 
 ## Core loop
-Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates are AI in M1) → play a mission chain live, watched from a top-down view with a speed control → pick talents and skills on level-up, and gear and behaviour between missions → chains get harder until the agent dies → pick a legacy upgrade → recruit the next agent.
+Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates are AI in M1) → pick a route across each operation map and play its fights live, watched from a top-down view with a speed control → pick talents and skills on level-up, and gear and behaviour at Safehouses, the Fence and after each boss → operations get harder until the agent dies → pick a legacy upgrade → recruit the next agent.
 
 ## Rules settled so far
-- **Resting:** between fights the team only partly recovers (40% health, 50% mana), so wounds carry through a mission (0027).
-- **Death:** a downed agent can be revived by a teammate with a revive skill. It dies for good if the team wipes or the mission ends with it down (0004). Most runs end in death; a hard-won win against the Syndicate's head is possible and also ends the run (0013, revised by 0037).
+- **Resting:** between fights the team only partly recovers (40% health, 50% mana), so wounds carry through a whole operation until a Safehouse or the boss (0027, 0041).
+- **Death:** a downed agent can be revived by a teammate with a revive skill. It dies for good if the team wipes or the operation ends (its boss falls) with it down (0004, revised by 0041). Most runs end in death; a hard-won win against the Syndicate's head is possible and also ends the run (0013, revised by 0037).
 - **Choices:** only at calm moments, never during combat (0006).
 - **Classes:** nine, modelled on vanilla-era roles, talent trees and counters, with original spy names. Three are available at the start (one tank, one healer, one DPS); the other six are unlocked (0011).
 - **Counters:** bosses punish some classes and reward others; the mole fight is class against class (0009).
@@ -25,6 +25,6 @@ Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates 
 ## M1 content (from spec 001)
 - **Classes:** Enforcer, Confessor and Infiltrator at the start; Diplomat, Tracker, Quartermaster, Chemist, Blackmailer and Chameleon unlockable (`docs/RESEARCH.md` section 4).
 - **Build:** one talent point per level from 2 into three trees of ten talents with a capstone; a new skill choice at even levels, six skills slotted (0017); behaviour rules (0016); eight gear slots in four rarities.
-- **Operation:** Casino, Embassy Ball and Mountain Base, each a mission of several trash fights and a boss; four bosses (The Dancer, The Gentleman Traitor, Ace of Spies, The Phantom Network), each testing the team differently, including a healing debuff (Poisoned Toast) that pressures tank and healer; Heat rises after each operation (0019).
+- **Operation:** Casino, Embassy Ball and Mountain Base, one lair per operation, each a seeded map of four rows ending at its boss (0041); Missions are 2-3 trash fights, Elites one hunter-team fight with better loot, fights pay credits for the Fence; four bosses (The Dancer, The Gentleman Traitor, Ace of Spies, The Phantom Network), each testing the team differently, including a healing debuff (Poisoned Toast) that pressures tank and healer; Heat rises after each operation (0019, 0041).
 - **Understanding fights:** rule captions, fight log, after-action report with key moments, death recap.
 - **Look:** comic ink and halftone over a 60/30/10 palette per lair, with the accent only for agents, danger and loot; comic captions and held frames on big hits, crits, saves and deaths; a comic-panel portrait of the agent. All of it lives in `art/` as resources that can be edited in Godot (0035).
