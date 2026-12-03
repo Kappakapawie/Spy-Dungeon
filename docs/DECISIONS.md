@@ -109,3 +109,15 @@ No image or font assets are bundled yet, so the art pass draws everything in cod
 
 ## 0036: Fun before balance
 The creator wants the game to be fun before it is balanced: balance is for a finished game. Ticket 12 (balance and tuning against G2) is postponed until the fun pass is done; the probes and the "runs never end" finding stay in the backlog for then. Numbers only change now when they get in the way of fun.
+
+## 0037: A run can be won (revises 0013)
+The creator wants every run to end and force a fresh start, but surviving to the end must be possible, hard-won and worth more than losing. A run is three operations ending at the Syndicate's head: most runs die in operation 2 or 3, and defeating the head wins the run, which also ends it. A win opens the next challenge tier, gives a win-only reward and a hall-of-fame entry. 0013's "you always let go and start over" still holds; its "no win" no longer does.
+
+## 0038: A branching operation map replaces the fixed mission chain (revises 0031)
+Interesting choices drive the game, and the creator wants a choice of route almost every step, with gambles on dangerous fights for better loot. Each operation is a seeded map of about four rows of Mission, Elite, Safehouse, Fence and Intel nodes ending at its boss; rewards after fights are a choice of gear, behaviours, consumables, skills or credits. Each operation adds a visible twist, so deaths feel fair and runs end in 15-30 minutes (never over 45).
+
+## 0039: In single-player you shape only your own agent
+The other agents will be real players in multiplayer (M3), and controlling five agents would make choices slow and stressful. The player chooses for their own agent; AI teammates pick rewards and behaviours sensibly, like decent players. This may change later (backlog).
+
+## 0040: Progress between runs is big, in options (0010 stands)
+Each run must give a meaningful, visible carrot: an unlock track shows the next unlock and how far away it is, and every run earns about one unlock. Unlocks are options (classes, behaviours, rule and consumable slots, starting kits, node types); raw power stays capped at +15% so veterans and newcomers can group together later.

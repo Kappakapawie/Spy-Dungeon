@@ -7,11 +7,14 @@ Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates 
 
 ## Rules settled so far
 - **Resting:** between fights the team only partly recovers (40% health, 50% mana), so wounds carry through a mission (0027).
-- **Death:** a downed agent can be revived by a teammate with a revive skill. It dies for good if the team wipes or the mission ends with it down (0004). Every story ends in death; there is no retirement (0013).
+- **Death:** a downed agent can be revived by a teammate with a revive skill. It dies for good if the team wipes or the mission ends with it down (0004). Most runs end in death; a hard-won win against the Syndicate's head is possible and also ends the run (0013, revised by 0037).
 - **Choices:** only at calm moments, never during combat (0006).
 - **Classes:** nine, modelled on vanilla-era roles, talent trees and counters, with original spy names. Three are available at the start (one tank, one healer, one DPS); the other six are unlocked (0011).
 - **Counters:** bosses punish some classes and reward others; the mole fight is class against class (0009).
-- **Legacy upgrades:** mostly variety (unlocks, starting gear, an extra talent pick, a free skill) plus capped stat bonuses (0010).
+- **Legacy upgrades:** an unlock track that always shows the next unlock; unlocks are options (classes, behaviours, slots, starting kits, node types) plus capped stat bonuses (0010, 0040).
+- **Run shape:** three operations, each a branching map of Mission, Elite, Safehouse, Fence and Intel nodes ending at a boss, each adding a visible twist; rewards are choices; behaviours and consumables are the build; quick trash fights, longer boss fights (0038, spec 002).
+- **The player's agent:** in single-player you choose only for your own agent; AI teammates choose for themselves (0039).
+- **Fun before balance:** numbers change only when they get in the way of fun until the game is finished (0036).
 - **Characters:** codenames that wink at real spies, with a "based on" codex entry (0012).
 - **The mole:** occasional and high-stakes (0007); built in M2.
 

@@ -7,9 +7,10 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 - **Then, ticket 11 (art pass):** each lair has its own palette, floor and props (green casino carpet, ballroom parquet, mountain concrete); agents are drawn in the accent with class silhouettes and glyphs, enemies in the secondary colour, danger zones in the accent; an ink-and-halftone shader with colour misregistration on big hits; comic bursts and held frames for crits, big hits, saves and deaths; a comic theme for all screens, a halftone backdrop, a comic-panel agent portrait on briefing and death; a yellow DEAD DROP logo. All art lives in `art/` as editable resources (decision 0035). Checked by eye in captured frames. 136 tests pass.
 - **Then:** The creator postponed balance (ticket 12): make it fun first (decision 0036).
 - **Then:** Grilled the creator on the why of a fun pass and wrote spec 002 (`docs/specs/002-fun-pass.md`): quick trash fights, a branching operation map, rewards as choices, behaviours and consumables as the build, visible twists, a winnable run against the Syndicate's head, and an unlock track. Decisions change only once the creator approves.
-- **Next:** Creator approves spec 002 (and its test seams); then tickets, starting with pace and the operation map.
-- **Blockers:** Spec 002 approval.
-- **Spec status:** 001: tickets 01-11 done, 12 postponed. 002 written, approval pending.
+- **Then:** The creator approved spec 002. Logged decisions 0037 (a run can be won), 0038 (operation map), 0039 (you shape only your own agent) and 0040 (big progress in options); updated design, goals (G2: never over 45 minutes) and M1's done-when; wrote 7 tickets in `docs/specs/002-fun-pass/`.
+- **Next:** Ticket 002/01 (quick fights) and 002/02 (operation map); both can start now.
+- **Blockers:** None.
+- **Spec status:** 001: tickets 01-11 done, 12 postponed. 002 approved: tickets 01-07 ready (01 and 02 unblocked).
 
 ## 2026-12-03 (session 9, creator's PC offline)
 - **Done:** Ticket 09 code: legacy pool with upgrades and class unlocks, run history, codex. Ticket 10 code: the six other classes as JSON kits (Diplomat, Tracker, Quartermaster, Chemist, Blackmailer, Chameleon), role choice for hybrids at recruit and at each briefing, the 10% hybrid tax, pets, revive-in-advance effects, in-combat Rebirth, enemy dispels (Tranquilizer Dart), area cleanses, health-for-mana taps. AI teammates now use all nine classes and level up like the autopilot. Decision 0034.

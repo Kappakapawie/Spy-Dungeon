@@ -1,5 +1,5 @@
 Status: ready-for-agent
-Approval: pending (the creator approves before tickets are written)
+Approval: approved by the creator, 2026-12-03
 Blocked by: None
 
 # 002: The fun pass
