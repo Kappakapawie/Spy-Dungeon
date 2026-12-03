@@ -21,6 +21,9 @@ echo --- import >> "%LOG%"
 echo --- tests >> "%LOG%"
 "%GODOT%" --headless --path . -s addons/gut/gut_cmdln.gd >> "%LOG%" 2>&1
 set TESTS=%errorlevel%
+rem GUT skips scripts that fail to load and still exits 0, so treat any script error as a failure.
+findstr /c:"SCRIPT ERROR" /c:"Parse Error" /c:"Failed to load script" "%LOG%" > nul
+if not errorlevel 1 ( set TESTS=99& echo RESULT: SCRIPT ERRORS FOUND >> "%LOG%" )
 echo RESULT: TESTS EXIT %TESTS% >> "%LOG%"
 echo --- git status >> "%LOG%"
 git status --short >> "%LOG%"
