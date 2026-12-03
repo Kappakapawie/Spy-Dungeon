@@ -797,9 +797,10 @@ func _heal(src: SimUnit, target: SimUnit, amount: float, ability_id: String) -> 
 	if not target.is_alive():
 		return
 	var healed := minf(amount * target.healing_taken_multiplier(), target.max_health - target.health)
+	var before := target.health
 	target.health += healed
 	var source_id := src.id if src != null else ""
-	_emit("heal", {"source": source_id, "target": target.id, "ability": ability_id, "amount": healed})
+	_emit("heal", {"source": source_id, "target": target.id, "ability": ability_id, "amount": healed, "before": before})
 	if src != null:
 		_add_heal_threat(src, healed)
 
