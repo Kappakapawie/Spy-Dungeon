@@ -11,3 +11,7 @@ export/
 # Test output
 test_results.xml
 test_output.log
+
+# Claude test-session script and log (local only)
+claude-session.cmd
+claude-session.log
