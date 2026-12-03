@@ -155,6 +155,18 @@ func test_insurance_policy_brings_the_tank_back_up() -> void:
 	assert_false(enc.unit("E").downed, "the policy paid out")
 
 
+func test_a_quartermaster_backup_plan_gets_itself_back_up() -> void:
+	var enc := Encounter.new({"units": [
+		AgentBuilder.build({"class": "enforcer", "id": "E", "role": "tank", "x": 2.0}),
+		AgentBuilder.build({"class": "quartermaster", "id": "Q", "role": "healer", "x": -10.0}),
+		_dummy()]}, 1)
+	enc.step_seconds(3.0)
+	assert_true(enc.unit("Q").has_effect("backup_plan"), "the plan is ready")
+	enc.unit("Q").health = 1.0
+	enc.step_seconds(3.0)
+	assert_false(enc.unit("Q").downed, "the Quartermaster got back up")
+
+
 func test_a_chameleon_rebirths_a_fallen_ally_mid_fight() -> void:
 	var enc := Encounter.new({"units": [
 		AgentBuilder.build({"class": "enforcer", "id": "E", "role": "tank", "x": 2.0}),

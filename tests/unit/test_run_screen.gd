@@ -75,3 +75,52 @@ func test_the_codex_page_lists_the_bosses() -> void:
 		text += (label as Label).text + " "
 	assert_string_contains(text, "Mata Hari")
 	assert_string_contains(text, "Garbo")
+
+
+func _texts(node: Node) -> String:
+	var text := ""
+	for c in node.find_children("*", "Label", true, false):
+		text += (c as Label).text + " "
+	for c in node.find_children("*", "Button", true, false):
+		text += (c as Button).text + " "
+	return text
+
+
+func test_an_unlocked_class_can_be_recruited() -> void:
+	var l := Legacy.new()
+	assert_true(l.take("unlock_diplomat"))
+	l.save()
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	await wait_frames(2)
+	assert_string_contains(_texts(screen), "Diplomat")
+	screen.recruit("diplomat", "tank")
+	assert_eq(screen.run.player.class_id, "diplomat")
+
+
+func test_a_death_offers_three_legacy_upgrades_and_records_the_run() -> void:
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	screen.recruit("enforcer")
+	screen.run.phase = RunState.Phase.DEAD
+	screen.run.death = {"cause": "The team was wiped out", "where": "The Monte Carlo Casino, fight 2 of 5"}
+	screen.show_death()
+	await wait_frames(2)
+	var offers := screen.legacy.offers(screen.run.heat, screen.run.rng_seed)
+	assert_eq(offers.size(), 3)
+	var text := _texts(screen)
+	for u in offers:
+		assert_string_contains(text, str(u["name"]))
+	assert_eq(Legacy.load_or_new().history.size(), 1, "the run went into the history")
+
+
+func test_the_history_page_lists_past_agents() -> void:
+	var l := Legacy.new()
+	var run := RunState.start("confessor", "healer", 5)
+	run.death = {"cause": "The team was wiped out", "where": "The Embassy Ball, fight 4 of 5"}
+	l.record(run, 18.0)
+	l.save()
+	RunScreen.start_page = "history"
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	await wait_frames(2)
+	var text := _texts(screen)
+	assert_string_contains(text, run.codename)
+	assert_string_contains(text, "The Embassy Ball")
