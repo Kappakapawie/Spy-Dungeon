@@ -487,8 +487,10 @@ func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
 	if ab.finisher and (u.setups <= 0 or u.setup_target != target):
 		return false
 	if not ab.apply.is_empty() and ab.effect == SimAbility.Effect.NONE:
+		# Don't waste a skill re-applying an effect that is already up, unless
+		# it stacks: stacking effects add a stack and refresh their duration.
 		var recipient := u if ab.apply_to_self else target
-		if recipient.has_effect(str(ab.apply.get("id", ""))):
+		if int(ab.apply.get("max_stacks", 1)) <= 1 and recipient.has_effect(str(ab.apply.get("id", ""))):
 			return false
 	if ab.target != SimAbility.Target.SELF and u.distance_to(target) > ab.reach:
 		return false
