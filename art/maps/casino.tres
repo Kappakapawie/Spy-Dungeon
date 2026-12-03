@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MapArt" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/view/map_art.gd" id="1_mapart"]
+
+[resource]
+script = ExtResource("1_mapart")
+map_id = "casino"
+display_name = "The Monte Carlo Casino"
+dominant = Color(0.0627, 0.1412, 0.1059, 1)
+secondary = Color(0.4196, 0.1412, 0.2000, 1)
+accent = Color(1.0000, 0.8118, 0.2000, 1)
+ink = Color(0.0431, 0.0431, 0.0549, 1)
+floor_pattern = 1
+props = Array[Rect2]([Rect2(-60, -30, 8, 5), Rect2(-60, 25, 8, 5), Rect2(28, -30, 8, 5), Rect2(28, 25, 8, 5), Rect2(-22, -32, 16, 2), Rect2(-22, 30, 16, 2)])
+halftone = 0.35
+pattern_strength = 0.14

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MapArt" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/view/map_art.gd" id="1_mapart"]
+
+[resource]
+script = ExtResource("1_mapart")
+map_id = "mountain"
+display_name = "The Mountain Base"
+dominant = Color(0.1137, 0.1412, 0.1569, 1)
+secondary = Color(0.2471, 0.3529, 0.3882, 1)
+accent = Color(1.0000, 0.5412, 0.1216, 1)
+ink = Color(0.0431, 0.0431, 0.0549, 1)
+floor_pattern = 3
+props = Array[Rect2]([Rect2(-64, -32, 5, 5), Rect2(-58, -32, 4, 4), Rect2(32, 26, 5, 5), Rect2(27, 28, 4, 4), Rect2(-30, 30, 18, 3), Rect2(30, -32, 6, 3)])
+halftone = 0.45
+pattern_strength = 0.22

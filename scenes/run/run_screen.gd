@@ -182,6 +182,7 @@ func play_next_fight() -> void:
 	if run.is_boss_fight():
 		label = str(Bosses.names().get(run.boss_id(), "Boss")) + "  ·  " + run.mission_name()
 	view.run_title = label
+	view.map_id = str(Missions.lair(run.mission_index)["id"])
 	view.fight_finished.connect(_on_fight_finished)
 	_layer.add_child(view)
 

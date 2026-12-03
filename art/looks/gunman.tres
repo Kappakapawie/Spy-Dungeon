@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/view/unit_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+key = "gunman"
+shape = 4
+glyph = ""
+scale = 1.1

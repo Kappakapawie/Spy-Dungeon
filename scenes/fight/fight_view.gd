@@ -5,6 +5,11 @@ signal fight_finished(enc: Encounter)
 ## Watches one encounter play out, top-down. Draws only what the simulation
 ## says; it holds no game rules.
 ##
+## Looks come from editable resources: the map's palette and floor from
+## res://art/maps/ (MapArt), each unit's silhouette or sprite from
+## res://art/looks/ (UnitLook), and the comic ink shader on the ComicInk node.
+## Captions and the HUD are drawn on the Overlay node, above the ink.
+##
 ## Command-line options (after "--"): --speed=N, --seed=N, --log, --level=N
 ## (start the player's agent at level N with its choices open), --debrief
 ## (open the debrief with sample loot), --boss=<id from Bosses.IDS>.
@@ -14,19 +19,25 @@ const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
 const MIN_ZOOM := 14.0
 const MAX_ZOOM := 34.0
 const CAMERA_SMOOTHING := 3.0
-const ROOM := Rect2(-38.0, -18.0, 52.0, 36.0)
+## The lair floor in world units; big enough for kiting in boss fights.
+const ROOM := Rect2(-66.0, -34.0, 104.0, 68.0)
 const SPEEDS: Array[float] = [0.0, 1.0, 2.0, 4.0]
 const SPEED_LABELS: Array[String] = ["Pause", "1×", "2×", "4×"]
 const CAPTION_SECONDS := 1.6
 const FLASH_SECONDS := 0.15
 const MAX_CAPTIONS_PER_UNIT := 2
 
-# Placeholder palette following 60/30/10: floor, structure, accent.
-const FLOOR := Color("16181e")
-const STRUCTURE := Color("272b36")
-const ACCENT := Color("ffd23f")
+## Seconds between held frames, so crits don't stutter the fight; bigger
+## moments (priority 3 and up) hold anyway.
+const HOLD_COOLDOWN := 1.2
+## How far the colours split on a big hit, and how fast that settles.
+const MISREGISTER_KICK := 5.0
+const MISREGISTER_DECAY := 14.0
+
 const INK := Color("0b0b0e")
-const CAST_COLOR := Color("9fd8ff")
+const PAPER := Color("f4ecd8")
+## Role colours are for the team frames under the map only; on the map every
+## agent is drawn in the accent (60/30/10).
 const ROLE_COLORS := {
 	"tank": Color("3d7bd9"),
 	"healer": Color("3fbf6a"),
@@ -60,6 +71,10 @@ var run_setup: Dictionary = {}
 var run_title := ""
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
+## Which map to draw: a lair id, or empty to pick from the fight.
+var map_id := ""
+## The map's look; set before adding the view to override the map's file.
+var map_art: MapArt
 var speed := 2.0
 var _zoom := 18.0
 var _camera_center := Vector2(-15.0, 0.0)
@@ -71,6 +86,12 @@ var _captions: Array[Dictionary] = []  # {text, unit, age, big}
 var _flashes: Dictionary = {}  # unit id -> seconds left
 var _captioned_always_rules: Dictionary = {}
 var _font: Font
+var _hold := 0.0
+var _hold_priority := 0
+var _hold_cooldown := 0.0
+var _misregister := 0.0
+@onready var _ink: ColorRect = $ComicInk
+@onready var _overlay: Control = $Overlay
 
 var _log_panel: PanelContainer
 var _log: RichTextLabel
@@ -81,9 +102,37 @@ var _restart: Button
 
 func _ready() -> void:
 	_font = ThemeDB.fallback_font
+	_overlay.draw.connect(_draw_overlay)
 	_build_hud()
 	_parse_args()
+	if map_art == null:
+		map_art = MapArt.for_map(_pick_map())
+	_ink.material = (_ink.material as ShaderMaterial).duplicate()
+	_ink.material.set_shader_parameter("halftone", map_art.halftone)
+	_ink.material.set_shader_parameter("ink_color", map_art.ink)
+	_banner.add_theme_color_override("font_color", map_art.accent)
 	start_fight()
+
+
+func _pick_map() -> String:
+	if map_id != "":
+		return map_id
+	for l in Missions.lairs():
+		if (l["bosses"] as Array).has(boss_id):
+			return str(l["id"])
+	return "test_fight"
+
+
+## Seconds left on the current held frame.
+func held_seconds() -> float:
+	return _hold
+
+
+func has_caption(text: String) -> bool:
+	for c in _captions:
+		if str(c["text"]) == text:
+			return true
+	return false
 
 
 func start_fight() -> void:
@@ -98,6 +147,9 @@ func start_fight() -> void:
 	_captions.clear()
 	_flashes.clear()
 	_captioned_always_rules.clear()
+	_hold = 0.0
+	_hold_priority = 0
+	_hold_cooldown = 0.0
 	_log.clear()
 	_banner.visible = false
 	_restart.visible = false
@@ -133,13 +185,21 @@ func _parse_args() -> void:
 
 
 func _process(delta: float) -> void:
-	if encounter.outcome == Encounter.Outcome.ONGOING and speed > 0.0:
+	_hold_cooldown = maxf(0.0, _hold_cooldown - delta)
+	if _hold > 0.0:
+		# A held frame: the fight waits a beat so the moment lands.
+		_hold = maxf(0.0, _hold - delta)
+		if _hold == 0.0:
+			_hold_priority = 0
+	elif encounter.outcome == Encounter.Outcome.ONGOING and speed > 0.0:
 		_accumulator += delta * speed
-		while _accumulator >= Encounter.TICK and encounter.outcome == Encounter.Outcome.ONGOING:
+		while _accumulator >= Encounter.TICK and encounter.outcome == Encounter.Outcome.ONGOING and _hold == 0.0:
 			_snapshot_positions()
 			encounter.step()
 			_accumulator -= Encounter.TICK
 			_consume_events()
+	_misregister = maxf(0.0, _misregister - delta * MISREGISTER_DECAY)
+	_ink.material.set_shader_parameter("misregister", _misregister)
 	for c in _captions:
 		c["age"] = float(c["age"]) + delta
 	var alive_captions: Array[Dictionary] = []
@@ -153,6 +213,7 @@ func _process(delta: float) -> void:
 		if float(_flashes[unit_id]) <= 0.0:
 			_flashes.erase(unit_id)
 	queue_redraw()
+	_overlay.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -189,6 +250,10 @@ func _consume_events() -> void:
 				_log.push_color(FightLog.color(e, encounter, player_id))
 				_log.add_text(text + "\n")
 				_log.pop()
+		var moment := KeyMoments.classify(e, encounter)
+		if not moment.is_empty():
+			_add_caption(str(moment["text"]), str(e["target"]), true)
+			_hold_on(moment)
 		match str(e["type"]):
 			"rule_fired":
 				if str(e["source"]) == player_id and _should_caption_rule(int(e["rule"])):
@@ -196,10 +261,6 @@ func _consume_events() -> void:
 					_add_caption("Rule %d: %s" % [int(e["rule"]) + 1, label], player_id, false)
 			"damage":
 				_flashes[str(e["target"])] = FLASH_SECONDS
-				if bool(e.get("crit", false)):
-					_add_caption("POW!", str(e["target"]), true)
-			"downed":
-				_add_caption("DOWN!", str(e["target"]), true)
 			"victory":
 				if run_mode:
 					_show_banner("FIGHT WON")
@@ -223,6 +284,24 @@ func _consume_events() -> void:
 					_finish_run_fight()
 
 
+## Holds the frame for a key moment, unless one was held a moment ago (big
+## moments hold anyway, and a bigger one stretches a hold in progress).
+func _hold_on(moment: Dictionary) -> void:
+	var priority := int(moment["priority"])
+	var seconds := float(moment["hold"])
+	if _hold > 0.0:
+		if priority > _hold_priority:
+			_hold = maxf(_hold, seconds)
+			_hold_priority = priority
+		return
+	if _hold_cooldown > 0.0 and priority < 3:
+		return
+	_hold = seconds
+	_hold_priority = priority
+	_hold_cooldown = HOLD_COOLDOWN
+	_misregister = MISREGISTER_KICK * clampf(seconds / KeyMoments.DEATH_HOLD, 0.4, 1.0)
+
+
 ## Conditional rules are the player's decisions, so they get a caption every
 ## time. "Always" rules are the baseline rotation: captioned once only.
 func _should_caption_rule(index: int) -> bool:
@@ -238,6 +317,11 @@ func _should_caption_rule(index: int) -> bool:
 
 
 func _add_caption(text: String, unit_id: String, big: bool) -> void:
+	if big:
+		# One burst per unit: the newest moment replaces the last.
+		for i in range(_captions.size() - 1, -1, -1):
+			if str(_captions[i]["unit"]) == unit_id and bool(_captions[i]["big"]):
+				_captions.remove_at(i)
 	var same_unit := 0
 	for i in range(_captions.size() - 1, -1, -1):
 		if str(_captions[i]["unit"]) == unit_id:
@@ -289,20 +373,35 @@ func _update_camera(delta: float, snap: bool) -> void:
 
 
 # --- Drawing -----------------------------------------------------------------
+# The map is drawn here, under the ComicInk shader. Captions, team frames and
+# the clock are drawn on the Overlay, above it.
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), FLOOR)
+	draw_rect(Rect2(Vector2.ZERO, size), map_art.dominant.darkened(0.45))
 	_draw_room()
+	var danger := map_art.color_for("danger")
 	for z in encounter.zones:
 		var center := _to_screen(z["position"])
 		var r := float(z["radius"]) * _zoom
-		draw_circle(center, r, Color(ACCENT, 0.22))
-		draw_arc(center, r, 0.0, TAU, 48, ACCENT, 3.0)
+		draw_circle(center, r, Color(danger, 0.3))
+		draw_arc(center, r, 0.0, TAU, 48, INK, 8.0)
+		draw_arc(center, r, 0.0, TAU, 48, danger, 4.0)
+		draw_arc(center, r * 0.6, 0.0, TAU, 32, Color(danger, 0.7), 3.0)
 	for u in encounter.units:
 		if u.team == SimUnit.Team.ENEMIES and u.is_alive() and u.current_target != null:
-			draw_line(_screen_position(u), _screen_position(u.current_target), Color(0.85, 0.25, 0.2, 0.35), 2.0)
+			draw_dashed_line(_screen_position(u), _screen_position(u.current_target), Color(danger, 0.35), 2.0, 10.0)
+	# Downed units first, so the living stand on top of them.
 	for u in encounter.units:
-		_draw_unit(u)
+		if not u.is_alive():
+			_draw_unit(u)
+	for u in encounter.units:
+		if u.is_alive():
+			_draw_unit(u)
+
+
+func _draw_overlay() -> void:
+	for u in encounter.units:
+		_draw_unit_labels(u)
 	var stacked: Dictionary = {}
 	for c in _captions:
 		var unit_id := str(c["unit"])
@@ -315,68 +414,209 @@ func _draw() -> void:
 
 func _draw_room() -> void:
 	var room := Rect2(_to_screen(ROOM.position), ROOM.size * _zoom)
-	draw_rect(room, STRUCTURE.darkened(0.3))
-	for i in range(0, int(ROOM.size.x) + 1, 4):
+	var floor_color := map_art.color_for("floor")
+	var pattern := map_art.color_for("pattern")
+	# Drop shadow, then the floor.
+	draw_rect(Rect2(room.position + Vector2(14, 14), room.size), INK)
+	draw_rect(room, floor_color)
+	if map_art.floor_texture != null:
+		draw_texture_rect(map_art.floor_texture, room, true)
+	else:
+		match map_art.floor_pattern:
+			MapArt.Floor.CHECKER:
+				_draw_checker(room, pattern)
+			MapArt.Floor.PARQUET:
+				_draw_parquet(room, pattern)
+			MapArt.Floor.CONCRETE:
+				_draw_concrete(room, pattern)
+			_:
+				_draw_grid(room, pattern, 4)
+	for prop in map_art.props:
+		var r := Rect2(_to_screen(prop.position), prop.size * _zoom)
+		draw_rect(Rect2(r.position + Vector2(6, 6), r.size), Color(INK, 0.8))
+		draw_rect(r, map_art.color_for("prop"))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(3.0, r.size.y * 0.18))), map_art.color_for("prop").lightened(0.18))
+		draw_rect(r, INK, false, 3.0)
+	var wall := map_art.color_for("wall")
+	draw_rect(room.grow(6.0), INK, false, 10.0)
+	draw_rect(room.grow(2.0), wall, false, 5.0)
+
+
+func _draw_grid(room: Rect2, color: Color, step: int) -> void:
+	for i in range(0, int(ROOM.size.x) + 1, step):
 		var x := room.position.x + i * _zoom
-		draw_line(Vector2(x, room.position.y), Vector2(x, room.end.y), STRUCTURE, 1.0)
-	for j in range(0, int(ROOM.size.y) + 1, 4):
+		draw_line(Vector2(x, room.position.y), Vector2(x, room.end.y), color, 1.0)
+	for j in range(0, int(ROOM.size.y) + 1, step):
 		var y := room.position.y + j * _zoom
-		draw_line(Vector2(room.position.x, y), Vector2(room.end.x, y), STRUCTURE, 1.0)
-	draw_rect(room, STRUCTURE.lightened(0.15), false, 4.0)
+		draw_line(Vector2(room.position.x, y), Vector2(room.end.x, y), color, 1.0)
+
+
+## Casino carpet: a two-tone check.
+func _draw_checker(room: Rect2, color: Color) -> void:
+	var cell := 2.0 * _zoom
+	var cols := int(ceil(room.size.x / cell))
+	var rows := int(ceil(room.size.y / cell))
+	for i in cols:
+		for j in rows:
+			if (i + j) % 2 == 0:
+				var r := Rect2(room.position + Vector2(i, j) * cell, Vector2(cell, cell)).intersection(room)
+				draw_rect(r, color)
+
+
+## Ballroom parquet: blocks of planks that turn every other block.
+func _draw_parquet(room: Rect2, color: Color) -> void:
+	var block := 4.0 * _zoom
+	var cols := int(ceil(room.size.x / block))
+	var rows := int(ceil(room.size.y / block))
+	for i in cols:
+		for j in rows:
+			var origin := room.position + Vector2(i, j) * block
+			for k in 4:
+				var offset := k * block / 4.0
+				var a: Vector2
+				var b: Vector2
+				if (i + j) % 2 == 0:
+					a = origin + Vector2(0, offset)
+					b = origin + Vector2(block, offset)
+				else:
+					a = origin + Vector2(offset, 0)
+					b = origin + Vector2(offset, block)
+				var clipped := _clip_line(room, a, b)
+				if not clipped.is_empty():
+					draw_line(clipped[0], clipped[1], color, 1.5)
+
+
+## Mountain base: concrete slabs with seams and a few cracks.
+func _draw_concrete(room: Rect2, color: Color) -> void:
+	_draw_grid(room, color, 6)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 14:
+		var start := room.position + Vector2(rng.randf() * room.size.x, rng.randf() * room.size.y)
+		var end := start + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.6, 1.6) * _zoom
+		draw_line(start, end, color, 2.0)
+
+
+func _clip_line(room: Rect2, a: Vector2, b: Vector2) -> Array:
+	var lo := Vector2(maxf(minf(a.x, b.x), room.position.x), maxf(minf(a.y, b.y), room.position.y))
+	var hi := Vector2(minf(maxf(a.x, b.x), room.end.x), minf(maxf(a.y, b.y), room.end.y))
+	if lo.x > hi.x or lo.y > hi.y:
+		return []
+	return [lo, hi]
+
+
+func _look_for(u: SimUnit) -> UnitLook:
+	if u.class_id != "":
+		return UnitLook.for_key(u.class_id)
+	return UnitLook.for_key(UnitLook.key_for_enemy(u.id))
+
+
+func _color_for(u: SimUnit) -> Color:
+	if u.team == SimUnit.Team.AGENTS:
+		return map_art.color_for("agent")
+	if Bosses.IDS.has(u.id):
+		return map_art.color_for("boss")
+	return map_art.color_for("enemy")
 
 
 func _draw_unit(u: SimUnit) -> void:
 	var p := _screen_position(u)
+	var look := _look_for(u)
 	var is_enemy := u.team == SimUnit.Team.ENEMIES
-	var radius := 20.0 if is_enemy else 15.0
-	var color: Color = ROLE_COLORS["enemy"] if is_enemy else ROLE_COLORS.get(u.role, ROLE_COLORS["dps"])
+	var radius := _unit_radius(u)
+	var color := _color_for(u)
 	if not u.is_alive():
-		color = color.darkened(0.7)
+		color = color.darkened(0.65)
 	if _flashes.has(u.id):
 		color = color.lerp(Color.WHITE, 0.7)
-	if u.id == player_id:
-		draw_circle(p, radius + 7.0, ACCENT)
-	draw_circle(p, radius + 3.0, INK)
-	draw_circle(p, radius, color)
+	var outline := look.outline(radius)
+	var shifted := PackedVector2Array()
+	var thick := PackedVector2Array()
+	for point in outline:
+		shifted.append(p + point + Vector2(4, 5))
+		thick.append(p + point * ((radius + 2.5) / radius))
+	draw_colored_polygon(shifted, Color(INK, 0.75))
+	if u.id == player_id and u.is_alive():
+		var halo := PackedVector2Array()
+		for point in outline:
+			halo.append(p + point * ((radius + 10.0) / radius))
+		draw_colored_polygon(halo, PAPER)
+	draw_colored_polygon(thick, INK)
+	if look.texture != null and u.is_alive():
+		var tex_size := Vector2(radius, radius) * 2.6
+		draw_texture_rect(look.texture, Rect2(p - tex_size / 2.0, tex_size), false, Color.WHITE if not _flashes.has(u.id) else Color(2, 2, 2))
+	else:
+		var body := PackedVector2Array()
+		for point in outline:
+			body.append(p + point)
+		draw_colored_polygon(body, color)
+		# A highlight on the upper left: the comic "light from above".
+		var shine := PackedVector2Array()
+		for point in outline:
+			shine.append(p + point * 0.55 + Vector2(-radius * 0.22, -radius * 0.25))
+		draw_colored_polygon(shine, Color(color.lightened(0.35), 0.55))
 	if not u.is_alive():
-		draw_line(p + Vector2(-9, -9), p + Vector2(9, 9), INK, 4.0)
-		draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), INK, 4.0)
+		draw_line(p + Vector2(-9, -9), p + Vector2(9, 9), INK, 5.0)
+		draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), INK, 5.0)
 	if u.casting != null:
-		draw_arc(p, radius + 11.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 24, CAST_COLOR, 3.0)
+		var cast_color := map_art.color_for("danger") if is_enemy else PAPER
+		draw_arc(p, radius + 12.0, 0.0, TAU, 32, INK, 7.0)
+		draw_arc(p, radius + 12.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 32, cast_color, 4.0)
 	_draw_effect_markers(u, p, radius)
+
+
+func _unit_radius(u: SimUnit) -> float:
+	return (17.0 if u.team == SimUnit.Team.ENEMIES else 15.0) * _look_for(u).scale
+
+
+## Text and bars for one unit, on the Overlay so the ink shader keeps them crisp.
+func _draw_unit_labels(u: SimUnit) -> void:
+	var p := _screen_position(u)
+	var look := _look_for(u)
+	var radius := _unit_radius(u)
+	var o := _overlay
+	if look.glyph != "" and u.is_alive() and look.texture == null:
+		var gw := _font.get_string_size(look.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		o.draw_string(_font, p + Vector2(-gw / 2.0, 5.0), look.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
 	var name_size := 16
 	var name_width := _font.get_string_size(u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
-	draw_string(_font, p + Vector2(-name_width / 2.0, radius + 22.0), u.display_name,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(1, 1, 1, 0.85))
+	var at := p + Vector2(-name_width / 2.0, radius + 26.0)
+	o.draw_string_outline(_font, at, u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, 6, INK)
+	o.draw_string(_font, at, u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size,
+		PAPER if u.is_alive() else Color(PAPER, 0.5))
 	if u.is_alive():
-		var bar := Rect2(p + Vector2(-26, -radius - 14.0), Vector2(52, 6))
-		draw_rect(bar, INK)
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.health_fraction(), bar.size.y)), _health_color(u.health_fraction()))
+		var bar := Rect2(p + Vector2(-26, -radius - 18.0), Vector2(52, 7))
+		o.draw_rect(bar.grow(2.0), INK)
+		o.draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.health_fraction(), bar.size.y)), _health_color(u.health_fraction()))
+	var control := ""
+	for e in u.effects:
+		if e.kind == SimEffect.Kind.STUN:
+			control = "STUNNED"
+		elif e.kind == SimEffect.Kind.INCAPACITATE:
+			control = "OUT COLD"
+	if control != "":
+		var w := _font.get_string_size(control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		o.draw_string_outline(_font, p + Vector2(-w / 2.0, -radius - 28.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, INK)
+		o.draw_string(_font, p + Vector2(-w / 2.0, -radius - 28.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PAPER)
 
 
-## Small readable markers: a blue ring for shields, a green dot for poison or
-## bleeding, and a tag for crowd control.
+## Small readable markers: a white ring for shields, an ink drip for poison or
+## bleeding. Crowd-control tags are drawn with the labels.
 func _draw_effect_markers(u: SimUnit, p: Vector2, radius: float) -> void:
 	var has_shield := false
 	var has_dot := false
-	var control := ""
 	for e in u.effects:
 		match e.kind:
 			SimEffect.Kind.ABSORB:
 				has_shield = true
 			SimEffect.Kind.DOT:
 				has_dot = true
-			SimEffect.Kind.STUN:
-				control = "STUNNED"
-			SimEffect.Kind.INCAPACITATE:
-				control = "OUT COLD"
 	if has_shield:
-		draw_arc(p, radius + 5.0, 0.0, TAU, 32, Color("7fd3ff"), 3.0)
+		draw_arc(p, radius + 6.0, 0.0, TAU, 32, PAPER, 3.0)
 	if has_dot:
-		draw_circle(p + Vector2(radius, -radius), 6.0, Color("8fe34a"))
-	if control != "":
-		var w := _font.get_string_size(control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		draw_string(_font, p + Vector2(-w / 2.0, -radius - 20.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("b9b9ff"))
+		var drip := p + Vector2(radius, -radius)
+		draw_circle(drip, 8.0, INK)
+		draw_circle(drip, 5.0, map_art.color_for("danger") if u.team == SimUnit.Team.AGENTS else PAPER)
 
 
 func _cast_progress(u: SimUnit) -> float:
@@ -384,54 +624,76 @@ func _cast_progress(u: SimUnit) -> float:
 	return 1.0 - float(u.cast_ticks) / float(maxi(total, 1))
 
 
+## Caption boxes in comic style: big moments are a tilted burst of paper with
+## ink letters; rule captions are narration boxes in the paper colour.
 func _draw_caption(c: Dictionary, level: int) -> void:
 	var u := encounter.unit(str(c["unit"]))
 	if u == null:
 		return
 	var age := float(c["age"])
 	var big := bool(c["big"])
-	var font_size := 30 if big else 20
+	var font_size := 34 if big else 19
 	var text := str(c["text"])
 	var text_size := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var anchor := _screen_position(u) + Vector2(0, -52.0 - age * 24.0 - level * 40.0)
-	var box := Rect2(anchor - Vector2(text_size.x / 2.0 + 10.0, text_size.y), text_size + Vector2(20, 10))
+	var anchor := _screen_position(u) + Vector2(0, -58.0 - age * 22.0 - level * 44.0)
 	var alpha := clampf((CAPTION_SECONDS - age) / 0.4, 0.0, 1.0)
-	draw_rect(box, Color(INK, alpha))
-	draw_rect(box.grow(-3.0), Color(ACCENT if not big else Color.WHITE, alpha))
-	draw_string(_font, Vector2(box.position.x + 10.0, box.position.y + text_size.y - 2.0), text,
+	var pop := 1.0 + 0.35 * clampf(1.0 - age / 0.12, 0.0, 1.0) if big else 1.0
+	var box := Rect2(anchor - Vector2(text_size.x / 2.0 + 12.0, text_size.y), text_size + Vector2(24, 12))
+	_overlay.draw_set_transform(anchor, -0.06 if big else 0.0, Vector2(pop, pop))
+	box.position -= anchor
+	if big:
+		var burst := PackedVector2Array()
+		var center := box.get_center()
+		for i in 16:
+			var reach := (0.62 if i % 2 == 0 else 0.48)
+			burst.append(center + Vector2.from_angle(TAU * i / 16.0) * Vector2(box.size.x, box.size.y * 1.6) * reach)
+		var shadow := PackedVector2Array()
+		for point in burst:
+			shadow.append(point + Vector2(5, 5))
+		_overlay.draw_colored_polygon(shadow, Color(INK, alpha))
+		_overlay.draw_colored_polygon(burst, Color(PAPER, alpha))
+		burst.append(burst[0])
+		_overlay.draw_polyline(burst, Color(INK, alpha), 3.0)
+	else:
+		_overlay.draw_rect(Rect2(box.position + Vector2(4, 4), box.size), Color(INK, alpha))
+		_overlay.draw_rect(box, Color(PAPER, alpha))
+		_overlay.draw_rect(box, Color(INK, alpha), false, 2.0)
+	_overlay.draw_string(_font, Vector2(box.position.x + 12.0, box.position.y + text_size.y - 1.0), text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(INK, alpha))
+	_overlay.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_team_frames() -> void:
 	var origin := Vector2(24, 790)
 	var agents: Array[SimUnit] = []
 	for u in encounter.units:
-		if u.team == SimUnit.Team.AGENTS:
+		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
 			agents.append(u)
 	for i in agents.size():
 		var u := agents[i]
 		var frame := Rect2(origin + Vector2(i * 300.0, 0), Vector2(288, 104))
-		draw_rect(frame, Color(0, 0, 0, 0.55))
-		draw_rect(frame, ACCENT if u.id == player_id else STRUCTURE.lightened(0.2), false, 3.0 if u.id == player_id else 1.0)
+		_overlay.draw_rect(Rect2(frame.position + Vector2(5, 5), frame.size), INK)
+		_overlay.draw_rect(frame, Color("15171d"))
+		_overlay.draw_rect(frame, map_art.accent if u.id == player_id else PAPER.darkened(0.45), false, 3.0 if u.id == player_id else 2.0)
 		var role_color: Color = ROLE_COLORS.get(u.role, ROLE_COLORS["dps"])
-		draw_rect(Rect2(frame.position, Vector2(6, frame.size.y)), role_color)
+		_overlay.draw_rect(Rect2(frame.position, Vector2(6, frame.size.y)), role_color)
 		var title := "%s  ·  %s" % [u.display_name, u.role.capitalize()]
 		if u.id == player_id:
 			title += "  ·  Lv %d" % progress.level
-		draw_string(_font, frame.position + Vector2(16, 26), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		_overlay.draw_string(_font, frame.position + Vector2(16, 26), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PAPER)
 		var hp_bar := Rect2(frame.position + Vector2(16, 36), Vector2(256, 16))
-		draw_rect(hp_bar, INK)
+		_overlay.draw_rect(hp_bar, INK)
 		if u.is_alive():
-			draw_rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * u.health_fraction(), hp_bar.size.y)), _health_color(u.health_fraction()))
+			_overlay.draw_rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * u.health_fraction(), hp_bar.size.y)), _health_color(u.health_fraction()))
 		var hp_text := "%d / %d" % [roundi(u.health), roundi(u.max_health)] if u.is_alive() else "DOWN"
-		draw_string(_font, hp_bar.position + Vector2(6, 13), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		_overlay.draw_string(_font, hp_bar.position + Vector2(6, 13), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 		if RESOURCE_COLORS.has(u.resource_kind):
 			var res_bar := Rect2(frame.position + Vector2(16, 56), Vector2(256, 8))
-			draw_rect(res_bar, INK)
+			_overlay.draw_rect(res_bar, INK)
 			var fraction := u.resource / u.max_resource if u.max_resource > 0.0 else 0.0
-			draw_rect(Rect2(res_bar.position, Vector2(res_bar.size.x * fraction, res_bar.size.y)), RESOURCE_COLORS[u.resource_kind])
+			_overlay.draw_rect(Rect2(res_bar.position, Vector2(res_bar.size.x * fraction, res_bar.size.y)), RESOURCE_COLORS[u.resource_kind])
 		var threat := _threat_text(u)
-		draw_string(_font, frame.position + Vector2(16, 90), threat[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, threat[1])
+		_overlay.draw_string(_font, frame.position + Vector2(16, 90), threat[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, threat[1])
 
 
 ## How close an agent is to pulling an enemy off its current target.
@@ -464,7 +726,13 @@ func _draw_clock() -> void:
 	var title := "Test fight" if boss_id == "" else str(Bosses.names().get(boss_id, boss_id))
 	if run_mode:
 		title = run_title
-	draw_string(_font, Vector2(24, 44), title + "  ·  " + text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+	var line := title + "  ·  " + text
+	var w := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var box := Rect2(Vector2(16, 14), Vector2(w + 28, 40))
+	_overlay.draw_rect(Rect2(box.position + Vector2(5, 5), box.size), INK)
+	_overlay.draw_rect(box, map_art.accent)
+	_overlay.draw_rect(box, INK, false, 3.0)
+	_overlay.draw_string(_font, box.position + Vector2(14, 29), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 
 
 func _health_color(fraction: float) -> Color:
@@ -599,7 +867,7 @@ func _build_hud() -> void:
 	_banner.size = Vector2(1920, 80)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_theme_font_size_override("font_size", 64)
-	_banner.add_theme_color_override("font_color", ACCENT)
+	_banner.add_theme_color_override("font_color", PAPER)
 	_banner.add_theme_color_override("font_outline_color", INK)
 	_banner.add_theme_constant_override("outline_size", 12)
 	add_child(_banner)

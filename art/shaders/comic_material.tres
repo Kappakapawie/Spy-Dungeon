@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://art/shaders/comic.gdshader" id="1_comic"]
+
+[resource]
+shader = ExtResource("1_comic")
+shader_parameter/ink_color = Color(0.043, 0.043, 0.055, 1)
+shader_parameter/edge_strength = 0.85
+shader_parameter/edge_threshold = 0.16
+shader_parameter/edge_width = 1.0
+shader_parameter/halftone = 0.35
+shader_parameter/dot_spacing = 7.0
+shader_parameter/misregister = 0.0
