@@ -2,3 +2,12 @@ node_modules/
 dist/
 .DS_Store
 Thumbs.db
+
+# Godot
+.godot/
+export/
+*.bundle
+
+# Test output
+test_results.xml
+test_output.log

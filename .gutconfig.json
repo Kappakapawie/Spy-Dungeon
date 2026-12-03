@@ -1,0 +1,9 @@
+{
+	"dirs": ["res://tests/"],
+	"include_subdirs": true,
+	"prefix": "test_",
+	"suffix": ".gd",
+	"junit_xml_file": "res://test_results.xml",
+	"should_exit": true,
+	"log_level": 1
+}
