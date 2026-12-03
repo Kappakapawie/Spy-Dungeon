@@ -58,7 +58,6 @@ static func _scale_abilities(abilities: Array, scale: float) -> void:
 		for summon in ability.get("summons", []):
 			summon["max_health"] = float(summon["max_health"]) * scale
 			_scale_abilities(summon.get("abilities", []), scale)
-	return enemies
 
 
 ## Inspired by Mata Hari. Charms the team's strongest damage dealer for 8
@@ -143,7 +142,7 @@ static func _phantom_network() -> Dictionary:
 		"max_health": 8000.0, "armor": 200.0, "x": 0.0, "y": 0.0, "enrage_after": 120.0,
 		"abilities": [
 			{"id": "summon_network", "name": "Activate the Network", "effect": "summon", "cooldown": 15.0,
-				"gcd": false, "summons": [decoy, decoy, real]},
+				"gcd": false, "summons": [decoy, decoy.duplicate(true), real]},
 			{"id": "silenced_pistol", "name": "Silenced Pistol", "amount": 200.0, "reach": 20.0},
 		]}
 
