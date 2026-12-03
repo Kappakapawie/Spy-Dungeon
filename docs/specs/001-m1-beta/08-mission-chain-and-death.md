@@ -1,4 +1,4 @@
-Status: in-progress
+Status: done
 Blocked by: 05, 06, 07
 
 # 08: Mission chain and death
@@ -12,14 +12,15 @@ Blocked by: 05, 06, 07
 The run state machine end to end: HQ, recruit, briefing with AI teammates filling open roles, missions with pulls and rests, the operation, Heat escalation, revives in and out of combat, permadeath, after-action report, death recap and saving.
 
 ## Acceptance criteria
-- [ ] A whole run plays from recruit to death
-- [ ] AI teammates fill exactly the open roles
-- [ ] Resting between fights restores only part of health and mana (decision 0027)
-- [ ] A downed agent revived before the mission ends survives; one still down at the end dies
-- [ ] A team wipe ends the run
-- [ ] Clearing an operation raises Heat
-- [ ] The after-action report lists up to three key moments; the death recap shows the last ten seconds
-- [ ] Quitting and restarting continues the run
+- [x] A whole run plays from recruit to death
+- [x] AI teammates fill exactly the open roles
+- [x] Resting between fights restores only part of health and mana (decision 0027)
+- [x] A downed agent revived before the mission ends survives; one still down at the end dies
+- [x] A team wipe ends the run
+- [x] Clearing an operation raises Heat
+- [x] The after-action report lists up to three key moments; the death recap shows the last ten seconds
+- [x] Quitting and restarting continues the run
 
 ## Comments
 - 2026-12-03 (creator): the team should not heal fully between fights. Implemented in `Rest` (decision 0027); the mission runner must use it.
+- 2026-12-03: Done. 97 tests pass on the creator's PC; a full autopilot run captured through briefing, fights, reports and the death screen. Trash tuned to 1.35x with whole-run probes (decision 0032). Continuing a saved run is covered by tests, not yet checked on screen.
