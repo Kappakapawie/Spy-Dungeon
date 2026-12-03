@@ -2,6 +2,12 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-03 (session 7, creator away; Claude worked alone for 45 minutes)
+- **Done:** Ticket 05 (levels 1-10, talent points with tier rules, two-skill offers at even levels, six skill slots, level-up panel). Ticket 06 (items in 8 slots and 4 rarities with six stats, world drops, upgrade verdicts per class, debrief panel, behaviour rule editor). Ticket 07 (The Dancer: instant Charm, purge counter with a 1.5 s Purge cast; The Gentleman Traitor: Poisoned Toast up to -75% healing, Old Boys' +15% damage aura; Ace of Spies: disguise phases at 66%/33% and burning ground agents step out of; The Phantom Network: decoys plus a real agent every 15 s and a 2-minute enrage; six-item loot tables with bonuses). Also: partial rest between fights (40% health, 50% mana) per the creator; demo fight tuned to 2.75x enemy damage (3 of 10 test fights have someone go down, all won). 80 tests pass on the creator's PC; all pushed.
+- **Next:** Ticket 08, the mission chain: lairs with trash archetypes, rests, bosses at the end, operations and Heat, revives, permadeath, after-action report, death recap, saving.
+- **Blockers:** None.
+- **Spec status:** 001: tickets 01-07 done, 08-12 ready.
+
 ## 2026-12-03 (session 6)
 - **Done:** Ticket 03, the first playable fight (top-down view, speed control, team frames with threat as share of pull, rule captions, fight log), verified on the creator's PC. The creator postponed the feel check (2.4) and asked for Claude's player-eye view instead: readable, but no stakes, no decisions in the rules, nothing to react to, a diagram look and a noisy log. Started ticket 04: effects, auto-attacks, interrupts, dispels, crowd control, setups, revives, the three starting kits as JSON, the agent builder, a Fixer to answer, a framing camera, 2x default speed and a filtered colour log.
 - **Then:** 43 tests pass on the creator's PC. Balance probe found a cliff (no downs up to 2.7x enemy damage, downs in most fights at 2.8x); default set to 2.75x. Ticket 04 closed.
