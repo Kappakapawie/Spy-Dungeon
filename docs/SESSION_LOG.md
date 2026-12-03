@@ -2,6 +2,12 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-03 (session 3)
+- **Done:** Phase 1 research (`docs/RESEARCH.md`): the nine classes, the dungeon experience, watchable auto-combat, spy classes, bosses, comic look. Wrote the M1 spec `docs/specs/001-m1-beta.md` with two test seams (encounter simulation, run state machine) and a balance harness.
+- **Next:** Creator approves the spec (1.6), then tickets (1.7) and the one-time Godot setup (2.0).
+- **Blockers:** Spec approval. Godot can't be downloaded in Claude's workspace, so the creator supplies the Linux binary.
+- **Spec status:** 001 written, approval pending.
+
 ## 2026-12-03 (session 2)
 - **Done:** Grill round 2 accepted (decisions 0009-0013). Switched the engine from browser to Godot 4 (0014), with combat as a deterministic simulation kept apart from the visuals (0015). Wrote `docs/DESIGN.md` and the process map `docs/PROCESS.md`. The grill is finished.
 - **Next:** Phase 1 in `docs/PROCESS.md`: research, then the M1 spec, then the creator's approval.

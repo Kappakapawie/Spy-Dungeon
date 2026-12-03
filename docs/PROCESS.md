@@ -20,15 +20,15 @@ You're only needed at the 🗣 steps.
 | 0.5 | Switch the engine to Godot 4 (your call, decision 0014) | ✅ |
 | 0.6 | Write this process map | ✅ |
 
-## Phase 1: Research and M1 spec 🔨
+## Phase 1: Research and M1 spec 🔨 (waiting for your approval)
 | # | Step | Status |
 |---|------|--------|
-| 1.1 | Research the vanilla-era design for all nine classes: roles, core abilities, talent trees, strengths, weaknesses and counters | ⬜ |
-| 1.2 | Research how a player sees and feels a classic five-person dungeon: pulls, threat, healing pressure, boss phases, wipes, loot | ⬜ |
-| 1.3 | Research how idle and auto-battler games make watching satisfying, since this is goal G1 | ⬜ |
-| 1.4 | Turn the nine classes into original spy classes with codenames, plus the historical spies the bosses are based on | ⬜ |
-| 1.5 | Write the M1 spec `docs/specs/001-m1-beta.md`: scope, rules, numbers, screens, test seams | ⬜ |
-| 1.6 | 🗣 **You approve the spec.** This is the one planned check-in before building. | ⬜ |
+| 1.1 | Research the vanilla-era design for all nine classes: roles, core abilities, talent trees, strengths, weaknesses and counters | ✅ |
+| 1.2 | Research how a player sees and feels a classic five-person dungeon: pulls, threat, healing pressure, boss phases, wipes, loot | ✅ |
+| 1.3 | Research how idle and auto-battler games make watching satisfying, since this is goal G1 | ✅ |
+| 1.4 | Turn the nine classes into original spy classes with codenames, plus the historical spies the bosses are based on | ✅ |
+| 1.5 | Write the M1 spec `docs/specs/001-m1-beta.md`: scope, rules, numbers, screens, test seams (research in `docs/RESEARCH.md`) | ✅ |
+| 1.6 | 🗣 **You approve the spec.** This is the one planned check-in before building. | 🗣 |
 | 1.7 | Split the spec into tickets `docs/specs/001-m1-beta/NN-*.md` | ⬜ |
 
 ## Phase 2: Build M1, the playable beta ⬜
@@ -36,6 +36,7 @@ Each slice ends with something that runs and has tests. Slices are built in this
 
 | # | Slice | What you'll be able to see | Status |
 |---|-------|-----------------------------|--------|
+| 2.0 | 🗣 **One-time setup:** you install Godot 4.7 for Windows and put the Godot 4.7 Linux download in the project folder | — | ⬜ |
 | 2.1 | Godot project skeleton, headless test runner, Windows export | An empty game window opens | ⬜ |
 | 2.2 | Combat simulation core: stats, abilities, cooldowns, threat, healing, AI targeting, seeded replays | Tests only | ⬜ |
 | 2.3 | **First playable:** one room, five placeholder agents (tank, healer, 3 DPS) against one pack, top-down view, speed control | Watch a fight play out | ⬜ |
@@ -78,4 +79,4 @@ Each one runs through the same loop: 🗣 short why-grill → spec → 🗣 appr
 Claude settles every what and how question itself and logs it in `docs/DECISIONS.md`.
 
 ## How to play a build
-Each build will be delivered as a Windows `.exe` you can run directly. You only need to install the Godot editor if you want to change the graphics yourself.
+You open the project in Godot 4.7 on your PC and press Play (F5). Once Godot's export templates are installed on your PC, builds also come as a Windows `.exe`. The same Godot editor is where you can change the graphics yourself.
