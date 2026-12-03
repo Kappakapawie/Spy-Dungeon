@@ -63,6 +63,7 @@ func test_run_balance_probe() -> void:
 		var operations := 0
 		var minutes := 0.0
 		var first_mission_cleared := 0
+		var dead := 0
 		var runs := 6
 		for s in range(1, runs + 1):
 			var r := BalanceHarness.simulate_run("infiltrator", "dps", s, 40)
@@ -71,8 +72,10 @@ func test_run_balance_probe() -> void:
 			minutes += float(r["real_minutes"])
 			if int(r["missions_won"]) > 0:
 				first_mission_cleared += 1
-		lines.append("RUNPROBE trash %.1f: first mission cleared %d/%d, %.1f missions, %.1f operations, %.1f real minutes on average" % [
-			difficulty, first_mission_cleared, runs, float(missions) / runs, float(operations) / runs, minutes / runs])
+			if bool(r["dead"]):
+				dead += 1
+		lines.append("RUNPROBE trash %.2f: first mission cleared %d/%d, died within 40 fights %d/%d, %.1f missions, %.1f operations, %.1f real minutes on average" % [
+			difficulty, first_mission_cleared, runs, dead, runs, float(missions) / runs, float(operations) / runs, minutes / runs])
 	Missions.trash_difficulty = original
 	gut.p("\n".join(lines))
 	pass_test("probe only")
