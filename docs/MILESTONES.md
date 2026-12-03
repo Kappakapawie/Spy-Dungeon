@@ -2,7 +2,7 @@
 
 ## M1: Playable single-player beta
 - Goals: G1, G2, G3
-- Done when: in the browser, the creator recruits an agent from all 9 classes; a 5-agent team (1 tank, 1 healer, 3 DPS; the other 4 are AI agents) plays a full mission chain live in a top-down view with a speed control; the agent levels up and picks talents and skills; world gear and per-boss loot drop; bosses have unique skills and tactics; agent death is permanent; a legacy upgrade is picked after every run; the comic-book look and 60/30/10 maps are in.
+- Done when: in a Godot build on Windows, the creator recruits an agent (3 starting classes, the other 6 unlockable, so all 9 are in); a 5-agent team (1 tank, 1 healer, 3 DPS; the other 4 are AI agents) plays a full mission chain live in a top-down view with a speed control; the agent levels up and picks talents and skills; world gear and per-boss loot drop; bosses have unique skills and tactics; agent death is permanent; a legacy upgrade is picked after every run; the comic-book look and 60/30/10 maps are in.
 - Status: active
 
 ## M2: The mole

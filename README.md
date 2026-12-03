@@ -57,4 +57,4 @@ The creator owns the *why* (concept). Claude owns the *what* and *how*
 
 ## Status
 
-Pre-production. See `docs/MILESTONES.md`.
+Pre-production, built in Godot 4. Step-by-step progress is in `docs/PROCESS.md`; milestones are in `docs/MILESTONES.md`.

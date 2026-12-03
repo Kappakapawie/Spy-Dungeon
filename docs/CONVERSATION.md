@@ -90,7 +90,7 @@ Claude's own calls: browser game in TypeScript; original spy names and art for
 classes, skills and talents, faithful to vanilla's roles, talent trees and counters;
 historical spies inspire looks and bosses, not literal depictions.
 
-## 4. Grill round 2 (OPEN: awaiting the creator's answers)
+## 4. Grill round 2 (accepted 2026-12-03: "yes to all")
 
 Each recommendation is accepted by answering "yes".
 
@@ -106,11 +106,19 @@ Each recommendation is accepted by answering "yes".
 - **Q5 Does every story end in death.** Recommended: yes. No retirement; chains
   escalate until death, and going deeper earns better legacy picks.
 
-## 5. Next steps
+Logged as decisions 0009-0013.
 
-1. Get round 2 answered; log the answers in `docs/DECISIONS.md`.
-2. Confirm the grill is done (shared understanding).
-3. Write the M1 spec (`docs/specs/001-...`) with `to-spec`, agree test seams, and
-   pause for approval.
-4. Then `to-tickets` and `implement-spec`, research vanilla classes and the dungeon
-   experience, build and playtest the beta.
+## 5. Session 2 (2026-12-03, creator)
+
+> So I don't think a browser game is the best choice when it comes to editing and
+> upgrading the graphics. So maybe make it in Godot? And yes to all. Remember I want
+> you to map the whole process with all the steps needed so I can follow what you
+> are doing, but you need to ask me as few questions about the what and how.
+
+Outcome: Godot 4 replaces the browser (0014); combat is a deterministic simulation
+apart from the visuals (0015, Claude's call). The step-by-step process map lives in
+`docs/PROCESS.md` and is kept current every session. The grill is done.
+
+## 6. Next steps
+
+See `docs/PROCESS.md`.
