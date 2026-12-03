@@ -2,7 +2,8 @@ extends Control
 ## Watches one encounter play out, top-down. Draws only what the simulation
 ## says; it holds no game rules.
 ##
-## Command-line options (after "--"): --speed=N, --seed=N, --log
+## Command-line options (after "--"): --speed=N, --seed=N, --log, --level=N
+## (start the player's agent at level N with its choices open).
 
 ## The camera keeps the fight in this screen area and zooms to fit it.
 const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
@@ -34,7 +35,12 @@ const RESOURCE_COLORS := {
 	SimUnit.ResourceKind.ADRENALINE: Color("d9463b"),
 }
 
+## Experience for each enemy defeated.
+const XP_PER_KILL := 100
+
 var encounter: Encounter
+var progress := AgentProgress.new("infiltrator", "dps", 1)
+var _level_panel: LevelUpPanel
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
 var speed := 2.0
@@ -64,7 +70,7 @@ func _ready() -> void:
 
 
 func start_fight() -> void:
-	encounter = Encounter.new(FirstPlayable.setup(), rng_seed)
+	encounter = Encounter.new(FirstPlayable.setup(FirstPlayable.DIFFICULTY, progress), rng_seed)
 	_accumulator = 0.0
 	_event_cursor = 0
 	_captions.clear()
@@ -86,6 +92,12 @@ func _parse_args() -> void:
 			rng_seed = int(arg.get_slice("=", 1))
 		elif arg == "--log":
 			_log_panel.visible = true
+		elif arg.begins_with("--level="):
+			var target := clampi(int(arg.get_slice("=", 1)), 1, AgentProgress.MAX_LEVEL)
+			while progress.level < target:
+				progress.gain_xp(AgentProgress.xp_for_next(progress.level))
+			if progress.has_pending_choices():
+				call_deferred("_open_level_panel")
 
 
 func _process(delta: float) -> void:
@@ -157,7 +169,11 @@ func _consume_events() -> void:
 			"downed":
 				_add_caption("DOWN!", str(e["target"]), true)
 			"victory":
-				_show_banner("MISSION SUCCESS")
+				var xp := XP_PER_KILL * encounter.events_of_type("defeated").size()
+				var levels := progress.gain_xp(xp)
+				_show_banner("MISSION SUCCESS  ·  +%d XP" % xp + ("  ·  LEVEL UP!" if levels > 0 else ""))
+				if progress.has_pending_choices():
+					_open_level_panel()
 			"wipe":
 				_show_banner("TEAM WIPED")
 			"timeout":
@@ -352,6 +368,8 @@ func _draw_team_frames() -> void:
 		var role_color: Color = ROLE_COLORS.get(u.role, ROLE_COLORS["dps"])
 		draw_rect(Rect2(frame.position, Vector2(6, frame.size.y)), role_color)
 		var title := "%s  ·  %s" % [u.display_name, u.role.capitalize()]
+		if u.id == player_id:
+			title += "  ·  Lv %d" % progress.level
 		draw_string(_font, frame.position + Vector2(16, 26), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		var hp_bar := Rect2(frame.position + Vector2(16, 36), Vector2(256, 16))
 		draw_rect(hp_bar, INK)
@@ -403,6 +421,28 @@ func _health_color(fraction: float) -> Color:
 
 
 # --- HUD nodes ---------------------------------------------------------------
+
+func _open_level_panel() -> void:
+	if _level_panel != null:
+		return
+	_set_speed(0.0)
+	_restart.visible = false
+	_level_panel = LevelUpPanel.new(progress)
+	_level_panel.position = Vector2(210, 120)
+	_level_panel.finished.connect(_close_level_panel)
+	add_child(_level_panel)
+
+
+func _close_level_panel() -> void:
+	_level_panel.queue_free()
+	_level_panel = null
+	if encounter.tick == 0:
+		# Choices made before the fight started: rebuild the team with them.
+		start_fight()
+		_set_speed(2.0)
+	else:
+		_restart.visible = true
+
 
 func _on_restart_pressed() -> void:
 	rng_seed += 1

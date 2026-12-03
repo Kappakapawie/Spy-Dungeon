@@ -16,18 +16,27 @@ const TEAM_LEVEL := 3
 const DIFFICULTY := 2.75
 
 
-static func setup(difficulty: float = DIFFICULTY) -> Dictionary:
+## The player's agent comes from its progress when given; teammates and
+## enemies match its level so the tuning holds at any level.
+static func setup(difficulty: float = DIFFICULTY, player: AgentProgress = null) -> Dictionary:
+	var level := TEAM_LEVEL if player == null else player.level
+	var knife_place := {"id": PLAYER_ID, "name": "Knife", "x": -21.0, "y": 3.0}
+	var knife: Dictionary
+	if player == null:
+		knife_place.merge({"class": "infiltrator", "level": level, "skills": ["backstab"]})
+		knife = AgentBuilder.build(knife_place)
+	else:
+		knife = AgentBuilder.build(player.build_spec(knife_place))
 	var units: Array = [
-		AgentBuilder.build({"class": "enforcer", "id": "bulwark", "name": "Bulwark", "level": TEAM_LEVEL,
+		AgentBuilder.build({"class": "enforcer", "id": "bulwark", "name": "Bulwark", "level": level,
 			"role": "tank", "skills": ["pummel"], "x": -20.0, "y": 0.0}),
-		AgentBuilder.build({"class": "infiltrator", "id": PLAYER_ID, "name": "Knife", "level": TEAM_LEVEL,
-			"skills": ["backstab"], "x": -21.0, "y": 3.0}),
+		knife,
 		_placeholder_marksman(),
 		_placeholder_chemist(),
-		AgentBuilder.build({"class": "confessor", "id": "medic", "name": "Medic", "level": TEAM_LEVEL,
+		AgentBuilder.build({"class": "confessor", "id": "medic", "name": "Medic", "level": level,
 			"role": "healer", "skills": ["flash_patch"], "x": -30.0, "y": 0.0}),
 	]
-	units.append_array(pack(difficulty))
+	units.append_array(pack(difficulty, level))
 	return {
 		"units": units,
 		# The tank opens the pull, so every enemy starts on the tank.
@@ -36,7 +45,7 @@ static func setup(difficulty: float = DIFFICULTY) -> Dictionary:
 	}
 
 
-static func pack(difficulty: float = DIFFICULTY) -> Array:
+static func pack(difficulty: float = DIFFICULTY, level: int = TEAM_LEVEL) -> Array:
 	# The Fixer is listed first so the team focuses him: kill the healer first.
 	var enemies: Array = [
 		{"id": "fixer", "name": "Syndicate Fixer", "team": "enemies",
@@ -56,12 +65,15 @@ static func pack(difficulty: float = DIFFICULTY) -> Array:
 			"max_health": 2700.0, "armor": 150.0, "x": 4.0, "y": -6.0,
 			"abilities": [{"id": "pistol", "name": "Pistol Shot", "amount": 125.0, "reach": 25.0}]},
 	]
+	# Enemies grow with the team, relative to the level the numbers were tuned at.
+	var scale := (1.0 + AgentBuilder.LEVEL_GROWTH * (level - 1)) / (1.0 + AgentBuilder.LEVEL_GROWTH * (TEAM_LEVEL - 1))
 	for enemy in enemies:
+		enemy["max_health"] = float(enemy["max_health"]) * scale
 		for ability in enemy["abilities"]:
 			if ability.get("effect", "damage") == "damage":
-				ability["amount"] = float(ability["amount"]) * difficulty
+				ability["amount"] = float(ability["amount"]) * difficulty * scale
 			if ability.has("apply") and ability["apply"].get("kind", "") == "dot":
-				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * difficulty
+				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * difficulty * scale
 	return enemies
 
 
