@@ -15,6 +15,9 @@ const HEAT_STEP := 0.15
 ## runs clearing the first mission and lasting 15-30 minutes (goal G2).
 ## A static var so the balance harness can sweep it.
 static var trash_difficulty := 1.35
+## Trash health multiplier: packs took about 15 s of watching; spec 002 wants
+## trash "fairly quick", 10-15 s, so 0.8 aims for about 12 s.
+const TRASH_HEALTH := 0.8
 
 
 static func lairs() -> Array:
@@ -86,7 +89,7 @@ static func _pack(l: Dictionary, fight_index: int, level: int) -> Array:
 	var pack: Array = []
 	for i in shape.size():
 		var e := _archetype(l, str(shape[i]), i)
-		e["max_health"] = float(e["max_health"]) * scale
+		e["max_health"] = float(e["max_health"]) * scale * TRASH_HEALTH
 		for ability in e["abilities"]:
 			if ability.get("effect", "damage") == "damage":
 				ability["amount"] = float(ability["amount"]) * scale * trash_difficulty

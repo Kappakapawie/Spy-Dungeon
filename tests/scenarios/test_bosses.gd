@@ -192,7 +192,10 @@ func test_the_team_deals_with_summons_before_the_boss() -> void:
 
 
 func test_the_phantom_network_enrages_after_two_minutes() -> void:
+	var damage := Bosses.boss_damage
+	Bosses.boss_damage = 1.0  # check the enrage on the unscaled numbers
 	var phantom: Dictionary = Bosses.enemies_of("phantom_network")[0]
+	Bosses.boss_damage = damage
 	phantom["max_health"] = 1000000.0
 	phantom["abilities"] = [phantom["abilities"][1]]  # no summons for this check
 	var enc := Encounter.new({"units": [{"id": "T", "team": "agents", "max_health": 1000000.0, "x": 2.0}, phantom]}, 1)

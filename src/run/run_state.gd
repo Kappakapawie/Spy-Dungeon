@@ -145,7 +145,9 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	var report := {"outcome": enc.outcome, "summary": FightReport.summarize(enc, PLAYER_ID),
 		"xp": 0, "levels": 0, "loot": [], "revived": [], "fallen": [],
 		"mission_complete": false, "operation_complete": false, "run_over": false,
-		"boss": boss_id(), "mission": mission_name(), "fight": fight_index + 1, "fights": fights_in_mission()}
+		"boss": boss_id(), "mission": mission_name(), "fight": fight_index + 1, "fights": fights_in_mission(),
+		"notable": false}
+	var was_boss := is_boss_fight()
 	game_seconds += enc.time()
 	var recap := FightReport.death_recap(enc, PLAYER_ID)
 	if not recap.is_empty():
@@ -153,6 +155,7 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	if enc.outcome != Encounter.Outcome.VICTORY:
 		_die("The team was wiped out" if enc.outcome == Encounter.Outcome.WIPE else "The fight dragged on until the team fell")
 		report["run_over"] = true
+		report["notable"] = true
 		return report
 	fights_won += 1
 	var defeated := enc.events_of_type("defeated").size()
@@ -169,7 +172,24 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	fight_index += 1
 	if fight_index >= fights_in_mission():
 		_end_mission(report)
+	report["notable"] = _is_notable(enc, report, was_boss)
 	return report
+
+
+## Whether a fight deserves the full after-action report rather than the short
+## card (spec 002): someone went down or came back, a rare drop, a boss kill,
+## or the end of the mission or run. Level-ups open their own panel anyway.
+func _is_notable(enc: Encounter, report: Dictionary, was_boss: bool) -> bool:
+	if was_boss or bool(report["run_over"]) or bool(report["mission_complete"]):
+		return true
+	if not enc.events_of_type("downed").is_empty() or not enc.events_of_type("revived").is_empty():
+		return true
+	if not (report["revived"] as Array).is_empty():
+		return true
+	for item in report["loot"]:
+		if Items.RARITIES.find(str(item.get("rarity", "standard"))) >= 2:
+			return true
+	return false
 
 
 func _end_mission(report: Dictionary) -> void:

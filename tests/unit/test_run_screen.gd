@@ -55,6 +55,8 @@ func test_a_finished_fight_shows_the_after_action_report() -> void:
 			u["abilities"] = []
 	var enc := Encounter.new(setup, 1)
 	enc.run(60.0)
+	# Someone went down, so the full report is worth showing (spec 002).
+	enc.events.append({"type": "downed", "target": str(screen.run.teammates[0]["id"]), "tick": 1})
 	screen._on_fight_finished(enc)
 	await wait_frames(2)
 	var found := false

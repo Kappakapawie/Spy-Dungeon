@@ -9,6 +9,8 @@ const FIGHT_SCENE := "res://scenes/fight/fight_view.tscn"
 const MAIN_SCENE := "res://scenes/main.tscn"
 const ACCENT := Color("ffd23f")
 const BAD := Color("ff6b5b")
+## How long the short card between ordinary fights stays up.
+const CARD_SECONDS := 1.0
 
 ## Set by the main menu before switching here: continue the saved run.
 static var resume := false
@@ -196,12 +198,39 @@ func _on_fight_finished(enc: Encounter) -> void:
 	mission_loot.append_array(report["loot"])
 	_save()
 	_clear()
+	if not bool(report["notable"]):
+		_show_card(report)
+		return
 	var panel := AfterActionPanel.new(report, RunState.PLAYER_ID)
 	panel.position = Vector2(310, 60)
 	panel.finished.connect(_after_report.bind(report))
 	_layer.add_child(panel)
 	if auto_class != "":
 		_auto(_after_report.bind(report))
+
+
+## A short card for an ordinary fight, then straight on to the next one
+## (spec 002: never waiting).
+func _show_card(report: Dictionary) -> void:
+	var card := PanelContainer.new()
+	card.name = "FightCard"
+	card.position = Vector2(660, 440)
+	card.custom_minimum_size = Vector2(600, 0)
+	var column := VBoxContainer.new()
+	card.add_child(column)
+	var summary: Dictionary = report["summary"]
+	column.add_child(_label("FIGHT WON  ·  fight %d of %d" % [int(report["fight"]), int(report["fights"])], 34, ACCENT))
+	var line := "+%d XP" % int(report["xp"])
+	if not (report["loot"] as Array).is_empty():
+		line += "  ·  %d item%s found" % [(report["loot"] as Array).size(), "" if (report["loot"] as Array).size() == 1 else "s"]
+	line += "  ·  %.0f s" % float(summary.get("seconds", 0.0))
+	column.add_child(_label(line, 20, Color.WHITE))
+	for child in column.get_children():
+		(child as Label).custom_minimum_size = Vector2(560, 0)
+	_layer.add_child(card)
+	get_tree().create_timer(CARD_SECONDS).timeout.connect(func() -> void:
+		if is_instance_valid(card) and card.is_inside_tree():
+			_after_report(report))
 
 
 func _after_report(report: Dictionary) -> void:

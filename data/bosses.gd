@@ -7,6 +7,17 @@ extends RefCounted
 
 const IDS: Array[String] = ["dancer", "gentleman_traitor", "ace_of_spies", "phantom_network"]
 const DROPS_PER_KILL := 2
+## Boss health multipliers, so boss fights last 45-90 seconds of watching at
+## the default speed (spec 002). Measured before: Dancer 14 s, Traitor 23 s,
+## Ace 15 s, Phantom 16 s. Health scales fight time about linearly on a single
+## target; the Traitor's Old Boys add time of their own, and the Phantom must
+## die before its two-minute enrage (about 100 s of fight time).
+const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.7, "ace_of_spies": 3.5, "phantom_network": 2.3}
+## Boss damage multiplier. A fight four times longer has to be sustainable:
+## steady boss damage must stay under what the healer can keep up with, so the
+## mechanics (Charm, Toast, burning ground, decoys, enrage) are what kill.
+## A static var so probes can sweep it.
+static var boss_damage := 0.8
 
 
 static func names() -> Dictionary:
@@ -43,10 +54,26 @@ static func enemies_of(boss_id: String, level: int = FirstPlayable.TEAM_LEVEL) -
 			enemies = [_phantom_network()]
 	for e in enemies:
 		e["max_health"] = float(e["max_health"]) * scale
+		if bool(e.get("boss", false)):
+			e["max_health"] = float(e["max_health"]) * float(BOSS_HEALTH.get(boss_id, 1.0))
+			_scale_damage(e["abilities"], boss_damage)
+			for phase in e.get("phases", []):
+				_scale_damage(phase["abilities"], boss_damage)
 		_scale_abilities(e["abilities"], scale)
 		for phase in e.get("phases", []):
 			_scale_abilities(phase["abilities"], scale)
 	return enemies
+
+
+## Damage only: direct hits, damage over time and burning ground.
+static func _scale_damage(abilities: Array, factor: float) -> void:
+	for ability in abilities:
+		if ability.get("effect", "damage") == "damage":
+			ability["amount"] = float(ability["amount"]) * factor
+		if ability.has("apply") and ability["apply"].get("kind", "") == "dot":
+			ability["apply"]["amount"] = float(ability["apply"]["amount"]) * factor
+		if ability.has("zone"):
+			ability["zone"]["dps"] = float(ability["zone"]["dps"]) * factor
 
 
 static func _scale_abilities(abilities: Array, scale: float) -> void:
