@@ -1,7 +1,7 @@
 extends GutTest
 ## Determinism, resources, behaviour rules and outcomes (ticket 02).
 
-const F := SimFixtures
+const F = preload("res://tests/support/sim_fixtures.gd")
 
 
 func _skirmish() -> Dictionary:

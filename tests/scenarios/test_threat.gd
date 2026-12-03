@@ -1,7 +1,7 @@
 extends GutTest
 ## Threat decides who enemies attack (ticket 02).
 
-const F := SimFixtures
+const F = preload("res://tests/support/sim_fixtures.gd")
 
 
 func _pull(tank_threat: float, dps_threat: float, dps_x: float) -> Encounter:
