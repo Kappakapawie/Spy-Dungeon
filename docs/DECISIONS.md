@@ -106,3 +106,6 @@ Diplomat (Paladin), Quartermaster (Shaman) and Chameleon (Druid) are hybrids: th
 
 ## 0035: The comic look is drawn in code and set from editable resources
 No image or font assets are bundled yet, so the art pass draws everything in code: each lair has a MapArt resource (`art/maps/`) with dominant, secondary and accent colours, a floor pattern and props; each class, boss and enemy type has a UnitLook resource (`art/looks/`) with a silhouette, glyph and optional sprite or portrait texture; a screen shader inks edges, adds halftone dots and splits colours on big hits; one Godot theme styles every screen. On the map the accent is only for agents, danger and loot; enemies use the secondary colour and role colours stay in the team frames. Big hits, crits, saves and deaths get a comic caption and a held frame of 0.08-0.35 seconds (at most one small hold every 1.2 seconds, so crits don't stutter the fight). The creator can swap in real sprites, portraits and fonts in the editor without touching the game rules.
+
+## 0036: Fun before balance
+The creator wants the game to be fun before it is balanced: balance is for a finished game. Ticket 12 (balance and tuning against G2) is postponed until the fun pass is done; the probes and the "runs never end" finding stay in the backlog for then. Numbers only change now when they get in the way of fun.

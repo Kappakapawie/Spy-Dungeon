@@ -5,8 +5,9 @@ Newest at the top. Each entry: date, done, next, blockers, spec status.
 ## 2026-12-03 (session 10)
 - **Done:** Ran tickets 09 and 10 in Godot for the first time: 120 of 120 tests passed with no script errors and all 16 test files loaded. Nothing needed fixing. Added 4 tests for criteria that had none (Quartermaster's Backup Plan, recruiting an unlocked class, legacy offers on the death screen, the history page): 124/124. Closed tickets 09 and 10. Whole-run probe (40-fight cap): 1.20 / 1.35 / 1.50 all clear the first mission 6/6 with no deaths, 7 missions, 22.7 minutes. That's the cap, not where runs end. Uncapped, no run dies at 1.35-1.65 (22 missions, 69+ minutes), and the commits before ticket 10 behave the same, so decision 0032's numbers were cap artifacts. Ticket 10 did make 1.5 easier (3/6 deaths before, 0/6 now). Trash stays at 1.35 because no single value gives 15-30 minute runs (1.8-2.2 just die early or run forever). Per-class probe: only player-healer runs die at 1.35; no class broken. All in `BACKLOG.md`. The probe now prints deaths and two decimals.
 - **Then, ticket 11 (art pass):** each lair has its own palette, floor and props (green casino carpet, ballroom parquet, mountain concrete); agents are drawn in the accent with class silhouettes and glyphs, enemies in the secondary colour, danger zones in the accent; an ink-and-halftone shader with colour misregistration on big hits; comic bursts and held frames for crits, big hits, saves and deaths; a comic theme for all screens, a halftone backdrop, a comic-panel agent portrait on briefing and death; a yellow DEAD DROP logo. All art lives in `art/` as editable resources (decision 0035). Checked by eye in captured frames. 136 tests pass.
-- **Next:** Creator decides how runs should end (decision 0032 doesn't hold); that's ticket 12's main problem. Then the creator could look at the new look in the game (Phase 3 playtest).
-- **Blockers:** Ticket 12 needs the creator's call on how runs end.
+- **Then:** The creator postponed balance (ticket 12): make it fun first (decision 0036).
+- **Next:** A fun pass: find what makes a run fun or dull, starting from the player-eye review in session 6 (no stakes, no decisions, nothing to react to).
+- **Blockers:** None.
 - **Spec status:** 001: tickets 01-11 done, 12 ready.
 
 ## 2026-12-03 (session 9, creator's PC offline)

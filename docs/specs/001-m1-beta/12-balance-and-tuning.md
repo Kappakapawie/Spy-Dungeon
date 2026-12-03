@@ -17,3 +17,4 @@ Balance harness that plays hundreds of seeded runs and reports run length, depth
 - [ ] The median run lasts 15–30 minutes of real time at the speeds a player typically uses
 
 ## Comments
+- 2026-12-03 (session 10): postponed by the creator (decision 0036): make the game fun first, balance later. Stays `ready-for-agent` for when the fun pass is done.
