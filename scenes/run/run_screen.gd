@@ -31,6 +31,7 @@ var _layer: Control
 func _ready() -> void:
 	var background := ColorRect.new()
 	background.color = Color("16181e")
+	background.material = load("res://art/shaders/halftone_backdrop_material.tres")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 	_layer = Control.new()
@@ -119,6 +120,9 @@ func show_briefing() -> void:
 	for b in lair["bosses"]:
 		bosses.append(str(Bosses.names().get(b, b)))
 	column.add_child(_label("Four Syndicate packs, then %s." % " and ".join(bosses), 20, Color.WHITE))
+	var portrait := ComicPortrait.new(run.player.class_id, run.codename, MapArt.for_map(str(lair["id"])).accent)
+	portrait.position = Vector2(1520, 110)
+	_layer.add_child(portrait)
 	column.add_child(_label("The team", 28, ACCENT))
 	var kit := ClassKits.kit(run.player.class_id)
 	column.add_child(_label("%s  ·  %s, %s  ·  level %d  (you)" % [run.codename, str(kit["name"]), _role_name(run.player.role), run.player.level], 22, ACCENT))
@@ -260,6 +264,9 @@ func show_death() -> void:
 	SaveGame.clear()
 	var column := _column(Vector2(260, 60), 1400)
 	column.add_child(_label("AGENT %s IS DEAD" % run.codename.to_upper(), 52, BAD))
+	var portrait := ComicPortrait.new(run.player.class_id, run.codename, BAD, true)
+	portrait.position = Vector2(1540, 70)
+	_layer.add_child(portrait)
 	var kit := ClassKits.kit(run.player.class_id)
 	column.add_child(_label("%s, level %d  ·  %s  ·  %s" % [str(kit["name"]), run.player.level,
 		str(run.death.get("cause", "")), str(run.death.get("where", ""))], 22, Color.WHITE))

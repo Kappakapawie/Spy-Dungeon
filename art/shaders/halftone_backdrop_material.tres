@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://art/shaders/halftone_backdrop.gdshader" id="1_halftone"]
+
+[resource]
+shader = ExtResource("1_halftone")
+shader_parameter/paper = Color(0.086, 0.094, 0.118, 1)
+shader_parameter/dot_color = Color(0.17, 0.18, 0.22, 1)
+shader_parameter/dot_spacing = 14.0
+shader_parameter/focus = Vector2(1, 1)

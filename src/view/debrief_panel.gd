@@ -40,12 +40,7 @@ func _init(agent_progress: AgentProgress, new_loot: Array) -> void:
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(1500, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.06, 0.08, 0.96)
-	style.border_color = ACCENT
-	style.set_border_width_all(3)
-	style.set_content_margin_all(20)
-	add_theme_stylebox_override("panel", style)
+	# The panel style comes from the comic theme (art/theme/comic_theme.tres).
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	add_child(column)
