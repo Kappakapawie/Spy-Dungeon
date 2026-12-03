@@ -24,7 +24,7 @@ func _init(agent_progress: AgentProgress) -> void:
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(1500, 0)
+	custom_minimum_size = Vector2(1720, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.06, 0.08, 0.96)
 	style.border_color = ACCENT
@@ -72,7 +72,7 @@ func _rebuild_trees(kit: Dictionary) -> void:
 		child.queue_free()
 	for tree in kit.get("trees", []):
 		var col := VBoxContainer.new()
-		col.custom_minimum_size = Vector2(480, 0)
+		col.custom_minimum_size = Vector2(555, 0)
 		var points := ClassKits.points_in_tree(progress.class_id, progress.talents, str(tree["id"]))
 		var header := Label.new()
 		header.text = "%s  (%d)" % [str(tree["name"]), points]
@@ -83,7 +83,8 @@ func _rebuild_trees(kit: Dictionary) -> void:
 			var b := Button.new()
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.clip_text = true
-			b.custom_minimum_size = Vector2(480, 34)
+			b.custom_minimum_size = Vector2(555, 32)
+			b.add_theme_font_size_override("font_size", 14)
 			var taken := progress.talents.has(talent_id)
 			b.text = "%s %d · %s: %s" % ["✓" if taken else "Tier", int(t["tier"]), str(t["name"]), str(t["description"])]
 			b.tooltip_text = str(t["description"])

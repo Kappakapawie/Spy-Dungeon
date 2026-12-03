@@ -41,6 +41,7 @@ const XP_PER_KILL := 100
 var encounter: Encounter
 var progress := AgentProgress.new("infiltrator", "dps", 1)
 var _level_panel: LevelUpPanel
+var _backdrop: ColorRect
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
 var speed := 2.0
@@ -427,8 +428,12 @@ func _open_level_panel() -> void:
 		return
 	_set_speed(0.0)
 	_restart.visible = false
+	_backdrop = ColorRect.new()
+	_backdrop.color = Color(0, 0, 0, 0.6)
+	_backdrop.size = Vector2(1920, 1080)
+	add_child(_backdrop)
 	_level_panel = LevelUpPanel.new(progress)
-	_level_panel.position = Vector2(210, 120)
+	_level_panel.position = Vector2(100, 70)
 	_level_panel.finished.connect(_close_level_panel)
 	add_child(_level_panel)
 
@@ -436,6 +441,8 @@ func _open_level_panel() -> void:
 func _close_level_panel() -> void:
 	_level_panel.queue_free()
 	_level_panel = null
+	_backdrop.queue_free()
+	_backdrop = null
 	if encounter.tick == 0:
 		# Choices made before the fight started: rebuild the team with them.
 		start_fight()
