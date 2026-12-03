@@ -2,6 +2,12 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-03 (session 10)
+- **Done:** Ran tickets 09 and 10 in Godot for the first time: 120 of 120 tests passed with no script errors and all 16 test files loaded. Nothing needed fixing. Added 4 tests for criteria that had none (Quartermaster's Backup Plan, recruiting an unlocked class, legacy offers on the death screen, the history page): 124/124. Closed tickets 09 and 10. Whole-run probe (40-fight cap): 1.20 / 1.35 / 1.50 all clear the first mission 6/6 with no deaths, 7 missions, 22.7 minutes. That's the cap, not where runs end. Uncapped, no run dies at 1.35-1.65 (22 missions, 69+ minutes), and the commits before ticket 10 behave the same, so decision 0032's numbers were cap artifacts. Ticket 10 did make 1.5 easier (3/6 deaths before, 0/6 now). Trash stays at 1.35 because no single value gives 15-30 minute runs (1.8-2.2 just die early or run forever). Per-class probe: only player-healer runs die at 1.35; no class broken. All in `BACKLOG.md`. The probe now prints deaths and two decimals.
+- **Next:** Creator decides how runs should end (decision 0032 doesn't hold), since this is ticket 12's main problem; then ticket 11 (art pass).
+- **Blockers:** None for ticket 11. Ticket 12 needs the creator's call on how runs end.
+- **Spec status:** 001: tickets 01-10 done, 11-12 ready.
+
 ## 2026-12-03 (session 9, creator's PC offline)
 - **Done:** Ticket 09 code: legacy pool with upgrades and class unlocks, run history, codex. Ticket 10 code: the six other classes as JSON kits (Diplomat, Tracker, Quartermaster, Chemist, Blackmailer, Chameleon), role choice for hybrids at recruit and at each briefing, the 10% hybrid tax, pets, revive-in-advance effects, in-combat Rebirth, enemy dispels (Tranquilizer Dart), area cleanses, health-for-mana taps. AI teammates now use all nine classes and level up like the autopilot. Decision 0034.
 - **Next:** Run the tests on the creator's PC (tickets 09 and 10 are untested), then re-run the whole-run probe since teammates now get talents, then ticket 11 (art pass).
