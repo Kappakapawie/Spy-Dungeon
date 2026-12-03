@@ -25,3 +25,24 @@ Not every team has one; when it appears, how much power the team gave it decides
 
 ## 0008: M1 is single-player with AI teammates, in the browser
 Proves the core loop is fun before building multiplayer; a browser game is playable with nothing to install.
+
+## 0009: Counters live in boss design and the mole showdown
+Vanilla's class strengths and weaknesses are kept on purpose. Each boss punishes some classes and rewards others, and the mole fight is class against class, so team building matters without balance being flattened.
+
+## 0010: Legacy upgrades lean toward variety, with capped power
+Upgrades are mostly unlocks (classes, starting gear options, an extra talent pick, a free skill), plus stat bonuses with a cap. A veteran is stronger, but a newcomer is never dead weight in a team.
+
+## 0011: Three starting classes, six unlocked through legacy upgrades
+The player starts with one tank, one healer and one DPS class and unlocks the other six by playing. AI teammates can be any class. Unlocking classes gives every run something new to chase.
+
+## 0012: Codenamed characters that wink at real spies
+Agents and bosses get codenames ("The Dancer", "The Gentleman Traitor"), and an in-game codex says who each one is based on. Real history inspires them without literal depictions of real people.
+
+## 0013: Every story ends in death
+There is no retirement. Mission chains get harder until the agent dies, and going deeper earns better legacy picks. This keeps runs short and gives "one more agent" its pull.
+
+## 0014: Built in Godot 4 instead of as a browser game
+Replaces the "in the browser" part of 0008. The creator wants to edit and upgrade the graphics, and Godot has a visual editor for scenes, sprites, animation and shaders. The game is written in GDScript (no extra runtime), ships first as a Windows build, and can still be exported to the web later.
+
+## 0015: Combat runs as a deterministic simulation separate from the visuals
+All combat rules (stats, abilities, threat, healing, AI behaviour) live in plain GDScript with a seeded random generator, and the top-down view only displays what the simulation says. This lets Claude test missions headless and replay them exactly, and lets the art change without touching the rules.

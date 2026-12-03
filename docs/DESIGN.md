@@ -1,3 +1,19 @@
 # Design
 
-No design yet; the vision is in `README.md`.
+The vision is in `README.md`. This file holds the settled design; the reasons are in `docs/DECISIONS.md`.
+
+## Core loop
+Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates are AI in M1) → play a mission chain live, watched from a top-down view with a speed control → pick talents and skills on level-up, and gear and behaviour between missions → chains get harder until the agent dies → pick a legacy upgrade → recruit the next agent.
+
+## Rules settled so far
+- **Death:** a downed agent can be revived by a teammate with a revive skill. It dies for good if the team wipes or the mission ends with it down (0004). Every story ends in death; there is no retirement (0013).
+- **Choices:** only at calm moments, never during combat (0006).
+- **Classes:** nine, modelled on vanilla-era roles, talent trees and counters, with original spy names. Three are available at the start (one tank, one healer, one DPS); the other six are unlocked (0011).
+- **Counters:** bosses punish some classes and reward others; the mole fight is class against class (0009).
+- **Legacy upgrades:** mostly variety (unlocks, starting gear, an extra talent pick, a free skill) plus capped stat bonuses (0010).
+- **Characters:** codenames that wink at real spies, with a "based on" codex entry (0012).
+- **The mole:** occasional and high-stakes (0007); built in M2.
+
+## Technology
+- Godot 4, GDScript, Windows build first; web export possible later (0014).
+- Combat is a deterministic, seeded simulation kept apart from the visuals, so it can be tested headless and replayed exactly (0015).
