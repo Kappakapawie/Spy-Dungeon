@@ -50,7 +50,7 @@ Each slice ends with something that runs and has tests. Slices are built in this
 | 2.9 | A full mission chain: escalation, revive, permadeath, run end | A whole run from recruit to death | ✅ |
 | 2.10 | Legacy upgrades, class unlocks and the codex | Choose a permanent upgrade after each run | ✅ |
 | 2.11 | The other six classes | All nine in | ✅ |
-| 2.12 | Art pass: comic-book style, 60/30/10 maps, effects and UI | It looks like DEAD DROP | ⬜ |
+| 2.12 | Art pass: comic-book style, 60/30/10 maps, effects and UI | It looks like DEAD DROP | ✅ |
 | 2.13 | Balance and tuning against goals: runs of 15–30 minutes (G2) | — | ⬜ |
 
 ## Phase 3: Playtest M1 ⬜
