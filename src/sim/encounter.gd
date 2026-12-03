@@ -24,6 +24,8 @@ const ADRENALINE_FROM_DEALT := 0.15
 const ADRENALINE_FROM_TAKEN := 0.25
 const ARMOR_CONSTANT := 500.0
 const REACH_MARGIN := 0.1
+## Radians between neighbouring agents' spots around a target.
+const SLOT_SPREAD := 0.6
 
 var units: Array[SimUnit] = []
 var tick: int = 0
@@ -197,8 +199,14 @@ func _move_agent(u: SimUnit) -> void:
 	if reach == INF:
 		return
 	var foes := _alive(SimUnit.Team.ENEMIES)
-	if not foes.is_empty():
-		_move_toward(u, foes[0], reach)
+	if foes.is_empty():
+		return
+	# Each agent heads for its own spot around the target so the team spreads out.
+	var target := foes[0]
+	var slot := _alive(SimUnit.Team.AGENTS).find(u)
+	var angle := PI + (slot - 2) * SLOT_SPREAD
+	var spot := target.position + Vector2.from_angle(angle) * (reach * 0.8)
+	_move_toward_spot(u, target, spot, reach)
 
 
 # --- Enemies -----------------------------------------------------------------
@@ -379,6 +387,16 @@ func _move_toward(u: SimUnit, target: SimUnit, reach: float) -> void:
 	# Stop a little inside the reach so rounding never leaves a unit just short.
 	var travel := minf(u.move_speed * TICK, distance - (reach - REACH_MARGIN))
 	u.position += (target.position - u.position).normalized() * travel
+
+
+func _move_toward_spot(u: SimUnit, target: SimUnit, spot: Vector2, reach: float) -> void:
+	if u.distance_to(target) <= reach:
+		return
+	var to_spot := spot - u.position
+	var travel := minf(u.move_speed * TICK, to_spot.length())
+	if travel <= 0.0:
+		return
+	u.position += to_spot.normalized() * travel
 
 
 func _alive(team: SimUnit.Team) -> Array[SimUnit]:

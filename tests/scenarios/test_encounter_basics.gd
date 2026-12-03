@@ -157,7 +157,7 @@ func test_agents_walk_into_range_before_attacking() -> void:
 	var enc := Encounter.new(setup, 1)
 	enc.step()
 	assert_eq(enc.events_of_type("damage").size(), 0, "too far away at first")
-	enc.step_seconds(2.5)
+	enc.step_seconds(4.0)
 	assert_gt(enc.events_of_type("damage").size(), 0, "hits once in range")
 
 

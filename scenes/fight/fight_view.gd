@@ -185,8 +185,12 @@ func _draw() -> void:
 			draw_line(_screen_position(u), _screen_position(u.current_target), Color(0.85, 0.25, 0.2, 0.35), 2.0)
 	for u in encounter.units:
 		_draw_unit(u)
+	var stacked: Dictionary = {}
 	for c in _captions:
-		_draw_caption(c)
+		var unit_id := str(c["unit"])
+		var level := int(stacked.get(unit_id, 0))
+		stacked[unit_id] = level + 1
+		_draw_caption(c, level)
 	_draw_team_frames()
 	_draw_clock()
 
@@ -236,7 +240,7 @@ func _cast_progress(u: SimUnit) -> float:
 	return 1.0 - float(u.cast_ticks) / float(maxi(total, 1))
 
 
-func _draw_caption(c: Dictionary) -> void:
+func _draw_caption(c: Dictionary, level: int) -> void:
 	var u := encounter.unit(str(c["unit"]))
 	if u == null:
 		return
@@ -245,7 +249,7 @@ func _draw_caption(c: Dictionary) -> void:
 	var font_size := 30 if big else 20
 	var text := str(c["text"])
 	var text_size := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var anchor := _screen_position(u) + Vector2(0, -52.0 - age * 24.0)
+	var anchor := _screen_position(u) + Vector2(0, -52.0 - age * 24.0 - level * 40.0)
 	var box := Rect2(anchor - Vector2(text_size.x / 2.0 + 10.0, text_size.y), text_size + Vector2(20, 10))
 	var alpha := clampf((CAPTION_SECONDS - age) / 0.4, 0.0, 1.0)
 	draw_rect(box, Color(INK, alpha))
@@ -298,13 +302,15 @@ func _threat_text(agent: SimUnit) -> Array:
 			continue
 		var holder := encounter.threat_of(e.id, e.current_target.id)
 		if holder > 0.0:
-			worst = maxf(worst, encounter.threat_of(e.id, agent.id) / holder)
+			# 100% means "about to pull": melee needs 110% of the holder's threat, range 130%.
+			var needed := Encounter.MELEE_SWITCH if agent.distance_to(e) <= Encounter.MELEE_RANGE else Encounter.RANGED_SWITCH
+			worst = maxf(worst, encounter.threat_of(e.id, agent.id) / (holder * needed))
 	if attackers > 0:
 		var who := "1 enemy" if attackers == 1 else "%d enemies" % attackers
 		var color := Color("7fb3ff") if agent.is_tank else Color("ff6b5b")
 		return ["Attacked by " + who, color]
 	var percent := roundi(worst * 100.0)
-	return ["Threat %d%%" % percent, Color("ff6b5b") if percent >= 90 else Color(1, 1, 1, 0.75)]
+	return ["Threat %d%% of pull" % percent, Color("ff6b5b") if percent >= 90 else Color(1, 1, 1, 0.75)]
 
 
 func _draw_clock() -> void:
