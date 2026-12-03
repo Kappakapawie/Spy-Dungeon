@@ -150,12 +150,16 @@ func test_ace_sets_the_ground_on_fire_and_agents_step_out() -> void:
 	var enc := Encounter.new(Bosses.fight("ace_of_spies"), 1)
 	enc.step_seconds(20.0)
 	assert_gt(enc.events_of_type("zone_created").size(), 0, "Incendiary Charge lands")
-	var burns := 0
+	# A zone burns everyone inside once a second for 10 seconds. Count burns per
+	# agent per zone: someone who stayed in would take about 10.
+	var burns_per_victim := {}
 	for e in enc.events_of_type("damage"):
 		if e["ability"] == "incendiary":
-			burns += 1
-	# Agents leave the fire within a second, so the fire rarely burns anyone twice.
-	assert_lt(burns, enc.events_of_type("zone_created").size() * 3, "agents don't stand in the fire")
+			var key := str(e["target"])
+			burns_per_victim[key] = int(burns_per_victim.get(key, 0)) + 1
+	var zones := enc.events_of_type("zone_created").size()
+	for victim in burns_per_victim:
+		assert_lt(int(burns_per_victim[victim]), zones * 5, "%s keeps leaving the fire" % victim)
 
 
 func test_the_phantom_network_summons_decoys_and_a_real_agent() -> void:
