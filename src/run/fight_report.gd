@@ -12,12 +12,16 @@ const RECAP_SECONDS := 10.0
 ##  key_moments: [String], seconds: float}
 static func summarize(enc: Encounter, player_id: String) -> Dictionary:
 	var agents := {}
+	# Pets' damage counts for the agent who brought them.
+	var owners := {}
+	for e in enc.events_of_type("summoned"):
+		owners[str(e["target"])] = str(e["source"])
 	for u in enc.units:
-		if u.team == SimUnit.Team.AGENTS:
+		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
 			agents[u.id] = {"name": u.display_name, "damage": 0.0, "healing": 0.0, "taken": 0.0,
 				"interrupts": 0, "dispels": 0, "downed": false}
 	for e in enc.events:
-		var src := str(e.get("source", ""))
+		var src := str(owners.get(str(e.get("source", "")), e.get("source", "")))
 		var dst := str(e.get("target", ""))
 		match str(e["type"]):
 			"damage":

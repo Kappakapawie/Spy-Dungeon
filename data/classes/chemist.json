@@ -1,0 +1,650 @@
+{
+ "id": "chemist",
+ "name": "Chemist",
+ "based_on": "Mage",
+ "hybrid": false,
+ "fantasy": "Demolitions and chemical warfare. Huge bursts and area damage, a Sedative Dart to take an enemy out, a Cryo Shell to escape.",
+ "default_role": "dps",
+ "rest_revive": false,
+ "base": {
+  "max_health": 1500,
+  "armor": 100,
+  "power": 0,
+  "crit": 0.1,
+  "resource": "mana",
+  "max_resource": 1200,
+  "mana_regen": 20
+ },
+ "stat_weights": {
+  "intellect": 1.0,
+  "precision": 0.8,
+  "wits": 0.6,
+  "stamina": 0.4
+ },
+ "roles": {
+  "dps": {
+   "stats": {},
+   "rules": [
+    {
+     "when": "self_health_below",
+     "use": "cryo_shell",
+     "label": "Cryo Shell below 25%",
+     "below": 0.25
+    },
+    {
+     "when": "enemy_casting",
+     "use": "counter_agent",
+     "label": "Counter casters"
+    },
+    {
+     "when": "enemies_at_least",
+     "use": "flash_bang",
+     "label": "Flash Bang big packs",
+     "at_least": 3
+    },
+    {
+     "when": "always",
+     "use": "incendiary",
+     "label": "Incendiary"
+    }
+   ]
+  }
+ },
+ "core": [
+  "incendiary",
+  "cryo_round",
+  "cryo_shell"
+ ],
+ "learnable": [
+  "counter_agent",
+  "flash_bang",
+  "sedative_dart",
+  "napalm",
+  "acid_splash",
+  "volatile_mix",
+  "frost_grenade",
+  "evaporate",
+  "catalyst",
+  "nerve_agent"
+ ],
+ "skills": {
+  "incendiary": {
+   "name": "Incendiary",
+   "description": "A fire round for 220 after a 2.5-second cast.",
+   "amount": 220,
+   "cast": 2.5,
+   "cost": 80,
+   "reach": 30,
+   "physical": false
+  },
+  "cryo_round": {
+   "name": "Cryo Round",
+   "description": "A freezing round for 150 after a 2-second cast.",
+   "amount": 150,
+   "cast": 2.0,
+   "cost": 50,
+   "reach": 30,
+   "physical": false
+  },
+  "cryo_shell": {
+   "name": "Cryo Shell",
+   "description": "Takes no damage for 6 seconds and drops half your threat.",
+   "effect": "threat_drop",
+   "amount": 0.5,
+   "cooldown": 120,
+   "gcd": false,
+   "apply_to_self": true,
+   "apply": {
+    "id": "cryo_shell",
+    "name": "Cryo Shell",
+    "kind": "damage_taken",
+    "amount": 0.0,
+    "duration": 6
+   }
+  },
+  "counter_agent": {
+   "name": "Counter-Agent",
+   "description": "Interrupts a cast and locks that skill for 6 seconds.",
+   "effect": "interrupt",
+   "cost": 40,
+   "cooldown": 24,
+   "reach": 30,
+   "gcd": false,
+   "lockout": 6
+  },
+  "flash_bang": {
+   "name": "Flash Bang",
+   "description": "Hits every enemy within 10 metres of the target for 110.",
+   "amount": 110,
+   "radius": 10,
+   "cost": 90,
+   "cooldown": 8,
+   "reach": 30,
+   "physical": false
+  },
+  "sedative_dart": {
+   "name": "Sedative Dart",
+   "description": "Puts an enemy the team is not fighting to sleep for 20 seconds; damage wakes it.",
+   "effect": "none",
+   "pick": "secondary",
+   "cost": 40,
+   "cooldown": 20,
+   "reach": 30,
+   "apply": {
+    "id": "sedative_dart",
+    "name": "Sedated",
+    "kind": "incapacitate",
+    "duration": 20
+   }
+  },
+  "napalm": {
+   "name": "Napalm",
+   "description": "Burns the ground under the target for 10 seconds.",
+   "effect": "none",
+   "cost": 70,
+   "cooldown": 15,
+   "reach": 30,
+   "zone": {
+    "id": "napalm",
+    "name": "Napalm",
+    "radius": 5,
+    "dps": 45,
+    "duration": 10
+   }
+  },
+  "acid_splash": {
+   "name": "Acid Splash",
+   "description": "Burns an enemy for 25 a second for 12 seconds.",
+   "effect": "none",
+   "cost": 40,
+   "reach": 30,
+   "apply": {
+    "id": "acid_splash",
+    "name": "Acid",
+    "kind": "dot",
+    "amount": 25,
+    "duration": 12
+   }
+  },
+  "volatile_mix": {
+   "name": "Volatile Mix",
+   "description": "Deal 30% more damage for 15 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 90,
+   "gcd": false,
+   "apply": {
+    "id": "volatile_mix",
+    "name": "Volatile Mix",
+    "kind": "damage_done",
+    "amount": 1.3,
+    "duration": 15
+   }
+  },
+  "frost_grenade": {
+   "name": "Frost Grenade",
+   "description": "Freezes every enemy within 6 metres of the target for 3 seconds.",
+   "effect": "none",
+   "radius": 6,
+   "cost": 50,
+   "cooldown": 25,
+   "reach": 30,
+   "apply": {
+    "id": "frost_grenade",
+    "name": "Frozen",
+    "kind": "stun",
+    "duration": 3
+   }
+  },
+  "evaporate": {
+   "name": "Evaporate",
+   "description": "Drops all your threat on every enemy.",
+   "effect": "threat_drop",
+   "amount": 1.0,
+   "cooldown": 60,
+   "gcd": false
+  },
+  "catalyst": {
+   "name": "Catalyst",
+   "description": "Instantly restores 250 mana at the cost of 250 health.",
+   "effect": "tap",
+   "amount": 250,
+   "cooldown": 45,
+   "gcd": false
+  },
+  "nerve_agent": {
+   "name": "Nerve Agent",
+   "description": "The target deals 20% less damage for 15 seconds.",
+   "effect": "none",
+   "cost": 30,
+   "cooldown": 15,
+   "reach": 30,
+   "apply": {
+    "id": "nerve_agent",
+    "name": "Nerve Agent",
+    "kind": "damage_done",
+    "amount": 0.8,
+    "duration": 15
+   }
+  },
+  "thermite": {
+   "name": "Thermite",
+   "description": "A huge burst for 400 after a 3-second cast.",
+   "amount": 400,
+   "cast": 3.0,
+   "cost": 120,
+   "cooldown": 12,
+   "reach": 30,
+   "physical": false
+  },
+  "cluster_charge": {
+   "name": "Cluster Charge",
+   "description": "Hits every enemy within 10 metres of the target for 200.",
+   "amount": 200,
+   "radius": 10,
+   "cost": 120,
+   "cooldown": 12,
+   "reach": 30,
+   "physical": false
+  },
+  "liquid_nitrogen": {
+   "name": "Liquid Nitrogen",
+   "description": "Instantly freezes an enemy for 250 damage.",
+   "amount": 250,
+   "cost": 70,
+   "cooldown": 8,
+   "reach": 30,
+   "physical": false
+  }
+ },
+ "trees": [
+  {
+   "id": "incendiary",
+   "name": "Incendiary",
+   "talents": [
+    {
+     "id": "improved_incendiary",
+     "name": "Improved Incendiary",
+     "tier": 1,
+     "description": "Incendiary casts 0.3 seconds faster.",
+     "mods": [
+      {
+       "ability": "incendiary",
+       "field": "cast",
+       "add": -0.3
+      }
+     ]
+    },
+    {
+     "id": "ignite",
+     "name": "Ignite",
+     "tier": 1,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "flame_throwing",
+     "name": "Flame Throwing",
+     "tier": 2,
+     "description": "Incendiary reaches 6 metres further.",
+     "mods": [
+      {
+       "ability": "incendiary",
+       "field": "reach",
+       "add": 6
+      }
+     ]
+    },
+    {
+     "id": "improved_napalm",
+     "name": "Improved Napalm",
+     "tier": 2,
+     "description": "Napalm burns 30% hotter.",
+     "mods": [
+      {
+       "ability": "napalm",
+       "field": "zone.dps",
+       "mul": 1.3
+      }
+     ]
+    },
+    {
+     "id": "master_of_fire",
+     "name": "Master of Fire",
+     "tier": 3,
+     "description": "Incendiary deals 10% more damage.",
+     "mods": [
+      {
+       "ability": "incendiary",
+       "field": "amount",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "critical_mass",
+     "name": "Critical Mass",
+     "tier": 3,
+     "description": "+4% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      }
+     ]
+    },
+    {
+     "id": "fire_power",
+     "name": "Fire Power",
+     "tier": 4,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "blast_wave",
+     "name": "Blast Wave",
+     "tier": 4,
+     "description": "Flash Bang deals 25% more damage.",
+     "mods": [
+      {
+       "ability": "flash_bang",
+       "field": "amount",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "combustion",
+     "name": "Combustion",
+     "tier": 5,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "thermite_talent",
+     "name": "Thermite",
+     "tier": 5,
+     "description": "Learn Thermite, a 400-damage burst.",
+     "mods": [
+      {
+       "grant": "thermite"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cryogenic",
+   "name": "Cryogenic",
+   "talents": [
+    {
+     "id": "improved_cryo_round",
+     "name": "Improved Cryo Round",
+     "tier": 1,
+     "description": "Cryo Round casts 0.3 seconds faster.",
+     "mods": [
+      {
+       "ability": "cryo_round",
+       "field": "cast",
+       "add": -0.3
+      }
+     ]
+    },
+    {
+     "id": "frostbite",
+     "name": "Frostbite",
+     "tier": 1,
+     "description": "+2% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.02
+      }
+     ]
+    },
+    {
+     "id": "ice_shards",
+     "name": "Ice Shards",
+     "tier": 2,
+     "description": "Cryo Round deals 15% more damage.",
+     "mods": [
+      {
+       "ability": "cryo_round",
+       "field": "amount",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "permafrost",
+     "name": "Permafrost",
+     "tier": 2,
+     "description": "Frost Grenade's cooldown is 8 seconds shorter.",
+     "mods": [
+      {
+       "ability": "frost_grenade",
+       "field": "cooldown",
+       "add": -8
+      }
+     ]
+    },
+    {
+     "id": "cold_snap",
+     "name": "Cold Snap",
+     "tier": 3,
+     "description": "Cryo Shell's cooldown is 40 seconds shorter.",
+     "mods": [
+      {
+       "ability": "cryo_shell",
+       "field": "cooldown",
+       "add": -40
+      }
+     ]
+    },
+    {
+     "id": "frost_channeling",
+     "name": "Frost Channeling",
+     "tier": 3,
+     "description": "Cryo Round costs 10% less.",
+     "mods": [
+      {
+       "ability": "cryo_round",
+       "field": "cost",
+       "mul": 0.9
+      }
+     ]
+    },
+    {
+     "id": "shatter",
+     "name": "Shatter",
+     "tier": 4,
+     "description": "+5% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.05
+      }
+     ]
+    },
+    {
+     "id": "arctic_reach",
+     "name": "Arctic Reach",
+     "tier": 4,
+     "description": "Cryo Round reaches 6 metres further.",
+     "mods": [
+      {
+       "ability": "cryo_round",
+       "field": "reach",
+       "add": 6
+      }
+     ]
+    },
+    {
+     "id": "winters_chill",
+     "name": "Winter's Chill",
+     "tier": 5,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "liquid_nitrogen_talent",
+     "name": "Liquid Nitrogen",
+     "tier": 5,
+     "description": "Learn Liquid Nitrogen, an instant 250-damage freeze.",
+     "mods": [
+      {
+       "grant": "liquid_nitrogen"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "experimental",
+   "name": "Experimental",
+   "talents": [
+    {
+     "id": "chemical_subtlety",
+     "name": "Chemical Subtlety",
+     "tier": 1,
+     "description": "Cause 20% less threat.",
+     "mods": [
+      {
+       "stat": "threat_multiplier",
+       "mul": 0.8
+      }
+     ]
+    },
+    {
+     "id": "lab_focus",
+     "name": "Lab Focus",
+     "tier": 1,
+     "description": "+10% maximum mana.",
+     "mods": [
+      {
+       "stat": "max_resource",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "improved_counter",
+     "name": "Improved Counter-Agent",
+     "tier": 2,
+     "description": "Counter-Agent's cooldown is 6 seconds shorter.",
+     "mods": [
+      {
+       "ability": "counter_agent",
+       "field": "cooldown",
+       "add": -6
+      }
+     ]
+    },
+    {
+     "id": "magic_absorption",
+     "name": "Magic Absorption",
+     "tier": 2,
+     "description": "Mana comes back 15% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "arcane_meditation",
+     "name": "Arcane Meditation",
+     "tier": 3,
+     "description": "Mana comes back 20% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "improved_sedative",
+     "name": "Improved Sedative",
+     "tier": 3,
+     "description": "Sedative Dart's cooldown is 6 seconds shorter.",
+     "mods": [
+      {
+       "ability": "sedative_dart",
+       "field": "cooldown",
+       "add": -6
+      }
+     ]
+    },
+    {
+     "id": "presence_of_mind",
+     "name": "Presence of Mind",
+     "tier": 4,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "arcane_mind",
+     "name": "Arcane Mind",
+     "tier": 4,
+     "description": "+15% maximum mana.",
+     "mods": [
+      {
+       "stat": "max_resource",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "arcane_power",
+     "name": "Arcane Power",
+     "tier": 5,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "cluster_charge_talent",
+     "name": "Cluster Charge",
+     "tier": 5,
+     "description": "Learn Cluster Charge, a 200-damage area burst.",
+     "mods": [
+      {
+       "grant": "cluster_charge"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,716 @@
+{
+ "id": "diplomat",
+ "name": "Diplomat",
+ "based_on": "Paladin",
+ "hybrid": true,
+ "fantasy": "Untouchable envoy. Tanks, heals or fights, shields the team with auras and can't be touched for a moment.",
+ "default_role": "healer",
+ "rest_revive": true,
+ "base": {
+  "max_health": 2100,
+  "armor": 400,
+  "power": 0,
+  "crit": 0.05,
+  "resource": "mana",
+  "max_resource": 900,
+  "mana_regen": 20,
+  "weapon_damage": 35,
+  "weapon_speed": 2.2
+ },
+ "stat_weights": {
+  "stamina": 1.0,
+  "intellect": 0.8,
+  "armor": 0.6,
+  "might": 0.5,
+  "wits": 0.6,
+  "weapon_damage": 0.3
+ },
+ "roles": {
+  "tank": {
+   "stats": {
+    "threat_multiplier": 1.5,
+    "armor_mul": 1.2
+   },
+   "core": [
+    "righteous_strike",
+    "challenge",
+    "diplomatic_immunity"
+   ],
+   "rules": [
+    {
+     "when": "enemy_target_not_me",
+     "use": "challenge",
+     "label": "Challenge enemies off teammates"
+    },
+    {
+     "when": "self_health_below",
+     "use": "diplomatic_immunity",
+     "label": "Immunity below 20%",
+     "below": 0.2
+    },
+    {
+     "when": "missing_effect",
+     "use": "devotion_aura",
+     "label": "Keep Devotion Aura up",
+     "effect": "devotion_aura"
+    },
+    {
+     "when": "always",
+     "use": "righteous_strike",
+     "label": "Righteous Strike"
+    }
+   ]
+  },
+  "healer": {
+   "stats": {},
+   "rules_only": true,
+   "core": [
+    "holy_word",
+    "cleanse",
+    "diplomatic_immunity"
+   ],
+   "rules": [
+    {
+     "when": "ally_has_dispellable",
+     "use": "cleanse",
+     "label": "Cleanse poisons and charms"
+    },
+    {
+     "when": "ally_health_below",
+     "use": "lay_on_hands",
+     "label": "Lay on Hands below 15%",
+     "below": 0.15
+    },
+    {
+     "when": "ally_health_below",
+     "use": "flash_of_light",
+     "label": "Flash of Light below 50%",
+     "below": 0.5
+    },
+    {
+     "when": "ally_health_below",
+     "use": "holy_word",
+     "label": "Holy Word below 85%",
+     "below": 0.85
+    }
+   ]
+  },
+  "dps": {
+   "stats": {},
+   "core": [
+    "righteous_strike",
+    "judgement",
+    "diplomatic_immunity"
+   ],
+   "rules": [
+    {
+     "when": "self_health_below",
+     "use": "diplomatic_immunity",
+     "label": "Immunity below 20%",
+     "below": 0.2
+    },
+    {
+     "when": "ally_has_dispellable",
+     "use": "cleanse",
+     "label": "Cleanse poisons and charms"
+    },
+    {
+     "when": "always",
+     "use": "judgement",
+     "label": "Judgement"
+    },
+    {
+     "when": "always",
+     "use": "righteous_strike",
+     "label": "Righteous Strike"
+    }
+   ]
+  }
+ },
+ "core": [
+  "righteous_strike",
+  "holy_word",
+  "diplomatic_immunity"
+ ],
+ "learnable": [
+  "cleanse",
+  "flash_of_light",
+  "lay_on_hands",
+  "devotion_aura",
+  "judgement",
+  "hammer_of_justice",
+  "consecration",
+  "blessing_of_might",
+  "challenge",
+  "seal_of_command"
+ ],
+ "skills": {
+  "righteous_strike": {
+   "name": "Righteous Strike",
+   "description": "A strike that draws attention.",
+   "amount": 50,
+   "cost": 30,
+   "threat": 2.0
+  },
+  "holy_word": {
+   "name": "Holy Word",
+   "description": "Heals an ally for 240 after a 2.5-second cast.",
+   "effect": "heal",
+   "amount": 240,
+   "cast": 2.5,
+   "cost": 50,
+   "reach": 30
+  },
+  "diplomatic_immunity": {
+   "name": "Diplomatic Immunity",
+   "description": "Takes no damage at all for 8 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 120,
+   "gcd": false,
+   "apply": {
+    "id": "diplomatic_immunity",
+    "name": "Diplomatic Immunity",
+    "kind": "damage_taken",
+    "amount": 0.0,
+    "duration": 8
+   }
+  },
+  "challenge": {
+   "name": "Challenge",
+   "description": "Forces an enemy to attack you for 3 seconds.",
+   "effect": "taunt",
+   "cooldown": 10,
+   "gcd": false
+  },
+  "cleanse": {
+   "name": "Cleanse",
+   "description": "Removes a poison, curse or charm from an ally after a 1.5-second cast.",
+   "effect": "dispel",
+   "cost": 30,
+   "cast": 1.5,
+   "reach": 30
+  },
+  "flash_of_light": {
+   "name": "Flash of Light",
+   "description": "Instantly heals an ally for 150.",
+   "effect": "heal",
+   "amount": 150,
+   "cost": 45,
+   "reach": 30
+  },
+  "lay_on_hands": {
+   "name": "Lay on Hands",
+   "description": "Heals an ally for 2000. Once every 3 minutes.",
+   "effect": "heal",
+   "amount": 2000,
+   "cooldown": 180,
+   "gcd": false,
+   "reach": 30
+  },
+  "devotion_aura": {
+   "name": "Devotion Aura",
+   "description": "Allies within 30 metres take 10% less damage for 12 seconds.",
+   "effect": "none",
+   "target": "self",
+   "radius": 30,
+   "apply_to_self": false,
+   "cooldown": 10,
+   "gcd": false,
+   "apply": {
+    "id": "devotion_aura",
+    "name": "Devotion Aura",
+    "kind": "damage_taken",
+    "amount": 0.9,
+    "duration": 12
+   }
+  },
+  "judgement": {
+   "name": "Judgement",
+   "description": "Calls down judgement on an enemy for 150.",
+   "amount": 150,
+   "cost": 40,
+   "cooldown": 8,
+   "reach": 10,
+   "physical": false
+  },
+  "hammer_of_justice": {
+   "name": "Hammer of Justice",
+   "description": "Stuns an enemy for 4 seconds.",
+   "effect": "none",
+   "cost": 30,
+   "cooldown": 45,
+   "reach": 10,
+   "apply": {
+    "id": "hammer_of_justice",
+    "name": "Stunned",
+    "kind": "stun",
+    "duration": 4
+   }
+  },
+  "consecration": {
+   "name": "Consecration",
+   "description": "Burns every enemy within 8 metres for 90.",
+   "target": "self",
+   "amount": 90,
+   "radius": 8,
+   "cost": 60,
+   "cooldown": 8,
+   "physical": false,
+   "threat": 2.0
+  },
+  "blessing_of_might": {
+   "name": "Blessing of Might",
+   "description": "The tank deals 10% more damage for 30 seconds.",
+   "effect": "none",
+   "target": "ally",
+   "cost": 20,
+   "reach": 30,
+   "apply": {
+    "id": "blessing_of_might",
+    "name": "Blessing of Might",
+    "kind": "damage_done",
+    "amount": 1.1,
+    "duration": 30
+   }
+  },
+  "seal_of_command": {
+   "name": "Seal of Command",
+   "description": "Deal 15% more damage for 20 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cost": 20,
+   "cooldown": 20,
+   "gcd": false,
+   "apply": {
+    "id": "seal_of_command",
+    "name": "Seal of Command",
+    "kind": "damage_done",
+    "amount": 1.15,
+    "duration": 20
+   }
+  },
+  "holy_shock": {
+   "name": "Holy Shock",
+   "description": "Instantly heals an ally for 300.",
+   "effect": "heal",
+   "amount": 300,
+   "cooldown": 10,
+   "cost": 60,
+   "reach": 30
+  },
+  "holy_shield": {
+   "name": "Holy Shield",
+   "description": "Take 30% less damage for 10 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 15,
+   "cost": 30,
+   "gcd": false,
+   "apply": {
+    "id": "holy_shield",
+    "name": "Holy Shield",
+    "kind": "damage_taken",
+    "amount": 0.7,
+    "duration": 10
+   }
+  },
+  "crusader_strike": {
+   "name": "Crusader Strike",
+   "description": "A fierce strike for 170.",
+   "amount": 170,
+   "cost": 40,
+   "cooldown": 6
+  }
+ },
+ "trees": [
+  {
+   "id": "holy",
+   "name": "Holy",
+   "talents": [
+    {
+     "id": "divine_intellect",
+     "name": "Divine Intellect",
+     "tier": 1,
+     "description": "+10% maximum mana.",
+     "mods": [
+      {
+       "stat": "max_resource",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "healing_light",
+     "name": "Healing Light",
+     "tier": 1,
+     "description": "Holy Word heals 10% more.",
+     "mods": [
+      {
+       "ability": "holy_word",
+       "field": "amount",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "illumination",
+     "name": "Illumination",
+     "tier": 2,
+     "description": "Mana comes back 20% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "improved_lay_on_hands",
+     "name": "Improved Lay on Hands",
+     "tier": 2,
+     "description": "Lay on Hands' cooldown is 60 seconds shorter.",
+     "mods": [
+      {
+       "ability": "lay_on_hands",
+       "field": "cooldown",
+       "add": -60
+      }
+     ]
+    },
+    {
+     "id": "holy_power",
+     "name": "Holy Power",
+     "tier": 3,
+     "description": "+4% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      }
+     ]
+    },
+    {
+     "id": "light_speed",
+     "name": "Light Speed",
+     "tier": 3,
+     "description": "Holy Word casts 0.4 seconds faster.",
+     "mods": [
+      {
+       "ability": "holy_word",
+       "field": "cast",
+       "add": -0.4
+      }
+     ]
+    },
+    {
+     "id": "purifying_power",
+     "name": "Purifying Power",
+     "tier": 4,
+     "description": "Cleanse casts 0.5 seconds faster.",
+     "mods": [
+      {
+       "ability": "cleanse",
+       "field": "cast",
+       "add": -0.5
+      }
+     ]
+    },
+    {
+     "id": "blessed_light",
+     "name": "Blessed Light",
+     "tier": 4,
+     "description": "Flash of Light heals 20% more.",
+     "mods": [
+      {
+       "ability": "flash_of_light",
+       "field": "amount",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "divine_favor",
+     "name": "Divine Favor",
+     "tier": 5,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "holy_shock_talent",
+     "name": "Holy Shock",
+     "tier": 5,
+     "description": "Learn Holy Shock, an instant heal for 300.",
+     "mods": [
+      {
+       "grant": "holy_shock"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "protection",
+   "name": "Protection",
+   "talents": [
+    {
+     "id": "toughness",
+     "name": "Toughness",
+     "tier": 1,
+     "description": "+10% armor.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "guardians_favor",
+     "name": "Guardian's Favor",
+     "tier": 1,
+     "description": "Diplomatic Immunity's cooldown is 30 seconds shorter.",
+     "mods": [
+      {
+       "ability": "diplomatic_immunity",
+       "field": "cooldown",
+       "add": -30
+      }
+     ]
+    },
+    {
+     "id": "righteous_fury",
+     "name": "Righteous Fury",
+     "tier": 2,
+     "description": "Cause 20% more threat.",
+     "mods": [
+      {
+       "stat": "threat_multiplier",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "improved_devotion",
+     "name": "Improved Devotion Aura",
+     "tier": 2,
+     "description": "Devotion Aura reduces damage by 15% instead of 10%.",
+     "mods": [
+      {
+       "ability": "devotion_aura",
+       "field": "apply.amount",
+       "add": -0.05
+      }
+     ]
+    },
+    {
+     "id": "anticipation",
+     "name": "Anticipation",
+     "tier": 3,
+     "description": "+5% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.05
+      }
+     ]
+    },
+    {
+     "id": "improved_hammer",
+     "name": "Improved Hammer of Justice",
+     "tier": 3,
+     "description": "Hammer of Justice's cooldown is 15 seconds shorter.",
+     "mods": [
+      {
+       "ability": "hammer_of_justice",
+       "field": "cooldown",
+       "add": -15
+      }
+     ]
+    },
+    {
+     "id": "reckoning",
+     "name": "Reckoning",
+     "tier": 4,
+     "description": "Consecration deals 25% more damage.",
+     "mods": [
+      {
+       "ability": "consecration",
+       "field": "amount",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "sacred_duty",
+     "name": "Sacred Duty",
+     "tier": 4,
+     "description": "+10% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "shield_specialization",
+     "name": "Shield Specialization",
+     "tier": 5,
+     "description": "+15% armor.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "holy_shield_talent",
+     "name": "Holy Shield",
+     "tier": 5,
+     "description": "Learn Holy Shield: take 30% less damage for 10 seconds.",
+     "mods": [
+      {
+       "grant": "holy_shield"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "retribution",
+   "name": "Retribution",
+   "talents": [
+    {
+     "id": "benediction",
+     "name": "Benediction",
+     "tier": 1,
+     "description": "Judgement costs 10 less mana.",
+     "mods": [
+      {
+       "ability": "judgement",
+       "field": "cost",
+       "add": -10
+      }
+     ]
+    },
+    {
+     "id": "improved_judgement",
+     "name": "Improved Judgement",
+     "tier": 1,
+     "description": "Judgement's cooldown is 2 seconds shorter.",
+     "mods": [
+      {
+       "ability": "judgement",
+       "field": "cooldown",
+       "add": -2
+      }
+     ]
+    },
+    {
+     "id": "conviction",
+     "name": "Conviction",
+     "tier": 2,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "improved_seal",
+     "name": "Improved Seal of Command",
+     "tier": 2,
+     "description": "Seal of Command lasts 10 seconds longer.",
+     "mods": [
+      {
+       "ability": "seal_of_command",
+       "field": "apply.duration",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "two_handed_mastery",
+     "name": "Two-Handed Weapon Specialization",
+     "tier": 3,
+     "description": "Auto-attacks deal 15% more damage.",
+     "mods": [
+      {
+       "stat": "weapon_damage",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "vengeance",
+     "name": "Vengeance",
+     "tier": 3,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "sanctity_aura",
+     "name": "Sanctity",
+     "tier": 4,
+     "description": "Righteous Strike deals 30% more damage.",
+     "mods": [
+      {
+       "ability": "righteous_strike",
+       "field": "amount",
+       "mul": 1.3
+      }
+     ]
+    },
+    {
+     "id": "pursuit_of_justice",
+     "name": "Pursuit of Justice",
+     "tier": 4,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "eye_for_an_eye",
+     "name": "Eye for an Eye",
+     "tier": 5,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "crusader_strike_talent",
+     "name": "Crusader Strike",
+     "tier": 5,
+     "description": "Learn Crusader Strike, a fierce strike for 170.",
+     "mods": [
+      {
+       "grant": "crusader_strike"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

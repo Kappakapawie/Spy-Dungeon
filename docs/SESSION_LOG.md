@@ -2,6 +2,12 @@
 
 Newest at the top. Each entry: date, done, next, blockers, spec status.
 
+## 2026-12-03 (session 9, creator's PC offline)
+- **Done:** Ticket 09 code: legacy pool with upgrades and class unlocks, run history, codex. Ticket 10 code: the six other classes as JSON kits (Diplomat, Tracker, Quartermaster, Chemist, Blackmailer, Chameleon), role choice for hybrids at recruit and at each briefing, the 10% hybrid tax, pets, revive-in-advance effects, in-combat Rebirth, enemy dispels (Tranquilizer Dart), area cleanses, health-for-mana taps. AI teammates now use all nine classes and level up like the autopilot. Decision 0034.
+- **Next:** Run the tests on the creator's PC (tickets 09 and 10 are untested), then re-run the whole-run probe since teammates now get talents, then ticket 11 (art pass).
+- **Blockers:** The PC bridge is offline, so nothing from 09 or 10 has run in Godot yet.
+- **Spec status:** 001: tickets 01-08 done, 09-10 coded and waiting for tests, 11-12 ready.
+
 ## 2026-12-03 (session 8)
 - **Done:** Ticket 08: the run. Three lairs with their own trash and bosses, carried wounds with partial rests, AI teammates filling roles, permadeath at mission end, after-action reports with key moments, death recap with a hint, saving after every step, HQ with New run / Continue run, an autopilot (`--auto=<class>`) and a headless balance harness. Whole-run probes set trash to 1.35x (decision 0032). 97 tests pass on the creator's PC.
 - **Next:** Ticket 09: legacy upgrades, class unlocks, run history, codex.

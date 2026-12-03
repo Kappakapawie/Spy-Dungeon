@@ -1,0 +1,688 @@
+{
+ "id": "quartermaster",
+ "name": "Quartermaster",
+ "based_on": "Shaman",
+ "hybrid": true,
+ "fantasy": "Gadget expert. Heals in chains, cleans poisons from everyone nearby with gadgets, and always has a Backup Plan.",
+ "default_role": "healer",
+ "rest_revive": true,
+ "base": {
+  "max_health": 1900,
+  "armor": 300,
+  "power": 0,
+  "crit": 0.06,
+  "resource": "mana",
+  "max_resource": 950,
+  "mana_regen": 21,
+  "weapon_damage": 38,
+  "weapon_speed": 2.4
+ },
+ "stat_weights": {
+  "intellect": 1.0,
+  "wits": 0.9,
+  "stamina": 0.5,
+  "might": 0.5,
+  "armor": 0.2
+ },
+ "roles": {
+  "healer": {
+   "stats": {},
+   "rules_only": true,
+   "core": [
+    "chain_patch",
+    "field_cleaner",
+    "backup_plan"
+   ],
+   "rules": [
+    {
+     "when": "missing_effect",
+     "use": "backup_plan",
+     "label": "Keep a Backup Plan ready",
+     "effect": "backup_plan"
+    },
+    {
+     "when": "ally_has_dispellable",
+     "use": "field_cleaner",
+     "label": "Clean poisons from everyone nearby"
+    },
+    {
+     "when": "ally_health_below",
+     "use": "quick_fix",
+     "label": "Quick Fix below 45%",
+     "below": 0.45
+    },
+    {
+     "when": "ally_health_below",
+     "use": "chain_patch",
+     "label": "Chain Patch below 85%",
+     "below": 0.85
+    }
+   ]
+  },
+  "dps": {
+   "stats": {},
+   "core": [
+    "shock_baton",
+    "lightning_coil",
+    "backup_plan"
+   ],
+   "rules": [
+    {
+     "when": "missing_effect",
+     "use": "backup_plan",
+     "label": "Keep a Backup Plan ready",
+     "effect": "backup_plan"
+    },
+    {
+     "when": "enemy_casting",
+     "use": "static_burst",
+     "label": "Static Burst on casters"
+    },
+    {
+     "when": "always",
+     "use": "lightning_coil",
+     "label": "Lightning Coil"
+    },
+    {
+     "when": "always",
+     "use": "shock_baton",
+     "label": "Shock Baton"
+    }
+   ]
+  }
+ },
+ "core": [
+  "chain_patch",
+  "field_cleaner",
+  "backup_plan"
+ ],
+ "learnable": [
+  "quick_fix",
+  "static_burst",
+  "lightning_coil",
+  "shock_baton",
+  "healing_beacon",
+  "signal_jammer",
+  "grounding_rod",
+  "overcharge",
+  "smoke_screen",
+  "field_rations"
+ ],
+ "skills": {
+  "chain_patch": {
+   "name": "Chain Patch",
+   "description": "Heals an ally and everyone within 8 metres of them for 160 after a 2.5-second cast.",
+   "effect": "heal",
+   "amount": 160,
+   "radius": 8,
+   "cast": 2.5,
+   "cost": 70,
+   "reach": 30
+  },
+  "field_cleaner": {
+   "name": "Field Cleaner",
+   "description": "Removes a poison, curse or charm from an ally and from everyone within 10 metres of them.",
+   "effect": "dispel",
+   "radius": 10,
+   "cost": 40,
+   "cooldown": 4,
+   "reach": 30
+  },
+  "backup_plan": {
+   "name": "Backup Plan",
+   "description": "If you go down, you get straight back up at 30% health. Lasts the whole fight.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 600,
+   "gcd": false,
+   "apply": {
+    "id": "backup_plan",
+    "name": "Backup Plan",
+    "kind": "revive_on_down",
+    "duration": 600
+   }
+  },
+  "quick_fix": {
+   "name": "Quick Fix",
+   "description": "Instantly heals an ally for 180.",
+   "effect": "heal",
+   "amount": 180,
+   "cost": 70,
+   "reach": 30
+  },
+  "static_burst": {
+   "name": "Static Burst",
+   "description": "Interrupts a cast and locks that skill for 4 seconds.",
+   "effect": "interrupt",
+   "cost": 20,
+   "cooldown": 8,
+   "reach": 20,
+   "gcd": false
+  },
+  "lightning_coil": {
+   "name": "Lightning Coil",
+   "description": "Deals 170 after a 2-second cast.",
+   "amount": 170,
+   "cast": 2.0,
+   "cost": 45,
+   "reach": 30,
+   "physical": false
+  },
+  "shock_baton": {
+   "name": "Shock Baton",
+   "description": "A shocking melee strike for 90.",
+   "amount": 90,
+   "cost": 20,
+   "cooldown": 4,
+   "physical": false
+  },
+  "healing_beacon": {
+   "name": "Healing Beacon",
+   "description": "Heals the most hurt ally for 40 a second for 12 seconds.",
+   "effect": "none",
+   "target": "ally",
+   "cost": 40,
+   "reach": 30,
+   "apply": {
+    "id": "healing_beacon",
+    "name": "Healing Beacon",
+    "kind": "hot",
+    "amount": 40,
+    "duration": 12
+   }
+  },
+  "signal_jammer": {
+   "name": "Signal Jammer",
+   "description": "Enemies within 10 metres of the target deal 15% less damage for 12 seconds.",
+   "effect": "none",
+   "radius": 10,
+   "cost": 40,
+   "cooldown": 20,
+   "reach": 20,
+   "apply": {
+    "id": "signal_jammer",
+    "name": "Jammed",
+    "kind": "damage_done",
+    "amount": 0.85,
+    "duration": 12
+   }
+  },
+  "grounding_rod": {
+   "name": "Grounding Rod",
+   "description": "Allies within 20 metres take 10% less damage for 10 seconds.",
+   "effect": "none",
+   "target": "self",
+   "radius": 20,
+   "apply_to_self": false,
+   "cooldown": 25,
+   "cost": 40,
+   "gcd": false,
+   "apply": {
+    "id": "grounding_rod",
+    "name": "Grounding Rod",
+    "kind": "damage_taken",
+    "amount": 0.9,
+    "duration": 10
+   }
+  },
+  "overcharge": {
+   "name": "Overcharge",
+   "description": "Deal 20% more damage for 15 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 60,
+   "gcd": false,
+   "apply": {
+    "id": "overcharge",
+    "name": "Overcharge",
+    "kind": "damage_done",
+    "amount": 1.2,
+    "duration": 15
+   }
+  },
+  "smoke_screen": {
+   "name": "Smoke Screen",
+   "description": "Halves your threat on every enemy.",
+   "effect": "threat_drop",
+   "amount": 0.5,
+   "cooldown": 30,
+   "gcd": false
+  },
+  "field_rations": {
+   "name": "Field Rations",
+   "description": "Allies within 30 metres heal 20 a second for 10 seconds.",
+   "effect": "none",
+   "target": "self",
+   "radius": 30,
+   "apply_to_self": false,
+   "cost": 90,
+   "cooldown": 30,
+   "apply": {
+    "id": "field_rations",
+    "name": "Field Rations",
+    "kind": "hot",
+    "amount": 20,
+    "duration": 10
+   }
+  },
+  "mana_tide": {
+   "name": "Mana Tide Device",
+   "description": "Instantly restores 300 mana at the cost of 300 health.",
+   "effect": "tap",
+   "amount": 300,
+   "cooldown": 60,
+   "gcd": false
+  },
+  "chain_lightning": {
+   "name": "Chain Lightning",
+   "description": "Hits the target and every enemy within 8 metres of it for 150 after a 2-second cast.",
+   "amount": 150,
+   "radius": 8,
+   "cast": 2.0,
+   "cost": 80,
+   "cooldown": 6,
+   "reach": 30,
+   "physical": false
+  },
+  "stormstrike": {
+   "name": "Stormstrike",
+   "description": "A charged strike for 200.",
+   "amount": 200,
+   "cost": 40,
+   "cooldown": 8
+  }
+ },
+ "trees": [
+  {
+   "id": "elemental",
+   "name": "Elemental",
+   "talents": [
+    {
+     "id": "concussion",
+     "name": "Concussion",
+     "tier": 1,
+     "description": "Lightning Coil deals 10% more damage.",
+     "mods": [
+      {
+       "ability": "lightning_coil",
+       "field": "amount",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "convection",
+     "name": "Convection",
+     "tier": 1,
+     "description": "Lightning Coil costs 10% less.",
+     "mods": [
+      {
+       "ability": "lightning_coil",
+       "field": "cost",
+       "mul": 0.9
+      }
+     ]
+    },
+    {
+     "id": "call_of_thunder",
+     "name": "Call of Thunder",
+     "tier": 2,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "improved_static",
+     "name": "Improved Static Burst",
+     "tier": 2,
+     "description": "Static Burst's cooldown is 2 seconds shorter.",
+     "mods": [
+      {
+       "ability": "static_burst",
+       "field": "cooldown",
+       "add": -2
+      }
+     ]
+    },
+    {
+     "id": "elemental_focus",
+     "name": "Elemental Focus",
+     "tier": 3,
+     "description": "Mana comes back 20% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "lightning_mastery",
+     "name": "Lightning Mastery",
+     "tier": 3,
+     "description": "Lightning Coil casts 0.4 seconds faster.",
+     "mods": [
+      {
+       "ability": "lightning_coil",
+       "field": "cast",
+       "add": -0.4
+      }
+     ]
+    },
+    {
+     "id": "elemental_fury",
+     "name": "Elemental Fury",
+     "tier": 4,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "storm_reach",
+     "name": "Storm Reach",
+     "tier": 4,
+     "description": "Lightning Coil reaches 6 metres further.",
+     "mods": [
+      {
+       "ability": "lightning_coil",
+       "field": "reach",
+       "add": 6
+      }
+     ]
+    },
+    {
+     "id": "elemental_mastery",
+     "name": "Elemental Mastery",
+     "tier": 5,
+     "description": "+4% critical chance and +10 power.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      },
+      {
+       "stat": "power",
+       "add": 10
+      }
+     ]
+    },
+    {
+     "id": "chain_lightning_talent",
+     "name": "Chain Lightning",
+     "tier": 5,
+     "description": "Learn Chain Lightning, which jumps to enemies near the target.",
+     "mods": [
+      {
+       "grant": "chain_lightning"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "enhancement",
+   "name": "Enhancement",
+   "talents": [
+    {
+     "id": "thundering_strikes",
+     "name": "Thundering Strikes",
+     "tier": 1,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "toughness",
+     "name": "Toughness",
+     "tier": 1,
+     "description": "+10% armor.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "improved_baton",
+     "name": "Improved Shock Baton",
+     "tier": 2,
+     "description": "Shock Baton's cooldown is 1 second shorter.",
+     "mods": [
+      {
+       "ability": "shock_baton",
+       "field": "cooldown",
+       "add": -1
+      }
+     ]
+    },
+    {
+     "id": "anticipation",
+     "name": "Anticipation",
+     "tier": 2,
+     "description": "+5% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.05
+      }
+     ]
+    },
+    {
+     "id": "flurry",
+     "name": "Flurry",
+     "tier": 3,
+     "description": "Auto-attacks are 15% faster.",
+     "mods": [
+      {
+       "stat": "weapon_speed",
+       "mul": 0.85
+      }
+     ]
+    },
+    {
+     "id": "weapon_mastery",
+     "name": "Weapon Mastery",
+     "tier": 3,
+     "description": "Auto-attacks deal 15% more damage.",
+     "mods": [
+      {
+       "stat": "weapon_damage",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "elemental_weapons",
+     "name": "Elemental Weapons",
+     "tier": 4,
+     "description": "+12 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 12
+      }
+     ]
+    },
+    {
+     "id": "improved_overcharge",
+     "name": "Improved Overcharge",
+     "tier": 4,
+     "description": "Overcharge's cooldown is 20 seconds shorter.",
+     "mods": [
+      {
+       "ability": "overcharge",
+       "field": "cooldown",
+       "add": -20
+      }
+     ]
+    },
+    {
+     "id": "parry",
+     "name": "Parry",
+     "tier": 5,
+     "description": "+10% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "stormstrike_talent",
+     "name": "Stormstrike",
+     "tier": 5,
+     "description": "Learn Stormstrike, a charged strike for 200.",
+     "mods": [
+      {
+       "grant": "stormstrike"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "restoration",
+   "name": "Restoration",
+   "talents": [
+    {
+     "id": "improved_chain_patch",
+     "name": "Improved Chain Patch",
+     "tier": 1,
+     "description": "Chain Patch casts 0.4 seconds faster.",
+     "mods": [
+      {
+       "ability": "chain_patch",
+       "field": "cast",
+       "add": -0.4
+      }
+     ]
+    },
+    {
+     "id": "tidal_focus",
+     "name": "Tidal Focus",
+     "tier": 1,
+     "description": "Chain Patch costs 10% less.",
+     "mods": [
+      {
+       "ability": "chain_patch",
+       "field": "cost",
+       "mul": 0.9
+      }
+     ]
+    },
+    {
+     "id": "ancestral_healing",
+     "name": "Ancestral Healing",
+     "tier": 2,
+     "description": "Chain Patch heals 10% more.",
+     "mods": [
+      {
+       "ability": "chain_patch",
+       "field": "amount",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "improved_beacon",
+     "name": "Improved Healing Beacon",
+     "tier": 2,
+     "description": "Healing Beacon heals 20% more.",
+     "mods": [
+      {
+       "ability": "healing_beacon",
+       "field": "apply.amount",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "tidal_mastery",
+     "name": "Tidal Mastery",
+     "tier": 3,
+     "description": "+4% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      }
+     ]
+    },
+    {
+     "id": "healing_way",
+     "name": "Healing Way",
+     "tier": 3,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "purification",
+     "name": "Purification",
+     "tier": 4,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "restorative_gadgets",
+     "name": "Restorative Gadgets",
+     "tier": 4,
+     "description": "Field Rations' cooldown is 10 seconds shorter.",
+     "mods": [
+      {
+       "ability": "field_rations",
+       "field": "cooldown",
+       "add": -10
+      }
+     ]
+    },
+    {
+     "id": "natures_guidance",
+     "name": "Nature's Guidance",
+     "tier": 5,
+     "description": "Mana comes back 25% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "mana_tide_talent",
+     "name": "Mana Tide Device",
+     "tier": 5,
+     "description": "Learn Mana Tide Device: trade 300 health for 300 mana.",
+     "mods": [
+      {
+       "grant": "mana_tide"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

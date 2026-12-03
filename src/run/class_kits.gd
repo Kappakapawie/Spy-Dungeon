@@ -4,6 +4,10 @@ extends RefCounted
 ## them (talent tiers, skills). Kits are plain data the creator can edit.
 
 const STARTING: Array[String] = ["enforcer", "confessor", "infiltrator"]
+const ALL: Array[String] = ["enforcer", "confessor", "infiltrator", "diplomat", "tracker",
+	"quartermaster", "chemist", "blackmailer", "chameleon"]
+## Hybrids do this much less in a role than a pure class (decision 0034).
+const HYBRID_TAX := 0.9
 ## Points needed in a tree before a talent of tier N can be taken: 2 x (N - 1).
 const POINTS_PER_TIER := 2
 
@@ -23,6 +27,31 @@ static func kit(class_id: String) -> Dictionary:
 			return {}
 		_cache[class_id] = parsed
 	return _cache[class_id]
+
+
+## Roles the class can take, default first.
+static func roles(class_id: String) -> Array:
+	var k := kit(class_id)
+	var found: Array = [str(k.get("default_role", "dps"))]
+	for role in k.get("roles", {}):
+		if not found.has(role):
+			found.append(role)
+	return found
+
+
+## Core skills for a role (some classes, like the Chameleon, change kit with role).
+static func core(class_id: String, role: String) -> Array:
+	var k := kit(class_id)
+	return k.get("roles", {}).get(role, {}).get("core", k.get("core", []))
+
+
+static func learnable(class_id: String, role: String) -> Array:
+	var k := kit(class_id)
+	return k.get("roles", {}).get(role, {}).get("learnable", k.get("learnable", []))
+
+
+static func default_rules(class_id: String, role: String) -> Array:
+	return kit(class_id).get("roles", {}).get(role, {}).get("rules", [])
 
 
 ## The talent's data with its tree id added, or an empty dictionary.

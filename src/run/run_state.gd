@@ -16,7 +16,12 @@ const BOSS_XP := 500
 const DROP_CHANCE := 0.4
 const MISSIONS_PER_OPERATION := 3
 const TEAM_ROLES: Array[String] = ["tank", "healer", "dps", "dps", "dps"]
-const DPS_CLASSES: Array[String] = ["infiltrator", "marksman", "chemist"]
+## Classes AI teammates are drawn from for each role (any of the nine, story 8).
+const ROLE_CLASSES := {
+	"tank": ["enforcer", "diplomat", "chameleon"],
+	"healer": ["confessor", "diplomat", "quartermaster", "chameleon"],
+	"dps": ["infiltrator", "tracker", "chemist", "blackmailer"],
+}
 const CODENAMES: Array[String] = [
 	"Magpie", "Sparrow", "Cobra", "Nightjar", "Lynx", "Raven", "Heron", "Jackal",
 	"Viper", "Falcon", "Otter", "Wren", "Mink", "Badger", "Kestrel", "Marten",
@@ -159,7 +164,7 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	var revived := Rest.apply(enc.units)
 	report["revived"] = revived
 	for u in enc.units:
-		if u.team == SimUnit.Team.AGENTS:
+		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
 			team_state[u.id] = {"health_fraction": u.health_fraction(), "resource": u.resource, "downed": u.downed}
 	fight_index += 1
 	if fight_index >= fights_in_mission():
@@ -207,20 +212,33 @@ func _fill_team() -> void:
 		open.erase(mate["role"])
 	for role in open:
 		_recruits += 1
-		var class_id := "enforcer" if role == "tank" else ("confessor" if role == "healer" else _next_dps_class())
-		teammates.append({"id": "mate_%d" % _recruits, "name": _recruit_name(), "class": class_id, "role": role})
+		teammates.append({"id": "mate_%d" % _recruits, "name": _recruit_name(), "class": _pick_class(str(role)), "role": role})
 
 
-func _next_dps_class() -> String:
-	var counts := {}
-	if player.role == "dps":
-		counts[player.class_id] = 1
+## A class for a recruit: one nobody on the team has yet, if possible.
+func _pick_class(role: String) -> String:
+	var taken: Array = [player.class_id]
 	for mate in teammates:
-		counts[mate["class"]] = int(counts.get(mate["class"], 0)) + 1
-	for class_id in DPS_CLASSES:
-		if not counts.has(class_id):
-			return class_id
-	return DPS_CLASSES[_recruits % DPS_CLASSES.size()]
+		taken.append(mate["class"])
+	var options: Array = []
+	for class_id in ROLE_CLASSES[role]:
+		if not taken.has(class_id):
+			options.append(class_id)
+	if options.is_empty():
+		options = ROLE_CLASSES[role]
+	return str(options[absi(hash([rng_seed, _recruits, role])) % options.size()])
+
+
+## Hybrids can change role between missions; the team reshuffles around them.
+func change_player_role(new_role: String) -> bool:
+	if phase != Phase.BRIEFING or not player.set_role(new_role):
+		return false
+	for mate in teammates:
+		if mate["role"] == new_role:
+			teammates.erase(mate)
+			break
+	_fill_team()
+	return true
 
 
 func _recruit_name() -> String:
@@ -235,20 +253,14 @@ func _recruit_name() -> String:
 	return "Agent %d" % _recruits
 
 
+## AI teammates level with the player and make the same simple choices as the
+## autopilot, so they get skills and talents too.
 func _build_teammate(mate: Dictionary, level: int, spot: Vector2) -> Dictionary:
-	var class_id := str(mate["class"])
-	if class_id in ["marksman", "chemist"]:
-		return FirstPlayable.placeholder(class_id, level, str(mate["id"]), str(mate["name"]), spot.x, spot.y)
-	var skills: Array = []
-	match class_id:
-		"enforcer":
-			skills = ["pummel"]
-		"confessor":
-			skills = ["flash_patch"]
-		"infiltrator":
-			skills = ["backstab"]
-	return AgentBuilder.build({"class": class_id, "id": mate["id"], "name": mate["name"], "level": level,
-		"role": mate["role"], "skills": skills, "x": spot.x, "y": spot.y})
+	var mate_progress := AgentProgress.new(str(mate["class"]), str(mate["role"]), absi(hash([rng_seed, mate["id"]])))
+	while mate_progress.level < level:
+		mate_progress.gain_xp(AgentProgress.xp_for_next(mate_progress.level))
+	Autopilot.choose(mate_progress)
+	return AgentBuilder.build(mate_progress.build_spec({"id": mate["id"], "name": mate["name"], "x": spot.x, "y": spot.y}))
 
 
 func _take_spot(role: String, used: Dictionary) -> Vector2:

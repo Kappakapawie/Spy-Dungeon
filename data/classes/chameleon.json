@@ -1,0 +1,1044 @@
+{
+ "id": "chameleon",
+ "name": "Chameleon",
+ "based_on": "Druid",
+ "hybrid": true,
+ "fantasy": "Master of disguise. Changes cover to tank, heal or fight, and can revive a fallen ally in the middle of a fight.",
+ "default_role": "healer",
+ "rest_revive": true,
+ "base": {
+  "max_health": 1900,
+  "armor": 200,
+  "power": 0,
+  "crit": 0.08,
+  "resource": "mana",
+  "max_resource": 1000,
+  "mana_regen": 21
+ },
+ "stat_weights": {
+  "intellect": 0.8,
+  "might": 0.8,
+  "stamina": 0.8,
+  "wits": 0.6,
+  "armor": 0.5,
+  "precision": 0.6,
+  "weapon_damage": 0.4
+ },
+ "roles": {
+  "tank": {
+   "stats": {
+    "threat_multiplier": 1.5,
+    "armor_mul": 1.4
+   },
+   "base": {
+    "resource": "adrenaline",
+    "max_resource": 100,
+    "max_health": 2500,
+    "armor": 450,
+    "weapon_damage": 40,
+    "weapon_speed": 2.5
+   },
+   "core": [
+    "maul",
+    "growl",
+    "frenzied_recovery"
+   ],
+   "learnable": [
+    "swipe",
+    "bash",
+    "barkskin",
+    "demoralizing_roar",
+    "rebirth",
+    "enrage_cover",
+    "feral_charge",
+    "thick_skin",
+    "survival_instincts",
+    "lacerate"
+   ],
+   "rules": [
+    {
+     "when": "enemy_target_not_me",
+     "use": "growl",
+     "label": "Growl enemies off teammates"
+    },
+    {
+     "when": "self_health_below",
+     "use": "frenzied_recovery",
+     "label": "Frenzied Recovery below 40%",
+     "below": 0.4
+    },
+    {
+     "when": "ally_downed",
+     "use": "rebirth",
+     "label": "Rebirth a fallen ally"
+    },
+    {
+     "when": "always",
+     "use": "maul",
+     "label": "Maul"
+    }
+   ]
+  },
+  "dps": {
+   "stats": {},
+   "base": {
+    "resource": "focus",
+    "max_resource": 100,
+    "max_health": 1800,
+    "armor": 200,
+    "weapon_damage": 36,
+    "weapon_speed": 1.6,
+    "crit": 0.14
+   },
+   "core": [
+    "claw",
+    "ferocious_bite",
+    "skull_bash"
+   ],
+   "learnable": [
+    "rake",
+    "shred",
+    "rip",
+    "tigers_fury",
+    "pounce",
+    "rebirth",
+    "dash_cover",
+    "maim",
+    "prowl",
+    "savage_roar"
+   ],
+   "rules": [
+    {
+     "when": "enemy_casting",
+     "use": "skull_bash",
+     "label": "Skull Bash casters"
+    },
+    {
+     "when": "ally_downed",
+     "use": "rebirth",
+     "label": "Rebirth a fallen ally"
+    },
+    {
+     "when": "setups_at_least",
+     "use": "ferocious_bite",
+     "label": "Ferocious Bite at 4 setups",
+     "at_least": 4
+    },
+    {
+     "when": "always",
+     "use": "claw",
+     "label": "Claw"
+    }
+   ]
+  },
+  "healer": {
+   "stats": {},
+   "rules_only": true,
+   "core": [
+    "rejuvenation",
+    "regrowth",
+    "remove_poison"
+   ],
+   "learnable": [
+    "healing_touch",
+    "swiftmend",
+    "rebirth",
+    "tranquility",
+    "barkskin",
+    "innervate",
+    "entangling_roots",
+    "moonfire",
+    "wild_growth",
+    "natures_swiftness"
+   ],
+   "rules": [
+    {
+     "when": "ally_downed",
+     "use": "rebirth",
+     "label": "Rebirth a fallen ally"
+    },
+    {
+     "when": "ally_has_dispellable",
+     "use": "remove_poison",
+     "label": "Remove poisons and charms"
+    },
+    {
+     "when": "ally_health_below",
+     "use": "regrowth",
+     "label": "Regrowth below 50%",
+     "below": 0.5
+    },
+    {
+     "when": "tank_health_below",
+     "use": "rejuvenation",
+     "label": "Rejuvenation on the tank below 90%",
+     "below": 0.9
+    }
+   ]
+  }
+ },
+ "core": [
+  "rejuvenation",
+  "regrowth",
+  "remove_poison"
+ ],
+ "learnable": [
+  "healing_touch",
+  "swiftmend",
+  "rebirth",
+  "tranquility",
+  "barkskin",
+  "innervate",
+  "entangling_roots",
+  "moonfire",
+  "wild_growth",
+  "natures_swiftness"
+ ],
+ "skills": {
+  "maul": {
+   "name": "Maul",
+   "description": "A heavy swipe that draws a lot of attention.",
+   "amount": 50,
+   "cost": 10,
+   "threat": 2.5
+  },
+  "growl": {
+   "name": "Growl",
+   "description": "Forces an enemy to attack you for 3 seconds.",
+   "effect": "taunt",
+   "cooldown": 8,
+   "gcd": false
+  },
+  "frenzied_recovery": {
+   "name": "Frenzied Recovery",
+   "description": "Heals yourself for 500.",
+   "effect": "heal",
+   "target": "self",
+   "amount": 500,
+   "cooldown": 40,
+   "gcd": false
+  },
+  "swipe": {
+   "name": "Swipe",
+   "description": "Hits every enemy within 5 metres for 50 and draws their attention.",
+   "target": "self",
+   "amount": 50,
+   "radius": 5,
+   "cost": 15,
+   "cooldown": 4,
+   "threat": 2.0
+  },
+  "bash": {
+   "name": "Bash",
+   "description": "Stuns an enemy for 3 seconds.",
+   "effect": "none",
+   "cost": 10,
+   "cooldown": 30,
+   "apply": {
+    "id": "bash",
+    "name": "Bashed",
+    "kind": "stun",
+    "duration": 3
+   }
+  },
+  "barkskin": {
+   "name": "Barkskin",
+   "description": "Take 25% less damage for 12 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 60,
+   "gcd": false,
+   "apply": {
+    "id": "barkskin",
+    "name": "Barkskin",
+    "kind": "damage_taken",
+    "amount": 0.75,
+    "duration": 12
+   }
+  },
+  "demoralizing_roar": {
+   "name": "Demoralizing Roar",
+   "description": "Enemies within 10 metres deal 15% less damage for 15 seconds.",
+   "effect": "none",
+   "radius": 10,
+   "cost": 10,
+   "apply": {
+    "id": "demoralizing_roar",
+    "name": "Demoralized",
+    "kind": "damage_done",
+    "amount": 0.85,
+    "duration": 15
+   }
+  },
+  "rebirth": {
+   "name": "Rebirth",
+   "description": "Brings a fallen ally back during a fight after a 2-second cast. Once per fight.",
+   "effect": "revive",
+   "in_combat": true,
+   "cast": 2.0,
+   "cooldown": 600,
+   "reach": 30
+  },
+  "enrage_cover": {
+   "name": "Enrage",
+   "description": "Deal 20% more damage for 10 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 45,
+   "gcd": false,
+   "apply": {
+    "id": "enrage_cover",
+    "name": "Enraged",
+    "kind": "damage_done",
+    "amount": 1.2,
+    "duration": 10
+   }
+  },
+  "feral_charge": {
+   "name": "Feral Charge",
+   "description": "Interrupts a cast and locks that skill for 4 seconds.",
+   "effect": "interrupt",
+   "cost": 5,
+   "cooldown": 15,
+   "reach": 10,
+   "gcd": false
+  },
+  "thick_skin": {
+   "name": "Thick Skin",
+   "description": "Take 15% less damage for 20 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 30,
+   "gcd": false,
+   "apply": {
+    "id": "thick_skin",
+    "name": "Thick Skin",
+    "kind": "damage_taken",
+    "amount": 0.85,
+    "duration": 20
+   }
+  },
+  "survival_instincts": {
+   "name": "Survival Instincts",
+   "description": "Heals yourself for 900. Once every 2 minutes.",
+   "effect": "heal",
+   "target": "self",
+   "amount": 900,
+   "cooldown": 120,
+   "gcd": false
+  },
+  "lacerate": {
+   "name": "Lacerate",
+   "description": "A bleeding wound for 15 a second for 15 seconds, with extra threat.",
+   "effect": "none",
+   "cost": 10,
+   "threat": 2.0,
+   "apply": {
+    "id": "lacerate",
+    "name": "Lacerated",
+    "kind": "dot",
+    "amount": 15,
+    "duration": 15
+   }
+  },
+  "claw": {
+   "name": "Claw",
+   "description": "A quick slash that builds one setup.",
+   "amount": 42,
+   "cost": 40,
+   "combo_gain": 1
+  },
+  "ferocious_bite": {
+   "name": "Ferocious Bite",
+   "description": "Spends all setups: 30 damage plus 44 for each setup.",
+   "amount": 30,
+   "per_point": 44,
+   "cost": 35,
+   "finisher": true
+  },
+  "skull_bash": {
+   "name": "Skull Bash",
+   "description": "Interrupts a cast and locks that skill for 5 seconds.",
+   "effect": "interrupt",
+   "cost": 25,
+   "cooldown": 12,
+   "gcd": false,
+   "lockout": 5
+  },
+  "rake": {
+   "name": "Rake",
+   "description": "A bleed for 18 a second for 15 seconds that builds one setup.",
+   "effect": "none",
+   "cost": 40,
+   "combo_gain": 1,
+   "apply": {
+    "id": "rake",
+    "name": "Raked",
+    "kind": "dot",
+    "amount": 18,
+    "duration": 15
+   }
+  },
+  "shred": {
+   "name": "Shred",
+   "description": "A heavy slash that builds one setup.",
+   "amount": 95,
+   "cost": 60,
+   "combo_gain": 1
+  },
+  "rip": {
+   "name": "Rip",
+   "description": "Spends all setups on a deep bleed: 30 a second for 12 seconds.",
+   "effect": "none",
+   "cost": 30,
+   "finisher": true,
+   "apply": {
+    "id": "rip",
+    "name": "Ripped",
+    "kind": "dot",
+    "amount": 30,
+    "duration": 12
+   }
+  },
+  "tigers_fury": {
+   "name": "Tiger's Fury",
+   "description": "Deal 20% more damage for 10 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 30,
+   "gcd": false,
+   "apply": {
+    "id": "tigers_fury",
+    "name": "Tiger's Fury",
+    "kind": "damage_done",
+    "amount": 1.2,
+    "duration": 10
+   }
+  },
+  "pounce": {
+   "name": "Pounce",
+   "description": "Stuns an enemy for 2 seconds and builds one setup.",
+   "effect": "none",
+   "cost": 50,
+   "cooldown": 20,
+   "combo_gain": 1,
+   "apply": {
+    "id": "pounce",
+    "name": "Pounced",
+    "kind": "stun",
+    "duration": 2
+   }
+  },
+  "dash_cover": {
+   "name": "Cower",
+   "description": "Halves your threat on every enemy.",
+   "effect": "threat_drop",
+   "amount": 0.5,
+   "cooldown": 10,
+   "cost": 20,
+   "gcd": false
+  },
+  "maim": {
+   "name": "Maim",
+   "description": "Spends all setups to stun the target for 3 seconds.",
+   "effect": "none",
+   "cost": 35,
+   "cooldown": 20,
+   "finisher": true,
+   "apply": {
+    "id": "maim",
+    "name": "Maimed",
+    "kind": "stun",
+    "duration": 3
+   }
+  },
+  "prowl": {
+   "name": "Prowl",
+   "description": "Drops all your threat on every enemy.",
+   "effect": "threat_drop",
+   "amount": 1.0,
+   "cooldown": 60,
+   "gcd": false
+  },
+  "savage_roar": {
+   "name": "Savage Roar",
+   "description": "Deal 15% more damage for 20 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 30,
+   "cost": 25,
+   "gcd": false,
+   "apply": {
+    "id": "savage_roar",
+    "name": "Savage Roar",
+    "kind": "damage_done",
+    "amount": 1.15,
+    "duration": 20
+   }
+  },
+  "rejuvenation": {
+   "name": "Rejuvenation",
+   "description": "Heals an ally for 40 a second for 12 seconds.",
+   "effect": "none",
+   "target": "ally",
+   "cost": 40,
+   "reach": 30,
+   "apply": {
+    "id": "rejuvenation",
+    "name": "Rejuvenation",
+    "kind": "hot",
+    "amount": 40,
+    "duration": 12
+   }
+  },
+  "regrowth": {
+   "name": "Regrowth",
+   "description": "Heals an ally for 200 after a 2-second cast.",
+   "effect": "heal",
+   "amount": 200,
+   "cast": 2.0,
+   "cost": 55,
+   "reach": 30
+  },
+  "remove_poison": {
+   "name": "Remove Poison",
+   "description": "Removes a poison, curse or charm from an ally after a 1.5-second cast.",
+   "effect": "dispel",
+   "cost": 30,
+   "cast": 1.5,
+   "reach": 30
+  },
+  "healing_touch": {
+   "name": "Healing Touch",
+   "description": "Heals an ally for 420 after a 3.5-second cast.",
+   "effect": "heal",
+   "amount": 420,
+   "cast": 3.5,
+   "cost": 90,
+   "reach": 30
+  },
+  "swiftmend": {
+   "name": "Swiftmend",
+   "description": "Instantly heals an ally for 250.",
+   "effect": "heal",
+   "amount": 250,
+   "cost": 60,
+   "cooldown": 15,
+   "reach": 30
+  },
+  "tranquility": {
+   "name": "Tranquility",
+   "description": "Heals every ally within 30 metres for 300 after a 4-second cast.",
+   "effect": "heal",
+   "amount": 300,
+   "radius": 30,
+   "cast": 4.0,
+   "cost": 200,
+   "cooldown": 60,
+   "reach": 30
+  },
+  "innervate": {
+   "name": "Innervate",
+   "description": "Trades 250 health for 250 mana.",
+   "effect": "tap",
+   "amount": 250,
+   "cooldown": 60,
+   "gcd": false
+  },
+  "entangling_roots": {
+   "name": "Entangling Roots",
+   "description": "Roots an enemy the team is not fighting for 15 seconds; damage breaks it.",
+   "effect": "none",
+   "pick": "secondary",
+   "cost": 40,
+   "cooldown": 25,
+   "reach": 30,
+   "apply": {
+    "id": "entangling_roots",
+    "name": "Rooted",
+    "kind": "incapacitate",
+    "duration": 15
+   }
+  },
+  "moonfire": {
+   "name": "Moonfire",
+   "description": "Burns an enemy for 20 a second for 12 seconds.",
+   "effect": "none",
+   "cost": 30,
+   "reach": 30,
+   "apply": {
+    "id": "moonfire",
+    "name": "Moonfire",
+    "kind": "dot",
+    "amount": 20,
+    "duration": 12
+   }
+  },
+  "wild_growth": {
+   "name": "Wild Growth",
+   "description": "Allies within 30 metres heal 25 a second for 8 seconds.",
+   "effect": "none",
+   "target": "self",
+   "radius": 30,
+   "apply_to_self": false,
+   "cost": 80,
+   "cooldown": 10,
+   "apply": {
+    "id": "wild_growth",
+    "name": "Wild Growth",
+    "kind": "hot",
+    "amount": 25,
+    "duration": 8
+   }
+  },
+  "natures_swiftness": {
+   "name": "Nature's Swiftness",
+   "description": "Instantly heals an ally for 450. Once every 2 minutes.",
+   "effect": "heal",
+   "amount": 450,
+   "cost": 60,
+   "cooldown": 120,
+   "gcd": false,
+   "reach": 30
+  },
+  "mangle": {
+   "name": "Mangle",
+   "description": "A tearing strike for 160 with extra threat.",
+   "amount": 160,
+   "cost": 20,
+   "cooldown": 6,
+   "threat": 2.0
+  },
+  "berserk": {
+   "name": "Berserk",
+   "description": "Deal 40% more damage for 12 seconds.",
+   "effect": "none",
+   "target": "self",
+   "cooldown": 120,
+   "gcd": false,
+   "apply": {
+    "id": "berserk",
+    "name": "Berserk",
+    "kind": "damage_done",
+    "amount": 1.4,
+    "duration": 12
+   }
+  },
+  "tree_of_life": {
+   "name": "Tree of Life",
+   "description": "Allies within 30 metres take 10% less damage for 20 seconds.",
+   "effect": "none",
+   "target": "self",
+   "radius": 30,
+   "apply_to_self": false,
+   "cooldown": 60,
+   "cost": 60,
+   "gcd": false,
+   "apply": {
+    "id": "tree_of_life",
+    "name": "Tree of Life",
+    "kind": "damage_taken",
+    "amount": 0.9,
+    "duration": 20
+   }
+  }
+ },
+ "trees": [
+  {
+   "id": "balance",
+   "name": "Balance",
+   "talents": [
+    {
+     "id": "starlight_wrath",
+     "name": "Starlight Wrath",
+     "tier": 1,
+     "description": "Regrowth casts 0.3 seconds faster.",
+     "mods": [
+      {
+       "ability": "regrowth",
+       "field": "cast",
+       "add": -0.3
+      }
+     ]
+    },
+    {
+     "id": "natures_focus",
+     "name": "Nature's Focus",
+     "tier": 1,
+     "description": "+10% maximum mana.",
+     "mods": [
+      {
+       "stat": "max_resource",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "improved_moonfire",
+     "name": "Improved Moonfire",
+     "tier": 2,
+     "description": "Moonfire burns 25% more.",
+     "mods": [
+      {
+       "ability": "moonfire",
+       "field": "apply.amount",
+       "mul": 1.25
+      }
+     ]
+    },
+    {
+     "id": "natures_reach",
+     "name": "Nature's Reach",
+     "tier": 2,
+     "description": "Regrowth reaches 6 metres further.",
+     "mods": [
+      {
+       "ability": "regrowth",
+       "field": "reach",
+       "add": 6
+      }
+     ]
+    },
+    {
+     "id": "vengeance",
+     "name": "Vengeance",
+     "tier": 3,
+     "description": "+4% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      }
+     ]
+    },
+    {
+     "id": "lunar_guidance",
+     "name": "Lunar Guidance",
+     "tier": 3,
+     "description": "Mana comes back 20% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "moonglow",
+     "name": "Moonglow",
+     "tier": 4,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "balance_of_power",
+     "name": "Balance of Power",
+     "tier": 4,
+     "description": "+5% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.05
+      }
+     ]
+    },
+    {
+     "id": "moonfury",
+     "name": "Moonfury",
+     "tier": 5,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "berserk_talent",
+     "name": "Berserk",
+     "tier": 5,
+     "description": "Learn Berserk: deal 40% more damage for 12 seconds.",
+     "mods": [
+      {
+       "grant": "berserk"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feral",
+   "name": "Feral",
+   "talents": [
+    {
+     "id": "ferocity",
+     "name": "Ferocity",
+     "tier": 1,
+     "description": "Claw and Maul cost 5 less.",
+     "mods": [
+      {
+       "ability": "claw",
+       "field": "cost",
+       "add": -5
+      },
+      {
+       "ability": "maul",
+       "field": "cost",
+       "add": -2
+      }
+     ]
+    },
+    {
+     "id": "feral_instinct",
+     "name": "Feral Instinct",
+     "tier": 1,
+     "description": "Cause 15% more threat.",
+     "mods": [
+      {
+       "stat": "threat_multiplier",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "thick_hide",
+     "name": "Thick Hide",
+     "tier": 2,
+     "description": "+12% armor.",
+     "mods": [
+      {
+       "stat": "armor",
+       "mul": 1.12
+      }
+     ]
+    },
+    {
+     "id": "sharpened_claws",
+     "name": "Sharpened Claws",
+     "tier": 2,
+     "description": "+3% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.03
+      }
+     ]
+    },
+    {
+     "id": "predatory_strikes",
+     "name": "Predatory Strikes",
+     "tier": 3,
+     "description": "+15 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 15
+      }
+     ]
+    },
+    {
+     "id": "primal_fury",
+     "name": "Primal Fury",
+     "tier": 3,
+     "description": "Ferocious Bite deals 15% more per setup.",
+     "mods": [
+      {
+       "ability": "ferocious_bite",
+       "field": "per_point",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "savage_fury",
+     "name": "Savage Fury",
+     "tier": 4,
+     "description": "Claw and Maul deal 20% more damage.",
+     "mods": [
+      {
+       "ability": "claw",
+       "field": "amount",
+       "mul": 1.2
+      },
+      {
+       "ability": "maul",
+       "field": "amount",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "heart_of_the_wild",
+     "name": "Heart of the Wild",
+     "tier": 4,
+     "description": "+8% maximum health.",
+     "mods": [
+      {
+       "stat": "max_health",
+       "mul": 1.08
+      }
+     ]
+    },
+    {
+     "id": "leader_of_the_pack",
+     "name": "Leader of the Pack",
+     "tier": 5,
+     "description": "+4% critical chance.",
+     "mods": [
+      {
+       "stat": "crit",
+       "add": 0.04
+      }
+     ]
+    },
+    {
+     "id": "mangle_talent",
+     "name": "Mangle",
+     "tier": 5,
+     "description": "Learn Mangle, a tearing strike with extra threat.",
+     "mods": [
+      {
+       "grant": "mangle"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "restoration",
+   "name": "Restoration",
+   "talents": [
+    {
+     "id": "improved_rejuvenation",
+     "name": "Improved Rejuvenation",
+     "tier": 1,
+     "description": "Rejuvenation heals 15% more.",
+     "mods": [
+      {
+       "ability": "rejuvenation",
+       "field": "apply.amount",
+       "mul": 1.15
+      }
+     ]
+    },
+    {
+     "id": "natures_gift",
+     "name": "Nature's Gift",
+     "tier": 1,
+     "description": "Regrowth heals 10% more.",
+     "mods": [
+      {
+       "ability": "regrowth",
+       "field": "amount",
+       "mul": 1.1
+      }
+     ]
+    },
+    {
+     "id": "reflection",
+     "name": "Reflection",
+     "tier": 2,
+     "description": "Mana comes back 20% faster.",
+     "mods": [
+      {
+       "stat": "mana_regen",
+       "mul": 1.2
+      }
+     ]
+    },
+    {
+     "id": "tranquil_spirit",
+     "name": "Tranquil Spirit",
+     "tier": 2,
+     "description": "Healing Touch costs 10% less.",
+     "mods": [
+      {
+       "ability": "healing_touch",
+       "field": "cost",
+       "mul": 0.9
+      }
+     ]
+    },
+    {
+     "id": "improved_swiftmend",
+     "name": "Improved Swiftmend",
+     "tier": 3,
+     "description": "Swiftmend's cooldown is 5 seconds shorter.",
+     "mods": [
+      {
+       "ability": "swiftmend",
+       "field": "cooldown",
+       "add": -5
+      }
+     ]
+    },
+    {
+     "id": "gift_of_nature",
+     "name": "Gift of Nature",
+     "tier": 3,
+     "description": "+20 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 20
+      }
+     ]
+    },
+    {
+     "id": "improved_tranquility",
+     "name": "Improved Tranquility",
+     "tier": 4,
+     "description": "Tranquility's cooldown is 20 seconds shorter.",
+     "mods": [
+      {
+       "ability": "tranquility",
+       "field": "cooldown",
+       "add": -20
+      }
+     ]
+    },
+    {
+     "id": "living_spirit",
+     "name": "Living Spirit",
+     "tier": 4,
+     "description": "+12% maximum mana.",
+     "mods": [
+      {
+       "stat": "max_resource",
+       "mul": 1.12
+      }
+     ]
+    },
+    {
+     "id": "empowered_rejuvenation",
+     "name": "Empowered Rejuvenation",
+     "tier": 5,
+     "description": "+25 power.",
+     "mods": [
+      {
+       "stat": "power",
+       "add": 25
+      }
+     ]
+    },
+    {
+     "id": "tree_of_life_talent",
+     "name": "Tree of Life",
+     "tier": 5,
+     "description": "Learn Tree of Life: allies nearby take 10% less damage.",
+     "mods": [
+      {
+       "grant": "tree_of_life"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

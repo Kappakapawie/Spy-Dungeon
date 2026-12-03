@@ -21,7 +21,8 @@ static func apply(units: Array[SimUnit]) -> Array[String]:
 		if u.team == SimUnit.Team.AGENTS and u.is_alive() and u.rest_revive:
 			can_revive = true
 	for u in units:
-		if u.team != SimUnit.Team.AGENTS:
+		# Pets don't carry over between fights; they are called again.
+		if u.team != SimUnit.Team.AGENTS or u.is_pet:
 			continue
 		if u.downed:
 			if not can_revive:

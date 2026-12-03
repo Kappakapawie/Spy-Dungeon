@@ -21,7 +21,8 @@ static func build(spec: Dictionary) -> Dictionary:
 	var role := str(spec.get("role", kit["default_role"]))
 	var role_data: Dictionary = kit["roles"].get(role, {})
 	var growth := 1.0 + LEVEL_GROWTH * (level - 1)
-	var base: Dictionary = kit["base"]
+	var base: Dictionary = (kit["base"] as Dictionary).duplicate()
+	base.merge(role_data.get("base", {}), true)
 	var is_mana := str(base.get("resource", "none")) == "mana"
 
 	var unit := {
@@ -52,7 +53,7 @@ static func build(spec: Dictionary) -> Dictionary:
 	unit["armor"] = float(unit["armor"]) * float(role_stats.get("armor_mul", 1.0))
 
 	# Skills: core plus learned, at most six slotted; talents may grant more.
-	var slotted: Array = spec.get("slotted", (kit["core"] as Array) + (spec.get("skills", []) as Array))
+	var slotted: Array = spec.get("slotted", ClassKits.core(class_id, role) + (spec.get("skills", []) as Array))
 	slotted = slotted.slice(0, MAX_SLOTTED)
 	var talents: Array = spec.get("talents", [])
 	for talent_id in talents:
@@ -85,6 +86,8 @@ static func build(spec: Dictionary) -> Dictionary:
 				for ability in abilities:
 					if ability["id"] == mod["ability"]:
 						_modify(ability, str(mod["field"]), mod)
+	if bool(kit.get("hybrid", false)):
+		_apply_hybrid_tax(unit, abilities, role)
 	for ability in abilities:
 		for key in ["cooldown", "cast", "cost"]:
 			if ability.has(key):
@@ -93,6 +96,20 @@ static func build(spec: Dictionary) -> Dictionary:
 	unit["abilities"] = abilities
 	unit["rules"] = spec.get("rules", role_data.get("rules", []))
 	return unit
+
+
+## Hybrids do about 10% less healing, damage or mitigation than a pure class.
+static func _apply_hybrid_tax(unit: Dictionary, abilities: Array, role: String) -> void:
+	if role == "tank":
+		unit["armor"] = float(unit["armor"]) * ClassKits.HYBRID_TAX
+	unit["weapon_damage"] = float(unit["weapon_damage"]) * ClassKits.HYBRID_TAX
+	for ability in abilities:
+		var effect := str(ability.get("effect", "damage"))
+		if effect == "damage" or effect == "heal":
+			ability["amount"] = float(ability.get("amount", 0.0)) * ClassKits.HYBRID_TAX
+		var applied: Dictionary = ability.get("apply", {})
+		if str(applied.get("kind", "")) in ["dot", "hot", "absorb"]:
+			applied["amount"] = float(applied.get("amount", 0.0)) * ClassKits.HYBRID_TAX
 
 
 ## Adds equipped items' stats (see Items for what each point does).

@@ -39,12 +39,8 @@ func _init(class_name_id: String = "infiltrator", role_name: String = "", rng_se
 	class_id = class_name_id
 	var kit := ClassKits.kit(class_id)
 	role = role_name if role_name != "" else str(kit.get("default_role", "dps"))
-	for skill_id in kit.get("core", []):
-		slotted.append(str(skill_id))
 	_rng_seed = rng_seed
-	var role_rules: Array = kit.get("roles", {}).get(role, {}).get("rules", [])
-	for rule in role_rules.slice(0, rule_slots):
-		rules.append((rule as Dictionary).duplicate())
+	_reset_for_role()
 
 
 ## Experience needed to go from this level to the next.
@@ -106,10 +102,33 @@ func choose_skill(skill_id: String) -> bool:
 
 func known_skills() -> Array[String]:
 	var known: Array[String] = []
-	for skill_id in ClassKits.kit(class_id).get("core", []):
+	for skill_id in ClassKits.core(class_id, role):
 		known.append(str(skill_id))
-	known.append_array(learned)
+	var allowed := ClassKits.learnable(class_id, role)
+	for skill_id in learned:
+		if allowed.has(skill_id):
+			known.append(skill_id)
 	return known
+
+
+## Hybrids can switch role between missions: the role's core skills and
+## default rules replace the old ones; learned skills of that role are kept.
+func set_role(new_role: String) -> bool:
+	if new_role == role or not ClassKits.roles(class_id).has(new_role):
+		return false
+	role = new_role
+	_reset_for_role()
+	return true
+
+
+func _reset_for_role() -> void:
+	slotted.clear()
+	for skill_id in known_skills():
+		if slotted.size() < AgentBuilder.MAX_SLOTTED:
+			slotted.append(skill_id)
+	rules.clear()
+	for rule in ClassKits.default_rules(class_id, role).slice(0, rule_slots):
+		rules.append((rule as Dictionary).duplicate())
 
 
 ## Slots or unslots a known skill. At most six slotted, at least one.
@@ -251,7 +270,7 @@ func _make_offer() -> Array[String]:
 	var already_offered: Array = []
 	for offer in skill_offers:
 		already_offered.append_array(offer)
-	for skill_id in ClassKits.kit(class_id).get("learnable", []):
+	for skill_id in ClassKits.learnable(class_id, role):
 		var id := str(skill_id)
 		if not learned.has(id) and not already_offered.has(id):
 			pool.append(id)

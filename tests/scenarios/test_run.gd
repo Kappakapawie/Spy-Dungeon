@@ -134,8 +134,15 @@ func test_a_downed_teammate_left_at_mission_end_is_replaced() -> void:
 	# Nobody left who revives while resting: both stay down.
 	enc.unit(healer_id).downed = true
 	enc.unit(tank_id).downed = true
+	for u in enc.units:
+		if u.team == SimUnit.Team.AGENTS and u.rest_revive:
+			u.downed = true
+	var downed_mates := 0
+	for mate in run.teammates:
+		if enc.unit(str(mate["id"])).downed:
+			downed_mates += 1
 	var report := run.resolve_fight(enc)
-	assert_eq((report["fallen"] as Array).size(), 2)
+	assert_eq((report["fallen"] as Array).size(), downed_mates)
 	assert_false(report["run_over"])
 	run.begin_mission()
 	assert_eq(_roles(run), ["dps", "dps", "dps", "healer", "tank"], "fresh recruits fill the gaps")
@@ -159,7 +166,10 @@ func test_the_player_left_down_at_mission_end_dies() -> void:
 	for i in 4:
 		run.resolve_fight(_easy_fight(run))
 	var enc := _easy_fight(run)
-	enc.unit(RunState.PLAYER_ID).downed = true  # the only reviver is the player
+	# Down the player and every teammate who could revive them while resting.
+	for u in enc.units:
+		if u.team == SimUnit.Team.AGENTS and (u.id == RunState.PLAYER_ID or u.rest_revive):
+			u.downed = true
 	var report := run.resolve_fight(enc)
 	assert_true(report["run_over"])
 	assert_eq(run.phase, RunState.Phase.DEAD)

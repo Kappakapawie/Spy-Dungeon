@@ -294,6 +294,9 @@ func _act_agent(u: SimUnit) -> void:
 		for ab in u.abilities:
 			if _ruled(u, ab.id):
 				continue
+			# Trading health for mana only makes sense when mana is low and health isn't.
+			if ab.effect == SimAbility.Effect.TAP and (u.resource > u.max_resource * 0.3 or u.health_fraction() < 0.5):
+				continue
 			var target := _default_target(u, ab)
 			if target != null and _can_use(u, ab, target):
 				_start(u, ab, target)
@@ -352,6 +355,16 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 		SimRule.Condition.ENEMIES_AT_LEAST:
 			if _alive(_other_team(u.team)).size() >= int(rule.threshold):
 				return _default_target(u, ab)
+		SimRule.Condition.ENEMY_BUFFED:
+			for e in _alive(_other_team(u.team)):
+				if e.beneficial_effect() != null and u.distance_to(e) <= ab.reach:
+					return e
+		SimRule.Condition.MISSING_EFFECT:
+			var candidate := _default_target(u, ab)
+			if ab.target == SimAbility.Target.ALLY:
+				candidate = tank_of(u.team) if tank_of(u.team) != null else _lowest_ally(u)
+			if candidate != null and not candidate.has_effect(rule.effect_id):
+				return candidate
 	return null
 
 
@@ -373,6 +386,11 @@ func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
 						if a.team == u.team and a.downed:
 							return a
 					return null
+			if ab.effect == SimAbility.Effect.NONE and not ab.apply.is_empty() and not SimEffect.from_dict(ab.apply, u.id).harmful \
+					and SimEffect.from_dict(ab.apply, u.id).kind != SimEffect.Kind.ABSORB and SimEffect.from_dict(ab.apply, u.id).kind != SimEffect.Kind.HOT:
+				# Buffs go to the tank, or the agent itself when there is none.
+				var tank := tank_of(u.team)
+				return tank if tank != null else u
 			var ally := _lowest_ally(u)
 			var limit := ENEMY_HEAL_BELOW if u.team == SimUnit.Team.ENEMIES else 1.0
 			if ally != null and ally.health_fraction() < limit:
@@ -577,7 +595,9 @@ func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
 			if target.casting == null:
 				return false
 		SimAbility.Effect.DISPEL:
-			if target.dispellable_harm() == null:
+			if target.team == u.team and target.dispellable_harm() == null:
+				return false
+			if target.team != u.team and target.beneficial_effect() == null:
 				return false
 	if ab.finisher and (u.setups <= 0 or u.setup_target != target):
 		return false
@@ -662,10 +682,17 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 				if u.team == SimUnit.Team.AGENTS and target.team == SimUnit.Team.ENEMIES:
 					_add_threat(target, u, ab.threat_multiplier * u.threat_multiplier * 50.0)
 		SimAbility.Effect.DISPEL:
-			var harm := target.dispellable_harm()
-			if harm != null:
-				target.effects.erase(harm)
-				_emit("dispelled", {"source": u.id, "target": target.id, "effect": harm.id, "name": harm.display_name})
+			# On an ally: remove a poison, curse or charm. On an enemy: strip a buff.
+			for cleaned in _area(target, ab.radius, target.team):
+				var removed := cleaned.dispellable_harm() if cleaned.team == u.team else cleaned.beneficial_effect()
+				if removed != null:
+					cleaned.effects.erase(removed)
+					_emit("dispelled", {"source": u.id, "target": cleaned.id, "effect": removed.id, "name": removed.display_name})
+		SimAbility.Effect.TAP:
+			var cost := minf(ab.amount, u.health - 1.0)
+			u.health -= cost
+			u.resource = minf(u.resource + cost, u.max_resource)
+			_emit("tapped", {"source": u.id, "amount": cost})
 		SimAbility.Effect.REVIVE:
 			_revive(target, u.id)
 		SimAbility.Effect.SUMMON:
@@ -753,6 +780,12 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 	if dst.health > 0.0 and not dst.phases.is_empty():
 		_check_phase(dst)
 	if dst.health <= 0.0:
+		for e in dst.effects:
+			if e.kind == SimEffect.Kind.REVIVE_ON_DOWN:
+				dst.effects.erase(e)
+				dst.health = dst.max_health * REVIVE_HEALTH
+				_emit("revived", {"source": e.source_id, "target": dst.id, "ability": e.id})
+				return
 		dst.health = 0.0
 		dst.downed = true
 		dst.casting = null
@@ -848,7 +881,7 @@ func _check_outcome() -> void:
 	if _alive(SimUnit.Team.ENEMIES).is_empty():
 		outcome = Outcome.VICTORY
 		_emit("victory", {})
-	elif _alive(SimUnit.Team.AGENTS).is_empty():
+	elif _alive(SimUnit.Team.AGENTS).filter(func(a): return not a.is_pet).is_empty():
 		outcome = Outcome.WIPE
 		_emit("wipe", {})
 

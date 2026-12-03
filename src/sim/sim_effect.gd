@@ -3,7 +3,7 @@ extends RefCounted
 ## A timed effect on a unit: damage or healing over time, a shield, a damage
 ## modifier, or crowd control.
 
-enum Kind { DOT, HOT, ABSORB, DAMAGE_TAKEN, DAMAGE_DONE, STUN, INCAPACITATE, HEALING_TAKEN, CHARM }
+enum Kind { DOT, HOT, ABSORB, DAMAGE_TAKEN, DAMAGE_DONE, STUN, INCAPACITATE, HEALING_TAKEN, CHARM, REVIVE_ON_DOWN }
 
 const _KINDS := {
 	"dot": Kind.DOT,
@@ -15,6 +15,7 @@ const _KINDS := {
 	"incapacitate": Kind.INCAPACITATE,
 	"healing_taken": Kind.HEALING_TAKEN,
 	"charm": Kind.CHARM,
+	"revive_on_down": Kind.REVIVE_ON_DOWN,
 }
 const HARMFUL_KINDS := [Kind.DOT, Kind.STUN, Kind.INCAPACITATE, Kind.CHARM]
 

@@ -85,19 +85,22 @@ func show_recruit() -> void:
 		var kit := ClassKits.kit(class_id)
 		if kit.is_empty():
 			continue
-		var b := Button.new()
-		b.text = "%s  (%s)\n%s" % [str(kit["name"]), str(kit["default_role"]).capitalize(), str(kit["fantasy"])]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(1100, 90)
-		b.add_theme_font_size_override("font_size", 20)
-		b.pressed.connect(recruit.bind(class_id))
-		column.add_child(b)
+		column.add_child(_label("%s  ·  based on the %s\n%s" % [str(kit["name"]), str(kit.get("based_on", "")), str(kit["fantasy"])], 20, Color.WHITE))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		for role in ClassKits.roles(class_id):
+			var b := Button.new()
+			b.text = "Recruit as %s" % _role_name(str(role))
+			b.custom_minimum_size = Vector2(260, 44)
+			b.pressed.connect(recruit.bind(class_id, str(role)))
+			row.add_child(b)
+		column.add_child(row)
 	if auto_class != "":
 		_auto(recruit.bind(auto_class))
 
 
-func recruit(class_id: String) -> void:
-	run = RunState.start(class_id, "", randi(), legacy)
+func recruit(class_id: String, role: String = "") -> void:
+	run = RunState.start(class_id, role, randi(), legacy)
 	mission_loot.clear()
 	_save()
 	show_briefing()
@@ -118,10 +121,24 @@ func show_briefing() -> void:
 	column.add_child(_label("Four Syndicate packs, then %s." % " and ".join(bosses), 20, Color.WHITE))
 	column.add_child(_label("The team", 28, ACCENT))
 	var kit := ClassKits.kit(run.player.class_id)
-	column.add_child(_label("%s  ·  %s %s  ·  level %d  (you)" % [run.codename, str(kit["name"]), run.player.role.capitalize(), run.player.level], 22, ACCENT))
+	column.add_child(_label("%s  ·  %s, %s  ·  level %d  (you)" % [run.codename, str(kit["name"]), _role_name(run.player.role), run.player.level], 22, ACCENT))
 	for mate in run.teammates:
-		var mate_class := str(mate["class"]).capitalize()
-		column.add_child(_label("%s  ·  %s %s  ·  level %d" % [str(mate["name"]), mate_class, str(mate["role"]).capitalize(), run.player.level], 22, Color.WHITE))
+		var mate_class := str(ClassKits.kit(str(mate["class"])).get("name", mate["class"]))
+		column.add_child(_label("%s  ·  %s, %s  ·  level %d" % [str(mate["name"]), mate_class, _role_name(str(mate["role"])), run.player.level], 22, Color.WHITE))
+	var roles := ClassKits.roles(run.player.class_id)
+	if roles.size() > 1:
+		var role_row := HBoxContainer.new()
+		role_row.add_theme_constant_override("separation", 12)
+		role_row.add_child(_label("Your role this mission:", 20, Color.WHITE))
+		for role in roles:
+			var b := Button.new()
+			b.text = _role_name(str(role))
+			b.toggle_mode = true
+			b.button_pressed = role == run.player.role
+			b.custom_minimum_size = Vector2(160, 40)
+			b.pressed.connect(_on_role_chosen.bind(str(role)))
+			role_row.add_child(b)
+		column.add_child(role_row)
 	if not run.fallen_teammates.is_empty():
 		column.add_child(_label("Lost so far: " + ", ".join(PackedStringArray(run.fallen_teammates)), 18, BAD))
 	var start := Button.new()
@@ -132,6 +149,16 @@ func show_briefing() -> void:
 	column.add_child(start)
 	if auto_class != "":
 		_auto(_on_start_mission)
+
+
+func _on_role_chosen(role: String) -> void:
+	run.change_player_role(role)
+	_save()
+	show_briefing()
+
+
+func _role_name(role: String) -> String:
+	return {"tank": "Tank", "healer": "Healer", "dps": "Damage"}.get(role, role.capitalize())
 
 
 func _on_start_mission() -> void:

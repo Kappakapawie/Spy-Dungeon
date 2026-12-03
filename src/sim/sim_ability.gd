@@ -2,7 +2,7 @@ class_name SimAbility
 extends RefCounted
 ## One skill a unit can use: what it does, to whom, and what it costs.
 
-enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, SUMMON, NONE }
+enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, SUMMON, TAP, NONE }
 enum Target { ENEMY, ALLY, SELF, TANK }
 ## Which enemy an ENEMY ability picks by default: the team's focus target, or
 ## one the team is not focusing (for crowd control), or (for enemies) the
@@ -12,7 +12,7 @@ enum Pick { PRIMARY, SECONDARY, STRONGEST }
 const _EFFECTS := {
 	"damage": Effect.DAMAGE, "heal": Effect.HEAL, "taunt": Effect.TAUNT,
 	"interrupt": Effect.INTERRUPT, "dispel": Effect.DISPEL, "revive": Effect.REVIVE,
-	"threat_drop": Effect.THREAT_DROP, "summon": Effect.SUMMON, "none": Effect.NONE,
+	"threat_drop": Effect.THREAT_DROP, "summon": Effect.SUMMON, "tap": Effect.TAP, "none": Effect.NONE,
 }
 const _TARGETS := {"enemy": Target.ENEMY, "ally": Target.ALLY, "self": Target.SELF, "tank": Target.TANK}
 const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY, "strongest": Pick.STRONGEST}
@@ -87,6 +87,6 @@ static func _default_target(effect_kind: Effect) -> String:
 	match effect_kind:
 		Effect.HEAL, Effect.DISPEL, Effect.REVIVE:
 			return "ally"
-		Effect.THREAT_DROP, Effect.SUMMON:
+		Effect.THREAT_DROP, Effect.SUMMON, Effect.TAP:
 			return "self"
 	return "enemy"

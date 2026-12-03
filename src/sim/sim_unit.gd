@@ -48,6 +48,8 @@ var weapon_speed: float = 0.0
 var rest_revive: bool = false
 ## Acts only through its behaviour rules, with no fallback rotation (healers).
 var rules_only: bool = false
+## Pets fight with the team but don't count for a wipe or in reports.
+var is_pet: bool = false
 var class_id: String = ""
 ## Bosses: health thresholds that switch name and skills,
 ## [{below, name, abilities}], highest threshold first.
@@ -99,6 +101,7 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.weapon_speed = float(d.get("weapon_speed", 0.0))
 	u.rest_revive = bool(d.get("rest_revive", false))
 	u.rules_only = bool(d.get("rules_only", false))
+	u.is_pet = bool(d.get("pet", false))
 	u.class_id = str(d.get("class", ""))
 	u.phases = d.get("phases", [])
 	u.enrage_after = float(d.get("enrage_after", 0.0))
@@ -187,3 +190,11 @@ func effect_stacks(effect_id: String) -> int:
 		if e.id == effect_id:
 			return e.stacks
 	return 0
+
+
+## A helpful effect an enemy could strip (an enrage, a damage buff).
+func beneficial_effect() -> SimEffect:
+	for e in effects:
+		if not e.harmful and e.kind != SimEffect.Kind.REVIVE_ON_DOWN:
+			return e
+	return null

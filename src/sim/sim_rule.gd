@@ -16,6 +16,8 @@ enum Condition {
 	SETUPS_AT_LEAST,
 	RESOURCE_AT_LEAST,
 	ENEMIES_AT_LEAST,
+	ENEMY_BUFFED,
+	MISSING_EFFECT,
 }
 
 const _CONDITIONS := {
@@ -31,6 +33,8 @@ const _CONDITIONS := {
 	"setups_at_least": Condition.SETUPS_AT_LEAST,
 	"resource_at_least": Condition.RESOURCE_AT_LEAST,
 	"enemies_at_least": Condition.ENEMIES_AT_LEAST,
+	"enemy_buffed": Condition.ENEMY_BUFFED,
+	"missing_effect": Condition.MISSING_EFFECT,
 }
 
 var condition: Condition = Condition.ALWAYS
@@ -40,6 +44,8 @@ var threshold: float = 1.0
 var ability_id: String = ""
 ## Short text shown on screen when the rule fires.
 var label: String = ""
+## For MISSING_EFFECT: the effect id to look for on the skill's target.
+var effect_id: String = ""
 
 
 static func from_dict(d: Dictionary) -> SimRule:
@@ -48,4 +54,5 @@ static func from_dict(d: Dictionary) -> SimRule:
 	r.threshold = float(d.get("below", d.get("at_least", 1.0)))
 	r.ability_id = str(d.get("use", ""))
 	r.label = str(d.get("label", ""))
+	r.effect_id = str(d.get("effect", ""))
 	return r
