@@ -29,3 +29,24 @@ func test_the_player_agent_follows_its_rules() -> void:
 		if e["source"] == FirstPlayable.PLAYER_ID:
 			fired += 1
 	assert_gt(fired, 3)
+
+
+## Not a pass/fail check: prints how the fight goes at several enemy strengths
+## so the default can be tuned (wins, fights where someone went down, length).
+func test_balance_probe() -> void:
+	var lines: Array[String] = []
+	for difficulty in [1.0, 1.5, 2.0, 2.5, 3.0]:
+		var wins := 0
+		var fights_with_downs := 0
+		var seconds := 0.0
+		for s in range(1, 21):
+			var enc := Encounter.new(FirstPlayable.setup(difficulty), s)
+			if enc.run(300.0) == Encounter.Outcome.VICTORY:
+				wins += 1
+			if enc.events_of_type("downed").size() > 0:
+				fights_with_downs += 1
+			seconds += enc.time()
+		lines.append("PROBE difficulty %.1f: %d/20 wins, %d/20 with someone down, %.1fs average" % [
+			difficulty, wins, fights_with_downs, seconds / 20.0])
+	gut.p("\n".join(lines))
+	pass_test("probe only")

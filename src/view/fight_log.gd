@@ -65,7 +65,13 @@ static func describe(e: Dictionary, enc: Encounter) -> String:
 static func is_notable(e: Dictionary, enc: Encounter, player_id: String) -> bool:
 	match str(e["type"]):
 		"rule_fired":
-			return str(e["source"]) == player_id
+			# Only the player's rules that react to something; "always" rules are the baseline.
+			if str(e["source"]) != player_id:
+				return false
+			var agent := enc.unit(player_id)
+			var index := int(e["rule"])
+			return agent != null and index < agent.rules.size() \
+				and agent.rules[index].condition != SimRule.Condition.ALWAYS
 		"interrupted", "dispelled", "revived", "taunt", "downed", "defeated", "victory", "wipe", "timeout", "threat_dropped":
 			return true
 		"target_changed":

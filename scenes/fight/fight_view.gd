@@ -21,6 +21,7 @@ const FLOOR := Color("16181e")
 const STRUCTURE := Color("272b36")
 const ACCENT := Color("ffd23f")
 const INK := Color("0b0b0e")
+const CAST_COLOR := Color("9fd8ff")
 const ROLE_COLORS := {
 	"tank": Color("3d7bd9"),
 	"healer": Color("3fbf6a"),
@@ -277,7 +278,7 @@ func _draw_unit(u: SimUnit) -> void:
 		draw_line(p + Vector2(-9, -9), p + Vector2(9, 9), INK, 4.0)
 		draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), INK, 4.0)
 	if u.casting != null:
-		draw_arc(p, radius + 11.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 24, ACCENT, 3.0)
+		draw_arc(p, radius + 11.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 24, CAST_COLOR, 3.0)
 	_draw_effect_markers(u, p, radius)
 	var name_size := 16
 	var name_width := _font.get_string_size(u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x

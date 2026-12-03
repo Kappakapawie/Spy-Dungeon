@@ -10,7 +10,11 @@ const PLAYER_ID := "knife"
 const TEAM_LEVEL := 3
 
 
-static func setup() -> Dictionary:
+## Multiplies enemy damage; 1.0 is the tuned default.
+const DIFFICULTY := 1.0
+
+
+static func setup(difficulty: float = DIFFICULTY) -> Dictionary:
 	var units: Array = [
 		AgentBuilder.build({"class": "enforcer", "id": "bulwark", "name": "Bulwark", "level": TEAM_LEVEL,
 			"role": "tank", "skills": ["pummel"], "x": -20.0, "y": 0.0}),
@@ -21,7 +25,7 @@ static func setup() -> Dictionary:
 		AgentBuilder.build({"class": "confessor", "id": "medic", "name": "Medic", "level": TEAM_LEVEL,
 			"role": "healer", "skills": ["flash_patch"], "x": -30.0, "y": 0.0}),
 	]
-	units.append_array(pack())
+	units.append_array(pack(difficulty))
 	return {
 		"units": units,
 		# The tank opens the pull, so every enemy starts on the tank.
@@ -30,9 +34,9 @@ static func setup() -> Dictionary:
 	}
 
 
-static func pack() -> Array:
+static func pack(difficulty: float = DIFFICULTY) -> Array:
 	# The Fixer is listed first so the team focuses him: kill the healer first.
-	return [
+	var enemies: Array = [
 		{"id": "fixer", "name": "Syndicate Fixer", "team": "enemies",
 			"max_health": 2400.0, "x": 4.0, "y": 6.0,
 			"abilities": [
@@ -50,6 +54,13 @@ static func pack() -> Array:
 			"max_health": 2700.0, "armor": 150.0, "x": 4.0, "y": -6.0,
 			"abilities": [{"id": "pistol", "name": "Pistol Shot", "amount": 125.0, "reach": 25.0}]},
 	]
+	for enemy in enemies:
+		for ability in enemy["abilities"]:
+			if ability.get("effect", "damage") == "damage":
+				ability["amount"] = float(ability["amount"]) * difficulty
+			if ability.has("apply") and ability["apply"].get("kind", "") == "dot":
+				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * difficulty
+	return enemies
 
 
 static func _placeholder_marksman() -> Dictionary:
