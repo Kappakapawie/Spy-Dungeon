@@ -10,7 +10,8 @@ const TRASH_PER_MISSION := 4
 ## Enemy health and damage grow by this much per Heat level.
 const HEAT_STEP := 0.15
 ## Trash damage multiplier; tuned so a fresh team usually clears a mission.
-const TRASH_DIFFICULTY := 2.2
+## A static var so the balance harness can sweep it.
+static var trash_difficulty := 2.2
 
 
 static func lairs() -> Array:
@@ -85,9 +86,9 @@ static func _pack(l: Dictionary, fight_index: int, level: int) -> Array:
 		e["max_health"] = float(e["max_health"]) * scale
 		for ability in e["abilities"]:
 			if ability.get("effect", "damage") == "damage":
-				ability["amount"] = float(ability["amount"]) * scale * TRASH_DIFFICULTY
+				ability["amount"] = float(ability["amount"]) * scale * trash_difficulty
 			if ability.has("apply") and ability["apply"].get("kind", "") == "dot":
-				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * scale * TRASH_DIFFICULTY
+				ability["apply"]["amount"] = float(ability["apply"]["amount"]) * scale * trash_difficulty
 		pack.append(e)
 	return pack
 

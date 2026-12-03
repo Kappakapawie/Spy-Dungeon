@@ -50,3 +50,29 @@ func test_balance_probe() -> void:
 			difficulty, wins, fights_with_downs, seconds / 20.0])
 	gut.p("\n".join(lines))
 	pass_test("probe only")
+
+
+## Not a pass/fail check: whole runs at several trash strengths, to tune
+## missions. Prints how far runs get and how long they take.
+func test_run_balance_probe() -> void:
+	var original := Missions.trash_difficulty
+	var lines: Array[String] = []
+	for difficulty in [1.2, 1.5, 1.8, 2.2]:
+		Missions.trash_difficulty = difficulty
+		var missions := 0
+		var operations := 0
+		var minutes := 0.0
+		var first_mission_cleared := 0
+		var runs := 6
+		for s in range(1, runs + 1):
+			var r := BalanceHarness.simulate_run("infiltrator", "dps", s, 40)
+			missions += int(r["missions_won"])
+			operations += int(r["operation"]) - 1
+			minutes += float(r["real_minutes"])
+			if int(r["missions_won"]) > 0:
+				first_mission_cleared += 1
+		lines.append("RUNPROBE trash %.1f: first mission cleared %d/%d, %.1f missions, %.1f operations, %.1f real minutes on average" % [
+			difficulty, first_mission_cleared, runs, float(missions) / runs, float(operations) / runs, minutes / runs])
+	Missions.trash_difficulty = original
+	gut.p("\n".join(lines))
+	pass_test("probe only")

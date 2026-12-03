@@ -173,7 +173,8 @@ func _show_level_up(report: Dictionary) -> void:
 	panel.finished.connect(_on_level_up_done.bind(report))
 	_layer.add_child(panel)
 	if auto_class != "":
-		_auto_choose(panel)
+		Autopilot.choose(run.player)
+		panel.refresh()
 		_auto(_on_level_up_done.bind(report))
 
 
@@ -247,21 +248,6 @@ func _auto(step: Callable) -> void:
 		step.call()
 
 
-## Simple autopilot choices: the first talents that can be taken, the first
-## skill on offer.
-func _auto_choose(panel: LevelUpPanel) -> void:
-	var p := run.player
-	while not p.skill_offers.is_empty():
-		p.choose_skill(str(p.current_offer()[0]))
-	var kit := ClassKits.kit(p.class_id)
-	var guard := 0
-	while p.talent_points > 0 and guard < 100:
-		guard += 1
-		for tree in kit["trees"]:
-			for t in tree["talents"]:
-				if p.talent_points > 0 and p.can_take_talent(str(t["id"])):
-					p.take_talent(str(t["id"]))
-	panel.refresh()
 
 func _column(at: Vector2, width: float) -> VBoxContainer:
 	var column := VBoxContainer.new()

@@ -122,6 +122,12 @@ static func death_recap(enc: Encounter, unit_id: String) -> Dictionary:
 
 static func _hint(enc: Encounter, unit_id: String, down_tick: int, by_source: Dictionary, healed: float) -> String:
 	var victim := enc.unit(unit_id)
+	# The tank fell first: with nobody holding the enemies, everyone else follows.
+	if victim != null and not victim.is_tank:
+		for e in enc.events_of_type("downed"):
+			var fallen := enc.unit(str(e["target"]))
+			if fallen != null and fallen.is_tank and int(e["tick"]) < down_tick:
+				return "The tank went down first, and with nobody holding the enemies the rest followed. Keep the tank alive: healing, shields, Shield Wall, or fewer enemies at once."
 	# Pulled aggro: an enemy turned on a non-tank shortly before it went down.
 	if victim != null and not victim.is_tank:
 		for e in enc.events_of_type("target_changed"):
