@@ -57,7 +57,7 @@ func test_balance_probe() -> void:
 func test_run_balance_probe() -> void:
 	var original := Missions.trash_difficulty
 	var lines: Array[String] = []
-	for difficulty in [1.2, 1.5, 1.8, 2.2]:
+	for difficulty in [1.2, 1.35, 1.5]:
 		Missions.trash_difficulty = difficulty
 		var missions := 0
 		var operations := 0

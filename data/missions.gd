@@ -9,9 +9,12 @@ extends RefCounted
 const TRASH_PER_MISSION := 4
 ## Enemy health and damage grow by this much per Heat level.
 const HEAT_STEP := 0.15
-## Trash damage multiplier; tuned so a fresh team usually clears a mission.
+## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
+## each): 1.2 cleared the first mission 6/6 and ran 24+ minutes, 1.5 cleared
+## it 4/6 at 17 minutes, 1.8 and above never cleared it. 1.35 aims for most
+## runs clearing the first mission and lasting 15-30 minutes (goal G2).
 ## A static var so the balance harness can sweep it.
-static var trash_difficulty := 2.2
+static var trash_difficulty := 1.35
 
 
 static func lairs() -> Array:
