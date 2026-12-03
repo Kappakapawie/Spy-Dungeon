@@ -1,0 +1,371 @@
+extends Control
+## Watches one encounter play out, top-down. Draws only what the simulation
+## says; it holds no game rules.
+##
+## Command-line options (after "--"): --speed=N, --seed=N, --log
+
+const PIXELS_PER_METRE := 18.0
+const ARENA_ORIGIN := Vector2(1060.0, 430.0)
+const SPEEDS: Array[float] = [0.0, 1.0, 2.0, 4.0]
+const SPEED_LABELS: Array[String] = ["Pause", "1×", "2×", "4×"]
+const CAPTION_SECONDS := 1.6
+const FLASH_SECONDS := 0.15
+
+# Placeholder palette following 60/30/10: floor, structure, accent.
+const FLOOR := Color("16181e")
+const STRUCTURE := Color("272b36")
+const ACCENT := Color("ffd23f")
+const INK := Color("0b0b0e")
+const ROLE_COLORS := {
+	"tank": Color("3d7bd9"),
+	"healer": Color("3fbf6a"),
+	"dps": Color("e0553a"),
+	"enemy": Color("8f8fa0"),
+}
+const RESOURCE_COLORS := {
+	SimUnit.ResourceKind.MANA: Color("4a8fe7"),
+	SimUnit.ResourceKind.FOCUS: Color("e8c547"),
+	SimUnit.ResourceKind.ADRENALINE: Color("d9463b"),
+}
+
+var encounter: Encounter
+var player_id := FirstPlayable.PLAYER_ID
+var rng_seed := 1
+var speed := 1.0
+
+var _accumulator := 0.0
+var _previous_positions: Dictionary = {}
+var _event_cursor := 0
+var _captions: Array[Dictionary] = []  # {text, unit, age, big}
+var _flashes: Dictionary = {}  # unit id -> seconds left
+var _last_player_rule := -1
+var _font: Font
+
+var _log_panel: PanelContainer
+var _log: RichTextLabel
+var _speed_buttons: Array[Button] = []
+var _banner: Label
+var _restart: Button
+
+
+func _ready() -> void:
+	_font = ThemeDB.fallback_font
+	_build_hud()
+	_parse_args()
+	start_fight()
+
+
+func start_fight() -> void:
+	encounter = Encounter.new(FirstPlayable.setup(), rng_seed)
+	_accumulator = 0.0
+	_event_cursor = 0
+	_captions.clear()
+	_flashes.clear()
+	_last_player_rule = -1
+	_log.clear()
+	_banner.visible = false
+	_restart.visible = false
+	_snapshot_positions()
+	_set_speed(speed)
+
+
+func _parse_args() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--speed="):
+			speed = float(arg.get_slice("=", 1))
+		elif arg.begins_with("--seed="):
+			rng_seed = int(arg.get_slice("=", 1))
+		elif arg == "--log":
+			_log_panel.visible = true
+
+
+func _process(delta: float) -> void:
+	if encounter.outcome == Encounter.Outcome.ONGOING and speed > 0.0:
+		_accumulator += delta * speed
+		while _accumulator >= Encounter.TICK and encounter.outcome == Encounter.Outcome.ONGOING:
+			_snapshot_positions()
+			encounter.step()
+			_accumulator -= Encounter.TICK
+			_consume_events()
+	for c in _captions:
+		c["age"] = float(c["age"]) + delta
+	var alive_captions: Array[Dictionary] = []
+	for c in _captions:
+		if float(c["age"]) < CAPTION_SECONDS:
+			alive_captions.append(c)
+	_captions = alive_captions
+	for unit_id in _flashes.keys():
+		_flashes[unit_id] = float(_flashes[unit_id]) - delta
+		if float(_flashes[unit_id]) <= 0.0:
+			_flashes.erase(unit_id)
+	queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo:
+		match key.keycode:
+			KEY_SPACE:
+				_set_speed(1.0 if speed == 0.0 else 0.0)
+			KEY_1:
+				_set_speed(1.0)
+			KEY_2:
+				_set_speed(2.0)
+			KEY_3, KEY_4:
+				_set_speed(4.0)
+			KEY_L:
+				_log_panel.visible = not _log_panel.visible
+
+
+func _set_speed(value: float) -> void:
+	speed = value
+	for i in _speed_buttons.size():
+		_speed_buttons[i].button_pressed = is_equal_approx(SPEEDS[i], value)
+
+
+# --- Events ------------------------------------------------------------------
+
+func _consume_events() -> void:
+	while _event_cursor < encounter.events.size():
+		var e := encounter.events[_event_cursor]
+		_event_cursor += 1
+		var text := FightLog.line(e, encounter)
+		if text != "":
+			_log.append_text(text + "\n")
+		match str(e["type"]):
+			"rule_fired":
+				if str(e["source"]) == player_id and int(e["rule"]) != _last_player_rule:
+					_last_player_rule = int(e["rule"])
+					var label := str(e.get("label", ""))
+					_add_caption("Rule %d: %s" % [int(e["rule"]) + 1, label], player_id, false)
+			"damage":
+				_flashes[str(e["target"])] = FLASH_SECONDS
+				if bool(e.get("crit", false)):
+					_add_caption("POW!", str(e["target"]), true)
+			"downed":
+				_add_caption("DOWN!", str(e["target"]), true)
+			"victory":
+				_show_banner("MISSION SUCCESS")
+			"wipe":
+				_show_banner("TEAM WIPED")
+			"timeout":
+				_show_banner("OUT OF TIME")
+
+
+func _add_caption(text: String, unit_id: String, big: bool) -> void:
+	_captions.append({"text": text, "unit": unit_id, "age": 0.0, "big": big})
+
+
+func _show_banner(text: String) -> void:
+	_banner.text = text
+	_banner.visible = true
+	_restart.visible = true
+
+
+func _snapshot_positions() -> void:
+	for u in encounter.units:
+		_previous_positions[u.id] = u.position
+
+
+func _screen_position(u: SimUnit) -> Vector2:
+	var current := u.position
+	if encounter.outcome == Encounter.Outcome.ONGOING and _previous_positions.has(u.id):
+		var t := clampf(_accumulator / Encounter.TICK, 0.0, 1.0)
+		current = (_previous_positions[u.id] as Vector2).lerp(u.position, t)
+	return ARENA_ORIGIN + current * PIXELS_PER_METRE
+
+
+# --- Drawing -----------------------------------------------------------------
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), FLOOR)
+	_draw_room()
+	for u in encounter.units:
+		if u.team == SimUnit.Team.ENEMIES and u.is_alive() and u.current_target != null:
+			draw_line(_screen_position(u), _screen_position(u.current_target), Color(0.85, 0.25, 0.2, 0.35), 2.0)
+	for u in encounter.units:
+		_draw_unit(u)
+	for c in _captions:
+		_draw_caption(c)
+	_draw_team_frames()
+	_draw_clock()
+
+
+func _draw_room() -> void:
+	var room := Rect2(ARENA_ORIGIN + Vector2(-38, -18) * PIXELS_PER_METRE, Vector2(52, 36) * PIXELS_PER_METRE)
+	draw_rect(room, STRUCTURE.darkened(0.3))
+	for i in range(0, 53, 4):
+		var x := room.position.x + i * PIXELS_PER_METRE
+		draw_line(Vector2(x, room.position.y), Vector2(x, room.end.y), STRUCTURE, 1.0)
+	for j in range(0, 37, 4):
+		var y := room.position.y + j * PIXELS_PER_METRE
+		draw_line(Vector2(room.position.x, y), Vector2(room.end.x, y), STRUCTURE, 1.0)
+	draw_rect(room, STRUCTURE.lightened(0.15), false, 4.0)
+
+
+func _draw_unit(u: SimUnit) -> void:
+	var p := _screen_position(u)
+	var is_enemy := u.team == SimUnit.Team.ENEMIES
+	var radius := 20.0 if is_enemy else 15.0
+	var color: Color = ROLE_COLORS["enemy"] if is_enemy else ROLE_COLORS.get(u.role, ROLE_COLORS["dps"])
+	if not u.is_alive():
+		color = color.darkened(0.7)
+	if _flashes.has(u.id):
+		color = color.lerp(Color.WHITE, 0.7)
+	if u.id == player_id:
+		draw_circle(p, radius + 7.0, ACCENT)
+	draw_circle(p, radius + 3.0, INK)
+	draw_circle(p, radius, color)
+	if not u.is_alive():
+		draw_line(p + Vector2(-9, -9), p + Vector2(9, 9), INK, 4.0)
+		draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), INK, 4.0)
+	if u.casting != null:
+		draw_arc(p, radius + 11.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 24, ACCENT, 3.0)
+	var name_size := 16
+	var name_width := _font.get_string_size(u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
+	draw_string(_font, p + Vector2(-name_width / 2.0, radius + 22.0), u.display_name,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(1, 1, 1, 0.85))
+	if u.is_alive():
+		var bar := Rect2(p + Vector2(-26, -radius - 14.0), Vector2(52, 6))
+		draw_rect(bar, INK)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.health_fraction(), bar.size.y)), _health_color(u.health_fraction()))
+
+
+func _cast_progress(u: SimUnit) -> float:
+	var total := roundi(u.casting.cast_time * Encounter.TICKS_PER_SECOND)
+	return 1.0 - float(u.cast_ticks) / float(maxi(total, 1))
+
+
+func _draw_caption(c: Dictionary) -> void:
+	var u := encounter.unit(str(c["unit"]))
+	if u == null:
+		return
+	var age := float(c["age"])
+	var big := bool(c["big"])
+	var font_size := 30 if big else 20
+	var text := str(c["text"])
+	var text_size := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var anchor := _screen_position(u) + Vector2(0, -52.0 - age * 24.0)
+	var box := Rect2(anchor - Vector2(text_size.x / 2.0 + 10.0, text_size.y), text_size + Vector2(20, 10))
+	var alpha := clampf((CAPTION_SECONDS - age) / 0.4, 0.0, 1.0)
+	draw_rect(box, Color(INK, alpha))
+	draw_rect(box.grow(-3.0), Color(ACCENT if not big else Color.WHITE, alpha))
+	draw_string(_font, Vector2(box.position.x + 10.0, box.position.y + text_size.y - 2.0), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(INK, alpha))
+
+
+func _draw_team_frames() -> void:
+	var origin := Vector2(24, 790)
+	var agents: Array[SimUnit] = []
+	for u in encounter.units:
+		if u.team == SimUnit.Team.AGENTS:
+			agents.append(u)
+	for i in agents.size():
+		var u := agents[i]
+		var frame := Rect2(origin + Vector2(i * 300.0, 0), Vector2(288, 104))
+		draw_rect(frame, Color(0, 0, 0, 0.55))
+		draw_rect(frame, ACCENT if u.id == player_id else STRUCTURE.lightened(0.2), false, 3.0 if u.id == player_id else 1.0)
+		var role_color: Color = ROLE_COLORS.get(u.role, ROLE_COLORS["dps"])
+		draw_rect(Rect2(frame.position, Vector2(6, frame.size.y)), role_color)
+		var title := "%s  ·  %s" % [u.display_name, u.role.capitalize()]
+		draw_string(_font, frame.position + Vector2(16, 26), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		var hp_bar := Rect2(frame.position + Vector2(16, 36), Vector2(256, 16))
+		draw_rect(hp_bar, INK)
+		if u.is_alive():
+			draw_rect(Rect2(hp_bar.position, Vector2(hp_bar.size.x * u.health_fraction(), hp_bar.size.y)), _health_color(u.health_fraction()))
+		var hp_text := "%d / %d" % [roundi(u.health), roundi(u.max_health)] if u.is_alive() else "DOWN"
+		draw_string(_font, hp_bar.position + Vector2(6, 13), hp_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		if RESOURCE_COLORS.has(u.resource_kind):
+			var res_bar := Rect2(frame.position + Vector2(16, 56), Vector2(256, 8))
+			draw_rect(res_bar, INK)
+			var fraction := u.resource / u.max_resource if u.max_resource > 0.0 else 0.0
+			draw_rect(Rect2(res_bar.position, Vector2(res_bar.size.x * fraction, res_bar.size.y)), RESOURCE_COLORS[u.resource_kind])
+		var threat := _threat_text(u)
+		draw_string(_font, frame.position + Vector2(16, 90), threat[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, threat[1])
+
+
+## How close an agent is to pulling an enemy off its current target.
+func _threat_text(agent: SimUnit) -> Array:
+	if not agent.is_alive():
+		return ["", Color.WHITE]
+	var attackers := 0
+	var worst := 0.0
+	for e in encounter.units:
+		if e.team != SimUnit.Team.ENEMIES or not e.is_alive() or e.current_target == null:
+			continue
+		if e.current_target == agent:
+			attackers += 1
+			continue
+		var holder := encounter.threat_of(e.id, e.current_target.id)
+		if holder > 0.0:
+			worst = maxf(worst, encounter.threat_of(e.id, agent.id) / holder)
+	if attackers > 0:
+		var who := "1 enemy" if attackers == 1 else "%d enemies" % attackers
+		var color := Color("7fb3ff") if agent.is_tank else Color("ff6b5b")
+		return ["Attacked by " + who, color]
+	var percent := roundi(worst * 100.0)
+	return ["Threat %d%%" % percent, Color("ff6b5b") if percent >= 90 else Color(1, 1, 1, 0.75)]
+
+
+func _draw_clock() -> void:
+	var text := FightLog.timestamp(encounter.tick)
+	draw_string(_font, Vector2(24, 44), "Test fight  ·  " + text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+
+
+func _health_color(fraction: float) -> Color:
+	return Color("d9463b").lerp(Color("3fbf6a"), clampf(fraction * 1.4 - 0.2, 0.0, 1.0))
+
+
+# --- HUD nodes ---------------------------------------------------------------
+
+func _on_restart_pressed() -> void:
+	rng_seed += 1
+	start_fight()
+
+
+func _build_hud() -> void:
+	var bar := HBoxContainer.new()
+	bar.position = Vector2(760, 16)
+	bar.add_theme_constant_override("separation", 8)
+	add_child(bar)
+	var group := ButtonGroup.new()
+	for i in SPEEDS.size():
+		var b := Button.new()
+		b.text = SPEED_LABELS[i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = Vector2(72, 40)
+		var value := SPEEDS[i]
+		b.pressed.connect(func() -> void: _set_speed(value))
+		bar.add_child(b)
+		_speed_buttons.append(b)
+	var log_button := Button.new()
+	log_button.text = "Fight log"
+	log_button.custom_minimum_size = Vector2(110, 40)
+	log_button.pressed.connect(func() -> void: _log_panel.visible = not _log_panel.visible)
+	bar.add_child(log_button)
+	_restart = Button.new()
+	_restart.text = "Fight again"
+	_restart.custom_minimum_size = Vector2(130, 40)
+	_restart.pressed.connect(_on_restart_pressed)
+	bar.add_child(_restart)
+
+	_log_panel = PanelContainer.new()
+	_log_panel.position = Vector2(1440, 80)
+	_log_panel.size = Vector2(460, 680)
+	_log_panel.visible = false
+	add_child(_log_panel)
+	_log = RichTextLabel.new()
+	_log.scroll_following = true
+	_log.add_theme_font_size_override("normal_font_size", 14)
+	_log_panel.add_child(_log)
+
+	_banner = Label.new()
+	_banner.position = Vector2(0, 90)
+	_banner.size = Vector2(1920, 80)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_font_size_override("font_size", 64)
+	_banner.add_theme_color_override("font_color", ACCENT)
+	_banner.add_theme_color_override("font_outline_color", INK)
+	_banner.add_theme_constant_override("outline_size", 12)
+	add_child(_banner)

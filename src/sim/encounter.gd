@@ -138,7 +138,7 @@ func _act_agent(u: SimUnit) -> void:
 			continue
 		var target := _rule_target(u, rule, ab)
 		if target != null and _can_use(u, ab, target):
-			_emit("rule_fired", {"source": u.id, "rule": i, "ability": ab.id, "target": target.id})
+			_emit("rule_fired", {"source": u.id, "rule": i, "label": rule.label, "ability": ab.id, "target": target.id})
 			_start(u, ab, target)
 			return
 	for ab in u.abilities:

@@ -16,6 +16,8 @@ var condition: Condition = Condition.ALWAYS
 ## Health fraction (0..1) for the health conditions.
 var threshold: float = 1.0
 var ability_id: String = ""
+## Short text shown on screen when the rule fires.
+var label: String = ""
 
 
 static func from_dict(d: Dictionary) -> SimRule:
@@ -23,4 +25,5 @@ static func from_dict(d: Dictionary) -> SimRule:
 	r.condition = _CONDITIONS[str(d.get("when", "always"))]
 	r.threshold = float(d.get("below", 1.0))
 	r.ability_id = str(d.get("use", ""))
+	r.label = str(d.get("label", ""))
 	return r

@@ -18,6 +18,8 @@ var id: String = ""
 var display_name: String = ""
 var team: Team = Team.AGENTS
 var is_tank: bool = false
+## "tank", "healer" or "dps"; used by the view.
+var role: String = ""
 
 var max_health: float = 100.0
 var health: float = 100.0
@@ -60,6 +62,7 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.display_name = str(d.get("name", u.id))
 	u.team = _TEAMS[str(d.get("team", "agents"))]
 	u.is_tank = bool(d.get("tank", false))
+	u.role = str(d.get("role", "tank" if u.is_tank else ""))
 	u.max_health = float(d.get("max_health", 100.0))
 	u.health = float(d.get("health", u.max_health))
 	u.armor = float(d.get("armor", 0.0))
