@@ -200,6 +200,34 @@ func build_spec(extra: Dictionary = {}) -> Dictionary:
 	return spec
 
 
+# --- Saving ------------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	return {
+		"class": class_id, "role": role, "level": level, "xp": xp,
+		"talents": talents.duplicate(), "learned": learned.duplicate(), "slotted": slotted.duplicate(),
+		"talent_points": talent_points, "skill_offers": skill_offers.duplicate(true),
+		"equipped": equipped.duplicate(true), "bag": bag.duplicate(true),
+		"rules": rules.duplicate(true), "rule_slots": rule_slots, "seed": _rng_seed,
+	}
+
+
+static func from_dict(d: Dictionary) -> AgentProgress:
+	var p := AgentProgress.new(str(d["class"]), str(d["role"]), int(d.get("seed", 1)))
+	p.level = int(d["level"])
+	p.xp = int(d["xp"])
+	p.talents.assign(d.get("talents", []))
+	p.learned.assign(d.get("learned", []))
+	p.slotted.assign(d.get("slotted", []))
+	p.talent_points = int(d.get("talent_points", 0))
+	p.skill_offers = d.get("skill_offers", []).duplicate(true)
+	p.equipped = d.get("equipped", {}).duplicate(true)
+	p.bag = d.get("bag", []).duplicate(true)
+	p.rules = d.get("rules", []).duplicate(true)
+	p.rule_slots = int(d.get("rule_slots", DEFAULT_RULE_SLOTS))
+	return p
+
+
 func _make_offer() -> Array[String]:
 	var pool: Array[String] = []
 	var already_offered: Array = []

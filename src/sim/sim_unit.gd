@@ -84,6 +84,7 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.role = str(d.get("role", "tank" if u.is_tank else ""))
 	u.max_health = float(d.get("max_health", 100.0))
 	u.health = float(d.get("health", u.max_health))
+	u.downed = bool(d.get("downed", false))
 	u.armor = float(d.get("armor", 0.0))
 	u.power = float(d.get("power", 0.0))
 	u.crit_chance = float(d.get("crit", 0.0))

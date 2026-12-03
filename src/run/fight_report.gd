@@ -1,0 +1,166 @@
+class_name FightReport
+extends RefCounted
+## Turns a finished encounter into what the creator needs to say why it went
+## well or badly (goal G1): per-agent numbers, up to three key moments in plain
+## words, and a recap of the last ten seconds before an agent went down.
+
+const MAX_KEY_MOMENTS := 3
+const RECAP_SECONDS := 10.0
+
+
+## {agents: {id: {name, damage, healing, taken, interrupts, dispels, downed}},
+##  key_moments: [String], seconds: float}
+static func summarize(enc: Encounter, player_id: String) -> Dictionary:
+	var agents := {}
+	for u in enc.units:
+		if u.team == SimUnit.Team.AGENTS:
+			agents[u.id] = {"name": u.display_name, "damage": 0.0, "healing": 0.0, "taken": 0.0,
+				"interrupts": 0, "dispels": 0, "downed": false}
+	for e in enc.events:
+		var src := str(e.get("source", ""))
+		var dst := str(e.get("target", ""))
+		match str(e["type"]):
+			"damage":
+				if agents.has(src) and not agents.has(dst):
+					agents[src]["damage"] += float(e["amount"])
+				if agents.has(dst):
+					agents[dst]["taken"] += float(e["amount"])
+			"heal":
+				if agents.has(src):
+					agents[src]["healing"] += float(e["amount"])
+			"interrupted":
+				if agents.has(src):
+					agents[src]["interrupts"] += 1
+			"dispelled":
+				if agents.has(src):
+					agents[src]["dispels"] += 1
+			"downed":
+				if agents.has(dst):
+					agents[dst]["downed"] = true
+	return {"agents": agents, "key_moments": key_moments(enc, player_id), "seconds": enc.time()}
+
+
+## Up to three moments, most important first, each one sentence.
+static func key_moments(enc: Encounter, player_id: String) -> Array[String]:
+	var scored: Array = []  # [priority, tick, text]
+	for e in enc.events:
+		var src := _name(enc, e.get("source", ""))
+		var dst := _name(enc, e.get("target", ""))
+		var tick := int(e["tick"])
+		match str(e["type"]):
+			"downed":
+				var killer := _last_hit(enc, str(e["target"]), tick)
+				var priority := 100 if str(e["target"]) == player_id else 90
+				scored.append([priority, tick, "%s went down at %s to %s." % [dst, FightLog.timestamp(tick), killer]])
+			"revived":
+				scored.append([85, tick, "%s got back on their feet." % dst])
+			"interrupted":
+				var stopped := _ability_name(enc, str(e["target"]), str(e["ability"]))
+				var priority := 70 if str(e["source"]) == player_id else 60
+				scored.append([priority, tick, "%s stopped %s's %s." % [src, dst, stopped]])
+			"dispelled":
+				scored.append([65, tick, "%s purged %s from %s." % [src, str(e.get("name", "")), dst]])
+			"target_changed":
+				var victim := enc.unit(str(e["target"]))
+				if victim != null and not victim.is_tank:
+					scored.append([55, tick, "%s pulled %s off the tank." % [dst, src]])
+			"phase_change":
+				scored.append([50, tick, "The boss changed disguise: %s." % str(e.get("name", ""))])
+			"enraged":
+				scored.append([95, tick, "%s enraged: the fight went on too long." % dst])
+			"damage":
+				if str(e["source"]) == player_id and bool(e.get("crit", false)) and float(e["amount"]) >= 250.0:
+					scored.append([40, tick, "%s landed a %d-point critical hit." % [src, roundi(float(e["amount"]))]])
+	# Most important first; among equals, the earliest. Each sentence once.
+	scored.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var moments: Array[String] = []
+	for entry in scored:
+		var text := str(entry[2])
+		if not moments.has(text):
+			moments.append(text)
+		if moments.size() >= MAX_KEY_MOMENTS:
+			break
+	return moments
+
+
+## What hit an agent in the ten seconds before it went down, and a hint on
+## what might have prevented it. Empty if the agent never went down.
+static func death_recap(enc: Encounter, unit_id: String) -> Dictionary:
+	var down_tick := -1
+	for e in enc.events_of_type("downed"):
+		if e["target"] == unit_id:
+			down_tick = int(e["tick"])
+	if down_tick < 0:
+		return {}
+	var from_tick := down_tick - roundi(RECAP_SECONDS * Encounter.TICKS_PER_SECOND)
+	var lines: Array[String] = []
+	var total := 0.0
+	var healed := 0.0
+	var by_source := {}
+	for e in enc.events:
+		var tick := int(e["tick"])
+		if tick < from_tick or tick > down_tick or str(e.get("target", "")) != unit_id:
+			continue
+		match str(e["type"]):
+			"damage":
+				total += float(e["amount"])
+				var src := _name(enc, e.get("source", ""))
+				by_source[src] = float(by_source.get(src, 0.0)) + float(e["amount"])
+				lines.append(FightLog.line(e, enc))
+			"heal":
+				healed += float(e["amount"])
+				lines.append(FightLog.line(e, enc))
+	return {
+		"unit": unit_id,
+		"killer": _last_hit(enc, unit_id, down_tick),
+		"lines": lines,
+		"damage": total,
+		"healing": healed,
+		"hint": _hint(enc, unit_id, down_tick, by_source, healed),
+	}
+
+
+static func _hint(enc: Encounter, unit_id: String, down_tick: int, by_source: Dictionary, healed: float) -> String:
+	var victim := enc.unit(unit_id)
+	# Pulled aggro: an enemy turned on a non-tank shortly before it went down.
+	if victim != null and not victim.is_tank:
+		for e in enc.events_of_type("target_changed"):
+			if e["target"] == unit_id and int(e["tick"]) >= down_tick - 100:
+				return "An enemy turned on them. Less threat (Feint, Fade, a lower-damage opener) or a faster taunt would have kept it on the tank."
+	for e in enc.events_of_type("effect_applied"):
+		if e["target"] == unit_id and int(e["tick"]) >= down_tick - 100 and str(e["effect"]) in ["poisoned_toast"]:
+			return "Poisoned Toast cut their healing. Shields and defensive cooldowns work where heals don't."
+	var healers := 0
+	for u in enc.units:
+		if u.team == SimUnit.Team.AGENTS and u.role == "healer" and u.is_alive():
+			healers += 1
+			if u.resource_kind == SimUnit.ResourceKind.MANA and u.resource < u.max_resource * 0.1:
+				return "The healer was out of mana. More mana (Intellect, Wits, Meditation) or a shorter fight would help."
+	if healers == 0:
+		return "Nobody was left to heal them."
+	if healed < 1.0:
+		return "They took damage with no healing at all. Check the healer's rules reach them."
+	if by_source.size() >= 2:
+		return "Several enemies hit them at once. Crowd control or a defensive cooldown buys time."
+	return "The damage outpaced the healing. A defensive cooldown, a shield or more Stamina would help."
+
+
+static func _last_hit(enc: Encounter, unit_id: String, at_tick: int) -> String:
+	var last := "unknown causes"
+	for e in enc.events_of_type("damage"):
+		if e["target"] == unit_id and int(e["tick"]) <= at_tick:
+			var src := _name(enc, e.get("source", ""))
+			var ab := _ability_name(enc, str(e.get("source", "")), str(e.get("ability", "")))
+			last = "%s's %s" % [src, ab] if src != "" else ab
+	return last
+
+
+static func _name(enc: Encounter, unit_id: Variant) -> String:
+	var u := enc.unit(str(unit_id))
+	return u.display_name if u != null else ""
+
+
+static func _ability_name(enc: Encounter, unit_id: String, ability_id: String) -> String:
+	var u := enc.unit(unit_id)
+	var ab: SimAbility = u.ability(ability_id) if u != null else null
+	return ab.display_name if ab != null else ability_id.capitalize()

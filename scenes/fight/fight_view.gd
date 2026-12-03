@@ -1,4 +1,7 @@
+class_name FightView
 extends Control
+## Emitted in run mode when the fight is over, a moment after the banner.
+signal fight_finished(enc: Encounter)
 ## Watches one encounter play out, top-down. Draws only what the simulation
 ## says; it holds no game rules.
 ##
@@ -50,6 +53,11 @@ var _fight_loot: Array = []
 var _fights_played := 0
 ## Empty for the trash fight, or a boss id from Bosses.IDS.
 var boss_id := ""
+## Run mode: play run_setup and report back through fight_finished instead of
+## handling loot and choices here.
+var run_mode := false
+var run_setup: Dictionary = {}
+var run_title := ""
 var player_id := FirstPlayable.PLAYER_ID
 var rng_seed := 1
 var speed := 2.0
@@ -79,7 +87,9 @@ func _ready() -> void:
 
 
 func start_fight() -> void:
-	if boss_id != "":
+	if run_mode:
+		encounter = Encounter.new(run_setup, rng_seed)
+	elif boss_id != "":
 		encounter = Encounter.new(Bosses.fight(boss_id, progress.level, progress), rng_seed)
 	else:
 		encounter = Encounter.new(FirstPlayable.setup(FirstPlayable.DIFFICULTY, progress), rng_seed)
@@ -191,18 +201,26 @@ func _consume_events() -> void:
 			"downed":
 				_add_caption("DOWN!", str(e["target"]), true)
 			"victory":
-				var xp := XP_PER_KILL * encounter.events_of_type("defeated").size()
-				var levels := progress.gain_xp(xp)
-				_show_banner("MISSION SUCCESS  ·  +%d XP" % xp + ("  ·  LEVEL UP!" if levels > 0 else ""))
-				_roll_loot()
-				if progress.has_pending_choices():
-					_open_level_panel()
+				if run_mode:
+					_show_banner("FIGHT WON")
+					_finish_run_fight()
 				else:
-					_open_debrief()
+					var xp := XP_PER_KILL * encounter.events_of_type("defeated").size()
+					var levels := progress.gain_xp(xp)
+					_show_banner("MISSION SUCCESS  ·  +%d XP" % xp + ("  ·  LEVEL UP!" if levels > 0 else ""))
+					_roll_loot()
+					if progress.has_pending_choices():
+						_open_level_panel()
+					else:
+						_open_debrief()
 			"wipe":
 				_show_banner("TEAM WIPED")
+				if run_mode:
+					_finish_run_fight()
 			"timeout":
 				_show_banner("OUT OF TIME")
+				if run_mode:
+					_finish_run_fight()
 
 
 ## Conditional rules are the player's decisions, so they get a caption every
@@ -444,6 +462,8 @@ func _threat_text(agent: SimUnit) -> Array:
 func _draw_clock() -> void:
 	var text := FightLog.timestamp(encounter.tick)
 	var title := "Test fight" if boss_id == "" else str(Bosses.names().get(boss_id, boss_id))
+	if run_mode:
+		title = run_title
 	draw_string(_font, Vector2(24, 44), title + "  ·  " + text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
 
 
@@ -452,6 +472,12 @@ func _health_color(fraction: float) -> Color:
 
 
 # --- HUD nodes ---------------------------------------------------------------
+
+func _finish_run_fight() -> void:
+	_restart.visible = false
+	await get_tree().create_timer(1.5).timeout
+	fight_finished.emit(encounter)
+
 
 func _open_level_panel() -> void:
 	if _level_panel != null:

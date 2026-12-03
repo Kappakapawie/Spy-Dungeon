@@ -84,6 +84,24 @@ static func pack(difficulty: float = DIFFICULTY, level: int = TEAM_LEVEL) -> Arr
 	return enemies
 
 
+## The two damage dealers that stand in until the hybrid classes exist,
+## grown to a level like the real classes are.
+static func placeholder(kind: String, level: int, id: String, display_name: String, x: float, y: float) -> Dictionary:
+	var d := _placeholder_marksman() if kind == "marksman" else _placeholder_chemist()
+	var growth := 1.0 + AgentBuilder.LEVEL_GROWTH * (level - 1)
+	d["id"] = id
+	d["name"] = display_name
+	d["class"] = kind
+	d["x"] = x
+	d["y"] = y
+	d["max_health"] = float(d["max_health"]) * growth
+	for ability in d["abilities"]:
+		ability["amount"] = float(ability["amount"]) * growth
+	if d.has("max_resource"):
+		d["max_resource"] = float(d["max_resource"]) * growth
+	return d
+
+
 static func _placeholder_marksman() -> Dictionary:
 	return {"id": "marksman", "name": "Marksman", "team": "agents", "role": "dps",
 		"max_health": 1700.0, "armor": 100.0, "crit": 0.15, "x": -27.0, "y": -4.0,

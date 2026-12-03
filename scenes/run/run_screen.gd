@@ -1,0 +1,234 @@
+class_name RunScreen
+extends Control
+## One run, start to finish: recruit an agent, read the briefing, play each
+## mission fight by fight (after-action report and level-ups between fights,
+## a debrief at the end of each mission), until the agent dies.
+## The run is saved after every step, so the game can be closed any time.
+
+const FIGHT_SCENE := "res://scenes/fight/fight_view.tscn"
+const MAIN_SCENE := "res://scenes/main.tscn"
+const ACCENT := Color("ffd23f")
+const BAD := Color("ff6b5b")
+
+## Set by the main menu before switching here: continue the saved run.
+static var resume := false
+
+var run: RunState
+## Items found during the current mission, shown together at its debrief.
+var mission_loot: Array = []
+
+var _layer: Control
+
+
+func _ready() -> void:
+	var background := ColorRect.new()
+	background.color = Color("16181e")
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	_layer = Control.new()
+	_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_layer)
+	if resume and SaveGame.has_save():
+		run = SaveGame.load_run()
+	resume = false
+	if run == null:
+		show_recruit()
+	elif run.phase == RunState.Phase.MISSION:
+		play_next_fight()
+	elif run.phase == RunState.Phase.DEAD:
+		show_death()
+	else:
+		show_briefing()
+
+
+func _clear() -> void:
+	for child in _layer.get_children():
+		child.queue_free()
+
+
+func _save() -> void:
+	if run != null and run.phase != RunState.Phase.DEAD:
+		SaveGame.save(run)
+
+
+# --- Recruit ------------------------------------------------------------------
+
+func show_recruit() -> void:
+	_clear()
+	var column := _column(Vector2(360, 120), 1200)
+	column.add_child(_label("Recruit an agent", 44, ACCENT))
+	column.add_child(_label("Pick a class. Your agent fights until it dies; then you recruit the next one.", 20, Color.WHITE))
+	for class_id in ClassKits.STARTING:
+		var kit := ClassKits.kit(class_id)
+		var b := Button.new()
+		b.text = "%s  (%s)\n%s" % [str(kit["name"]), str(kit["default_role"]).capitalize(), str(kit["fantasy"])]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(1100, 90)
+		b.add_theme_font_size_override("font_size", 20)
+		b.pressed.connect(recruit.bind(class_id))
+		column.add_child(b)
+
+
+func recruit(class_id: String) -> void:
+	run = RunState.start(class_id, "", randi())
+	mission_loot.clear()
+	_save()
+	show_briefing()
+
+
+# --- Briefing -----------------------------------------------------------------
+
+func show_briefing() -> void:
+	_clear()
+	var column := _column(Vector2(360, 100), 1200)
+	column.add_child(_label("Briefing", 44, ACCENT))
+	column.add_child(_label("Operation %d  ·  Heat %d  ·  Mission %d of %d: %s" % [
+		run.operation, run.heat, run.mission_index + 1, RunState.MISSIONS_PER_OPERATION, run.mission_name()], 24, Color.WHITE))
+	var lair := Missions.lair(run.mission_index)
+	var bosses: PackedStringArray = []
+	for b in lair["bosses"]:
+		bosses.append(str(Bosses.names().get(b, b)))
+	column.add_child(_label("Four Syndicate packs, then %s." % " and ".join(bosses), 20, Color.WHITE))
+	column.add_child(_label("The team", 28, ACCENT))
+	var kit := ClassKits.kit(run.player.class_id)
+	column.add_child(_label("%s  ·  %s %s  ·  level %d  (you)" % [run.codename, str(kit["name"]), run.player.role.capitalize(), run.player.level], 22, ACCENT))
+	for mate in run.teammates:
+		var mate_class := str(mate["class"]).capitalize()
+		column.add_child(_label("%s  ·  %s %s  ·  level %d" % [str(mate["name"]), mate_class, str(mate["role"]).capitalize(), run.player.level], 22, Color.WHITE))
+	if not run.fallen_teammates.is_empty():
+		column.add_child(_label("Lost so far: " + ", ".join(PackedStringArray(run.fallen_teammates)), 18, BAD))
+	var start := Button.new()
+	start.text = "Start the mission"
+	start.custom_minimum_size = Vector2(320, 56)
+	start.add_theme_font_size_override("font_size", 24)
+	start.pressed.connect(_on_start_mission)
+	column.add_child(start)
+
+
+func _on_start_mission() -> void:
+	run.begin_mission()
+	mission_loot.clear()
+	_save()
+	play_next_fight()
+
+
+# --- Fights -------------------------------------------------------------------
+
+func play_next_fight() -> void:
+	_clear()
+	var view: FightView = load(FIGHT_SCENE).instantiate()
+	view.run_mode = true
+	view.run_setup = run.next_fight_setup()
+	view.rng_seed = run.fight_seed()
+	view.player_id = RunState.PLAYER_ID
+	view.progress = run.player
+	var label := run.mission_name() + ", fight %d of %d" % [run.fight_index + 1, run.fights_in_mission()]
+	if run.is_boss_fight():
+		label = str(Bosses.names().get(run.boss_id(), "Boss")) + "  ·  " + run.mission_name()
+	view.run_title = label
+	view.fight_finished.connect(_on_fight_finished)
+	_layer.add_child(view)
+
+
+func _on_fight_finished(enc: Encounter) -> void:
+	var report := run.resolve_fight(enc)
+	mission_loot.append_array(report["loot"])
+	_save()
+	_clear()
+	var panel := AfterActionPanel.new(report, RunState.PLAYER_ID)
+	panel.position = Vector2(310, 60)
+	panel.finished.connect(_after_report.bind(report))
+	_layer.add_child(panel)
+
+
+func _after_report(report: Dictionary) -> void:
+	if run.phase == RunState.Phase.DEAD:
+		show_death()
+	elif run.player.has_pending_choices():
+		_show_level_up(report)
+	else:
+		_continue_mission(report)
+
+
+func _show_level_up(report: Dictionary) -> void:
+	_clear()
+	var panel := LevelUpPanel.new(run.player)
+	panel.position = Vector2(100, 60)
+	panel.finished.connect(_on_level_up_done.bind(report))
+	_layer.add_child(panel)
+
+
+func _on_level_up_done(report: Dictionary) -> void:
+	_save()
+	_continue_mission(report)
+
+
+func _continue_mission(report: Dictionary) -> void:
+	if bool(report["mission_complete"]):
+		_show_debrief()
+	else:
+		play_next_fight()
+
+
+func _show_debrief() -> void:
+	_clear()
+	var panel := DebriefPanel.new(run.player, mission_loot)
+	panel.position = Vector2(210, 60)
+	panel.finished.connect(_on_debrief_done)
+	_layer.add_child(panel)
+
+
+func _on_debrief_done() -> void:
+	mission_loot.clear()
+	_save()
+	show_briefing()
+
+
+# --- Death --------------------------------------------------------------------
+
+func show_death() -> void:
+	_clear()
+	SaveGame.clear()
+	var column := _column(Vector2(260, 60), 1400)
+	column.add_child(_label("AGENT %s IS DEAD" % run.codename.to_upper(), 52, BAD))
+	var kit := ClassKits.kit(run.player.class_id)
+	column.add_child(_label("%s, level %d  ·  %s  ·  %s" % [str(kit["name"]), run.player.level,
+		str(run.death.get("cause", "")), str(run.death.get("where", ""))], 22, Color.WHITE))
+	column.add_child(_label("Operation %d  ·  Heat %d  ·  %d fights won  ·  %d missions  ·  %d kills  ·  %s in the field" % [
+		run.operation, run.heat, run.fights_won, run.missions_won, run.kills,
+		FightLog.timestamp(roundi(run.game_seconds * Encounter.TICKS_PER_SECOND))], 20, Color.WHITE))
+	var recap: Dictionary = run.death.get("recap", {})
+	if not recap.is_empty():
+		column.add_child(_label("Death recap: the last ten seconds", 26, ACCENT))
+		column.add_child(_label("Finished off by %s. %d damage taken, %d healing received." % [
+			str(recap["killer"]), roundi(float(recap["damage"])), roundi(float(recap["healing"]))], 20, Color.WHITE))
+		var lines: Array = recap["lines"]
+		for line in lines.slice(maxi(0, lines.size() - 8)):
+			column.add_child(_label(str(line), 16, Color(1, 1, 1, 0.75)))
+		column.add_child(_label("What could have saved them: " + str(recap["hint"]), 20, ACCENT))
+	var back := Button.new()
+	back.text = "Back to HQ"
+	back.custom_minimum_size = Vector2(260, 52)
+	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(MAIN_SCENE))
+	column.add_child(back)
+
+
+# --- Helpers ------------------------------------------------------------------
+
+func _column(at: Vector2, width: float) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.position = at
+	column.custom_minimum_size = Vector2(width, 0)
+	column.add_theme_constant_override("separation", 14)
+	_layer.add_child(column)
+	return column
+
+
+func _label(text: String, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(1100, 0)
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	return l

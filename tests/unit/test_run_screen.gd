@@ -1,0 +1,58 @@
+extends GutTest
+## Smoke tests for the run screens. Saves go to a test file, never the real one.
+
+const TEST_SAVE := "user://test_run_screen.json"
+
+
+func before_each() -> void:
+	SaveGame.current_path = TEST_SAVE
+	SaveGame.clear()
+
+
+func after_each() -> void:
+	SaveGame.clear()
+	SaveGame.current_path = SaveGame.PATH
+
+
+func test_recruiting_starts_a_saved_run_at_the_briefing() -> void:
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	screen.recruit("enforcer")
+	assert_not_null(screen.run)
+	assert_eq(screen.run.player.role, "tank")
+	assert_eq(screen.run.phase, RunState.Phase.BRIEFING)
+	assert_true(SaveGame.has_save(), "the run is saved")
+
+
+func test_starting_a_mission_opens_the_first_fight() -> void:
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	screen.recruit("infiltrator")
+	screen._on_start_mission()
+	await wait_frames(2)
+	var view: FightView = null
+	for child in screen._layer.get_children():
+		if child is FightView:
+			view = child
+	assert_not_null(view, "the fight view is showing")
+	assert_true(view.run_mode)
+	assert_not_null(view.encounter.unit(RunState.PLAYER_ID), "the player's agent is in the fight")
+
+
+func test_a_finished_fight_shows_the_after_action_report() -> void:
+	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
+	screen.recruit("infiltrator")
+	screen.run.begin_mission()
+	var setup := screen.run.next_fight_setup()
+	for u in setup["units"]:
+		if u["team"] == "enemies":
+			u["max_health"] = 1.0
+			u["abilities"] = []
+	var enc := Encounter.new(setup, 1)
+	enc.run(60.0)
+	screen._on_fight_finished(enc)
+	await wait_frames(2)
+	var found := false
+	for child in screen._layer.get_children():
+		if child is AfterActionPanel:
+			found = true
+	assert_true(found, "after-action report shown")
+	assert_eq(screen.run.fight_index, 1)
