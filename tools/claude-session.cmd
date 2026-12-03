@@ -8,6 +8,8 @@ echo === Claude session %date% %time% > "%LOG%"
 
 if exist spy-dungeon.bundle (
   git fetch .\spy-dungeon.bundle main >> "%LOG%" 2>&1
+  rem Files the update adds may already exist untracked (Godot generates them); remove those copies first.
+  powershell -NoProfile -Command "git diff --name-only --diff-filter=A HEAD FETCH_HEAD | ForEach-Object { if (Test-Path -LiteralPath $_) { Remove-Item -LiteralPath $_ } }" >> "%LOG%" 2>&1
   git merge --ff-only FETCH_HEAD >> "%LOG%" 2>&1
   if errorlevel 1 ( echo RESULT: MERGE FAILED >> "%LOG%" & goto end )
   del spy-dungeon.bundle
