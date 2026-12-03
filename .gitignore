@@ -13,5 +13,8 @@ test_results.xml
 test_output.log
 
 # Claude test-session script and log (local only)
-claude-session.cmd
-claude-session.log
+/claude-session.cmd
+/claude-session.log
+/claude-view.cmd
+/claude-view.log
+/claude-view/

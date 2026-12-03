@@ -64,3 +64,6 @@ GUT 9.x is vendored under `addons/gut` because it runs headless from the command
 
 ## 0021: Tests run on the creator's PC through screen control
 The creator prefers testing on their own computer. Claude writes code in its workspace, delivers each change to the PC as a git bundle, then (after the creator accepts a warning) uses screen control to update the local repo, run the headless tests with the console Godot binary and read the results file. The same session pushes to GitHub with the PC's credentials.
+
+## 0022: Test sessions run through two scripts opened from File Explorer
+Screen control can't type into terminals, and Godot isn't an installed app it can watch. So `tools/claude-session.cmd` (update from the bundle, run tests, push if green) and `tools/claude-view.cmd` (run the game in Movie Maker mode and save frames as PNGs) are copied to the project root and opened from File Explorer; Claude reads their logs and frames directly. Refines 0021.
