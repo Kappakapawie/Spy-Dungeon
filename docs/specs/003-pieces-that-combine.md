@@ -1,5 +1,5 @@
 Status: ready-for-agent
-Approval: waiting for the creator
+Approval: approved by the creator, 2026-12-04
 Blocked by: None
 
 # 003: Pieces that combine
