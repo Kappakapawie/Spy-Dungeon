@@ -377,14 +377,15 @@
      ]
     },
     {
-     "id": "illumination",
-     "name": "Illumination",
+     "id": "marking_judgement",
+     "name": "Marking Judgement",
      "tier": 2,
-     "description": "Mana comes back 20% faster.",
+     "description": "Judgement also leaves its target Marked.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.2
+       "ability": "judgement",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
@@ -402,14 +403,15 @@
      ]
     },
     {
-     "id": "holy_power",
-     "name": "Holy Power",
+     "id": "quick_holy_shock",
+     "name": "Quick Holy Shock",
      "tier": 3,
-     "description": "+4% critical chance.",
+     "description": "Holy Shock no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "holy_shock",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -453,14 +455,21 @@
      ]
     },
     {
-     "id": "divine_favor",
-     "name": "Divine Favor",
+     "id": "lingering_holy_word",
+     "name": "Lingering Holy Word",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Holy Word also heals its target for 19 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "holy_word",
+       "field": "apply",
+       "set": {
+        "id": "holy_word_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 19,
+        "duration": 6
+       }
       }
      ]
     },
@@ -507,14 +516,15 @@
      ]
     },
     {
-     "id": "righteous_fury",
-     "name": "Righteous Fury",
+     "id": "free_hammer_of_justice",
+     "name": "Free Hammer of Justice",
      "tier": 2,
-     "description": "Cause 20% more threat.",
+     "description": "Hammer of Justice costs nothing.",
      "mods": [
       {
-       "stat": "threat_multiplier",
-       "mul": 1.2
+       "ability": "hammer_of_justice",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -532,14 +542,22 @@
      ]
     },
     {
-     "id": "anticipation",
-     "name": "Anticipation",
+     "id": "opportunists_crusader_strike",
+     "name": "Opportunist's Crusader Strike",
      "tier": 3,
-     "description": "+5% maximum health.",
+     "description": "Crusader Strike hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "crusader_strike",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "crusader_strike",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -570,26 +588,28 @@
      ]
     },
     {
-     "id": "sacred_duty",
-     "name": "Sacred Duty",
+     "id": "lasting_hammer_of_justice",
+     "name": "Lasting Hammer of Justice",
      "tier": 4,
-     "description": "+10% maximum health.",
+     "description": "Hammer of Justice's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.1
+       "ability": "hammer_of_justice",
+       "field": "opens_for",
+       "set": 12
       }
      ]
     },
     {
-     "id": "shield_specialization",
-     "name": "Shield Specialization",
+     "id": "patient_judgement",
+     "name": "Patient Judgement",
      "tier": 5,
-     "description": "+15% armor.",
+     "description": "Judgement keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "armor",
-       "mul": 1.15
+       "ability": "judgement",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -662,26 +682,28 @@
      ]
     },
     {
-     "id": "two_handed_mastery",
-     "name": "Two-Handed Weapon Specialization",
+     "id": "free_seal_of_command",
+     "name": "Free Seal of Command",
      "tier": 3,
-     "description": "Auto-attacks deal 15% more damage.",
+     "description": "Seal of Command costs nothing.",
      "mods": [
       {
-       "stat": "weapon_damage",
-       "mul": 1.15
+       "ability": "seal_of_command",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
     {
-     "id": "vengeance",
-     "name": "Vengeance",
+     "id": "soaking_challenge",
+     "name": "Soaking Challenge",
      "tier": 3,
-     "description": "+15 power.",
+     "description": "Challenge also leaves its target Doused.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "challenge",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
@@ -699,26 +721,34 @@
      ]
     },
     {
-     "id": "pursuit_of_justice",
-     "name": "Pursuit of Justice",
+     "id": "quick_consecration",
+     "name": "Quick Consecration",
      "tier": 4,
-     "description": "+3% critical chance.",
+     "description": "Consecration no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "consecration",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
     {
-     "id": "eye_for_an_eye",
-     "name": "Eye for an Eye",
+     "id": "lingering_flash_of_light",
+     "name": "Lingering Flash of Light",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Flash of Light also heals its target for 12 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "flash_of_light",
+       "field": "apply",
+       "set": {
+        "id": "flash_of_light_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 12,
+        "duration": 6
+       }
       }
      ]
     },

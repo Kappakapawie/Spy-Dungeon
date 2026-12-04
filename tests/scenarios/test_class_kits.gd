@@ -18,10 +18,10 @@ func test_each_starting_class_has_a_full_kit() -> void:
 
 func test_deeper_talent_tiers_need_points_in_the_tree() -> void:
 	assert_true(ClassKits.can_take_talent("enforcer", [], "toughness"), "tier 1 is open")
-	assert_false(ClassKits.can_take_talent("enforcer", [], "defiance"), "tier 2 needs 2 points")
-	assert_false(ClassKits.can_take_talent("enforcer", ["toughness", "cruelty"], "defiance"), "points in another tree don't count")
-	assert_true(ClassKits.can_take_talent("enforcer", ["toughness", "shield_specialization"], "defiance"))
-	assert_true(ClassKits.is_valid_build("enforcer", ["toughness", "shield_specialization", "defiance", "improved_taunt"]))
+	assert_false(ClassKits.can_take_talent("enforcer", [], "opportunists_shield_slam"), "tier 2 needs 2 points")
+	assert_false(ClassKits.can_take_talent("enforcer", ["toughness", "cruelty"], "opportunists_shield_slam"), "points in another tree don't count")
+	assert_true(ClassKits.can_take_talent("enforcer", ["toughness", "soaking_taunt"], "opportunists_shield_slam"))
+	assert_true(ClassKits.is_valid_build("enforcer", ["toughness", "soaking_taunt", "opportunists_shield_slam", "improved_taunt"]))
 	assert_false(ClassKits.is_valid_build("enforcer", ["shield_slam_talent"]), "capstone needs 8 points")
 
 
@@ -46,8 +46,8 @@ func test_talents_change_stats_and_skills() -> void:
 
 
 func test_capstone_talents_grant_a_skill() -> void:
-	var talents := ["toughness", "shield_specialization", "defiance", "improved_taunt",
-		"improved_shield_wall", "last_stand", "improved_revenge", "anticipation", "shield_slam_talent"]
+	var talents := ["toughness", "soaking_taunt", "opportunists_shield_slam", "improved_taunt",
+		"improved_shield_wall", "last_stand", "improved_revenge", "lingering_second_wind", "shield_slam_talent"]
 	assert_true(ClassKits.is_valid_build("enforcer", talents))
 	var tank := AgentBuilder.build({"class": "enforcer", "role": "tank", "level": 10, "talents": talents})
 	var ids: Array = []

@@ -384,14 +384,15 @@
      ]
     },
     {
-     "id": "elemental_focus",
-     "name": "Elemental Focus",
+     "id": "marking_lightning_coil",
+     "name": "Marking Lightning Coil",
      "tier": 3,
-     "description": "Mana comes back 20% faster.",
+     "description": "Lightning Coil also leaves its target Marked.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.2
+       "ability": "lightning_coil",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
@@ -409,14 +410,22 @@
      ]
     },
     {
-     "id": "elemental_fury",
-     "name": "Elemental Fury",
+     "id": "opportunists_chain_lightning",
+     "name": "Opportunist's Chain Lightning",
      "tier": 4,
-     "description": "+15 power.",
+     "description": "Chain Lightning hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "chain_lightning",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "chain_lightning",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -434,18 +443,15 @@
      ]
     },
     {
-     "id": "elemental_mastery",
-     "name": "Elemental Mastery",
+     "id": "free_static_burst",
+     "name": "Free Static Burst",
      "tier": 5,
-     "description": "+4% critical chance and +10 power.",
+     "description": "Static Burst costs nothing.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
-      },
-      {
-       "stat": "power",
-       "add": 10
+       "ability": "static_burst",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -479,14 +485,15 @@
      ]
     },
     {
-     "id": "toughness",
-     "name": "Toughness",
+     "id": "quick_stormstrike",
+     "name": "Quick Stormstrike",
      "tier": 1,
-     "description": "+10% armor.",
+     "description": "Stormstrike no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "armor",
-       "mul": 1.1
+       "ability": "stormstrike",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -504,50 +511,60 @@
      ]
     },
     {
-     "id": "anticipation",
-     "name": "Anticipation",
+     "id": "lingering_shock_baton",
+     "name": "Lingering Shock Baton",
      "tier": 2,
-     "description": "+5% maximum health.",
+     "description": "Shock Baton also leaves its target bleeding for 9 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "shock_baton",
+       "field": "apply",
+       "set": {
+        "id": "shock_baton_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 9,
+        "duration": 6
+       }
       }
      ]
     },
     {
-     "id": "flurry",
-     "name": "Flurry",
+     "id": "lasting_fuel_spray",
+     "name": "Lasting Fuel Spray",
      "tier": 3,
-     "description": "Auto-attacks are 15% faster.",
+     "description": "Fuel Spray's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "weapon_speed",
-       "mul": 0.85
+       "ability": "fuel_spray",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },
     {
-     "id": "weapon_mastery",
-     "name": "Weapon Mastery",
+     "id": "patient_lightning_coil",
+     "name": "Patient Lightning Coil",
      "tier": 3,
-     "description": "Auto-attacks deal 15% more damage.",
+     "description": "Lightning Coil keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "weapon_damage",
-       "mul": 1.15
+       "ability": "lightning_coil",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
     {
-     "id": "elemental_weapons",
-     "name": "Elemental Weapons",
+     "id": "soaking_signal_jammer",
+     "name": "Soaking Signal Jammer",
      "tier": 4,
-     "description": "+12 power.",
+     "description": "Signal Jammer also leaves its target Doused.",
      "mods": [
       {
-       "stat": "power",
-       "add": 12
+       "ability": "signal_jammer",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
@@ -565,14 +582,15 @@
      ]
     },
     {
-     "id": "parry",
-     "name": "Parry",
+     "id": "quick_adrenal_shot",
+     "name": "Quick Adrenal Shot",
      "tier": 5,
-     "description": "+10% maximum health.",
+     "description": "Adrenal Shot no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.1
+       "ability": "adrenal_shot",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -658,26 +676,35 @@
      ]
     },
     {
-     "id": "healing_way",
-     "name": "Healing Way",
+     "id": "free_field_rations",
+     "name": "Free Field Rations",
      "tier": 3,
-     "description": "+20 power.",
+     "description": "Field Rations costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "field_rations",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
     {
-     "id": "purification",
-     "name": "Purification",
+     "id": "opportunists_shock_baton",
+     "name": "Opportunist's Shock Baton",
      "tier": 4,
-     "description": "+20 power.",
+     "description": "Shock Baton hits 1.5x as hard on a Blinded enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "shock_baton",
+       "field": "exploits",
+       "set": "blinded"
+      },
+      {
+       "ability": "shock_baton",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -695,14 +722,21 @@
      ]
     },
     {
-     "id": "natures_guidance",
-     "name": "Nature's Guidance",
+     "id": "lingering_adrenal_shot",
+     "name": "Lingering Adrenal Shot",
      "tier": 5,
-     "description": "Mana comes back 25% faster.",
+     "description": "Adrenal Shot also heals its target for 64 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.25
+       "ability": "adrenal_shot",
+       "field": "apply",
+       "set": {
+        "id": "adrenal_shot_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 64,
+        "duration": 6
+       }
       }
      ]
     },

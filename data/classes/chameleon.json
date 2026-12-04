@@ -735,62 +735,73 @@
      ]
     },
     {
-     "id": "vengeance",
-     "name": "Vengeance",
+     "id": "marking_mangle",
+     "name": "Marking Mangle",
      "tier": 3,
-     "description": "+4% critical chance.",
+     "description": "Mangle also leaves its target Marked.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "mangle",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
     {
-     "id": "lunar_guidance",
-     "name": "Lunar Guidance",
+     "id": "lingering_regrowth",
+     "name": "Lingering Regrowth",
      "tier": 3,
-     "description": "Mana comes back 20% faster.",
+     "description": "Regrowth also heals its target for 16 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.2
+       "ability": "regrowth",
+       "field": "apply",
+       "set": {
+        "id": "regrowth_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 16,
+        "duration": 6
+       }
       }
      ]
     },
     {
-     "id": "moonglow",
-     "name": "Moonglow",
+     "id": "quick_swiftmend",
+     "name": "Quick Swiftmend",
      "tier": 4,
-     "description": "+15 power.",
+     "description": "Swiftmend no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "swiftmend",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
     {
-     "id": "balance_of_power",
-     "name": "Balance of Power",
+     "id": "free_tranquility",
+     "name": "Free Tranquility",
      "tier": 4,
-     "description": "+5% maximum health.",
+     "description": "Tranquility costs nothing.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "tranquility",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
     {
-     "id": "moonfury",
-     "name": "Moonfury",
+     "id": "patient_shred",
+     "name": "Patient Shred",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Shred keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "shred",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -842,38 +853,48 @@
      ]
     },
     {
-     "id": "thick_hide",
-     "name": "Thick Hide",
+     "id": "lasting_bash",
+     "name": "Lasting Bash",
      "tier": 2,
-     "description": "+12% armor.",
+     "description": "Bash's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "armor",
-       "mul": 1.12
+       "ability": "bash",
+       "field": "opens_for",
+       "set": 12
       }
      ]
     },
     {
-     "id": "sharpened_claws",
-     "name": "Sharpened Claws",
+     "id": "opportunists_mangle",
+     "name": "Opportunist's Mangle",
      "tier": 2,
-     "description": "+3% critical chance.",
+     "description": "Mangle hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "mangle",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "mangle",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
     {
-     "id": "predatory_strikes",
-     "name": "Predatory Strikes",
+     "id": "soaking_entangling_roots",
+     "name": "Soaking Entangling Roots",
      "tier": 3,
-     "description": "+15 power.",
+     "description": "Entangling Roots also leaves its target Doused.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "entangling_roots",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
@@ -909,26 +930,34 @@
      ]
     },
     {
-     "id": "heart_of_the_wild",
-     "name": "Heart of the Wild",
+     "id": "quick_wild_growth",
+     "name": "Quick Wild Growth",
      "tier": 4,
-     "description": "+8% maximum health.",
+     "description": "Wild Growth no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.08
+       "ability": "wild_growth",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
     {
-     "id": "leader_of_the_pack",
-     "name": "Leader of the Pack",
+     "id": "lingering_healing_touch",
+     "name": "Lingering Healing Touch",
      "tier": 5,
-     "description": "+4% critical chance.",
+     "description": "Healing Touch also heals its target for 60 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "healing_touch",
+       "field": "apply",
+       "set": {
+        "id": "healing_touch_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 60,
+        "duration": 6
+       }
       }
      ]
     },
@@ -1014,14 +1043,15 @@
      ]
     },
     {
-     "id": "gift_of_nature",
-     "name": "Gift of Nature",
+     "id": "free_tree_of_life",
+     "name": "Free Tree of Life",
      "tier": 3,
-     "description": "+20 power.",
+     "description": "Tree of Life costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "tree_of_life",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -1039,26 +1069,28 @@
      ]
     },
     {
-     "id": "living_spirit",
-     "name": "Living Spirit",
+     "id": "lasting_wild_pounce",
+     "name": "Lasting Wild Pounce",
      "tier": 4,
-     "description": "+12% maximum mana.",
+     "description": "Wild Pounce's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.12
+       "ability": "wild_pounce",
+       "field": "opens_for",
+       "set": 12
       }
      ]
     },
     {
-     "id": "empowered_rejuvenation",
-     "name": "Empowered Rejuvenation",
+     "id": "blinding_growl",
+     "name": "Blinding Growl",
      "tier": 5,
-     "description": "+25 power.",
+     "description": "Growl also leaves its target Blinded.",
      "mods": [
       {
-       "stat": "power",
-       "add": 25
+       "ability": "growl",
+       "field": "opens",
+       "set": "blinded"
       }
      ]
     },

@@ -70,36 +70,15 @@ static func build(spec: Dictionary) -> Dictionary:
 		ability["id"] = skill_id
 		abilities.append(ability)
 
+	# Talents and gear (boss items' mods, tricks) change the unit and its skills.
 	for talent_id in talents:
 		for mod in ClassKits.talent(class_id, str(talent_id)).get("mods", []):
-			if mod.has("stat"):
-				_modify(unit, str(mod["stat"]), mod)
-			elif mod.has("ability"):
-				for ability in abilities:
-					if ability["id"] == mod["ability"]:
-						_modify(ability, str(mod["field"]), mod)
-	# Boss items carry talent-like mods; tricks carry mods too (spec 003).
+			_apply_mod(unit, abilities, mod)
 	for item in spec.get("gear", []):
 		var item_mods: Array = (item.get("mods", []) as Array).duplicate()
 		item_mods.append_array(item.get("trick", {}).get("mods", []))
 		for mod in item_mods:
-			if mod.has("flag"):
-				unit[str(mod["flag"])] = mod["value"]
-				continue
-			if mod.has("abilities"):
-				for ability in abilities:
-					if _matches(ability, str(mod["abilities"])):
-						if mod.has("opening_mul"):
-							ability["opens_for"] = Openings.duration(str(ability["opens"])) * float(mod["opening_mul"])
-						else:
-							_modify(ability, str(mod["field"]), mod)
-				continue
-			if mod.has("stat"):
-				_modify(unit, str(mod["stat"]), mod)
-			elif mod.has("ability"):
-				for ability in abilities:
-					if ability["id"] == mod["ability"]:
-						_modify(ability, str(mod["field"]), mod)
+			_apply_mod(unit, abilities, mod)
 	if bool(kit.get("hybrid", false)):
 		_apply_hybrid_tax(unit, abilities, role)
 	for ability in abilities:
@@ -162,6 +141,27 @@ static func _apply_gear(unit: Dictionary, gear: Array, is_mana: bool) -> void:
 			unit["weapon_damage"] = float(unit["weapon_damage"]) + float(item["weapon_damage"])
 
 
+## One talent or gear mod (see Tricks for the kinds): a stat, one skill, a
+## group of skills, or a unit flag the sim reads. "grant" mods are handled
+## when skills are slotted.
+static func _apply_mod(unit: Dictionary, abilities: Array, mod: Dictionary) -> void:
+	if mod.has("flag"):
+		unit[str(mod["flag"])] = mod["value"]
+	elif mod.has("stat"):
+		_modify(unit, str(mod["stat"]), mod)
+	elif mod.has("ability"):
+		for ability in abilities:
+			if ability["id"] == mod["ability"]:
+				_modify(ability, str(mod["field"]), mod)
+	elif mod.has("abilities"):
+		for ability in abilities:
+			if _matches(ability, str(mod["abilities"])):
+				if mod.has("opening_mul"):
+					ability["opens_for"] = Openings.duration(str(ability["opens"])) * float(mod["opening_mul"])
+				else:
+					_modify(ability, str(mod["field"]), mod)
+
+
 ## Which abilities a trick's "abilities" mod reaches.
 static func _matches(ability: Dictionary, which: String) -> bool:
 	match which:
@@ -186,7 +186,8 @@ static func _modify(target: Dictionary, path: String, mod: Dictionary) -> void:
 		holder = target[parts[0]]
 		key = parts[1]
 	if mod.has("set"):
-		holder[key] = mod["set"]
+		var value = mod["set"]
+		holder[key] = (value as Dictionary).duplicate(true) if value is Dictionary else value
 		return
 	var value := float(holder.get(key, 0.0))
 	if mod.has("add"):

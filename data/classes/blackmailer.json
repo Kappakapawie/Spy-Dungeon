@@ -356,14 +356,15 @@
      ]
     },
     {
-     "id": "shadow_mastery",
-     "name": "Shadow Mastery",
+     "id": "marking_ruin",
+     "name": "Marking Ruin",
      "tier": 3,
-     "description": "+15 power.",
+     "description": "Ruin also leaves its target Marked.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "ruin",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
@@ -381,14 +382,15 @@
      ]
     },
     {
-     "id": "nightfall",
-     "name": "Nightfall",
+     "id": "quick_curse_of_exposure",
+     "name": "Quick Curse of Exposure",
      "tier": 4,
-     "description": "+10% maximum mana.",
+     "description": "Curse of Exposure no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.1
+       "ability": "curse_of_exposure",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -406,14 +408,15 @@
      ]
     },
     {
-     "id": "siphon_life",
-     "name": "Siphon Life",
+     "id": "free_total_ruin",
+     "name": "Free Total Ruin",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Total Ruin costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "total_ruin",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -447,14 +450,22 @@
      ]
     },
     {
-     "id": "fel_intellect",
-     "name": "Fel Intellect",
+     "id": "opportunists_expos",
+     "name": "Opportunist's Exposé",
      "tier": 1,
-     "description": "+10% maximum mana.",
+     "description": "Exposé hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.1
+       "ability": "expose",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "expose",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -472,50 +483,60 @@
      ]
     },
     {
-     "id": "fel_domination",
-     "name": "Fel Domination",
+     "id": "lingering_dirty_secret",
+     "name": "Lingering Dirty Secret",
      "tier": 2,
-     "description": "+8 power.",
+     "description": "Dirty Secret also leaves its target bleeding for 17 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "power",
-       "add": 8
+       "ability": "dirty_secret",
+       "field": "apply",
+       "set": {
+        "id": "dirty_secret_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 17,
+        "duration": 6
+       }
       }
      ]
     },
     {
-     "id": "master_summoner",
-     "name": "Master Summoner",
+     "id": "patient_dirty_secret",
+     "name": "Patient Dirty Secret",
      "tier": 3,
-     "description": "+5% maximum health.",
+     "description": "Dirty Secret keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "dirty_secret",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
     {
-     "id": "unholy_power",
-     "name": "Unholy Power",
+     "id": "lasting_curse_of_exposure",
+     "name": "Lasting Curse of Exposure",
      "tier": 3,
-     "description": "+12 power.",
+     "description": "Curse of Exposure's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "power",
-       "add": 12
+       "ability": "curse_of_exposure",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },
     {
-     "id": "demonic_sacrifice",
-     "name": "Demonic Sacrifice",
+     "id": "soaking_blackout",
+     "name": "Soaking Blackout",
      "tier": 4,
-     "description": "+3% critical chance.",
+     "description": "Blackout also leaves its target Doused.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "blackout",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
@@ -533,14 +554,15 @@
      ]
     },
     {
-     "id": "soul_link",
-     "name": "Soul Link",
+     "id": "quick_insurance_policy",
+     "name": "Quick Insurance Policy",
      "tier": 5,
-     "description": "+10% maximum health.",
+     "description": "Insurance Policy no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.1
+       "ability": "insurance_policy",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -639,14 +661,22 @@
      ]
     },
     {
-     "id": "emberstorm",
-     "name": "Emberstorm",
+     "id": "opportunists_public_disgrace",
+     "name": "Opportunist's Public Disgrace",
      "tier": 4,
-     "description": "+15 power.",
+     "description": "Public Disgrace hits 1.5x as hard on a Blinded enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "public_disgrace",
+       "field": "exploits",
+       "set": "blinded"
+      },
+      {
+       "ability": "public_disgrace",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -664,14 +694,15 @@
      ]
     },
     {
-     "id": "backlash",
-     "name": "Backlash",
+     "id": "free_scandal",
+     "name": "Free Scandal",
      "tier": 5,
-     "description": "+4% critical chance.",
+     "description": "Scandal costs nothing.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "scandal",
+       "field": "cost",
+       "set": 0
       }
      ]
     },

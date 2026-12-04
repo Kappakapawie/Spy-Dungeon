@@ -335,14 +335,15 @@
      ]
     },
     {
-     "id": "unbreakable_will",
-     "name": "Unbreakable Will",
+     "id": "marking_mind_flay",
+     "name": "Marking Mind Flay",
      "tier": 1,
-     "description": "+5% maximum health.",
+     "description": "Mind Flay also leaves its target Marked.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "mind_flay",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
@@ -373,14 +374,15 @@
      ]
     },
     {
-     "id": "inner_focus",
-     "name": "Inner Focus",
+     "id": "quick_guardian",
+     "name": "Quick Guardian",
      "tier": 3,
-     "description": "+5% critical chance.",
+     "description": "Guardian no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.05
+       "ability": "guardian",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -398,14 +400,21 @@
      ]
     },
     {
-     "id": "mental_strength",
-     "name": "Mental Strength",
+     "id": "lingering_mend",
+     "name": "Lingering Mend",
      "tier": 4,
-     "description": "+15% maximum mana.",
+     "description": "Mend also heals its target for 21 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.15
+       "ability": "mend",
+       "field": "apply",
+       "set": {
+        "id": "mend_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 21,
+        "duration": 6
+       }
       }
      ]
     },
@@ -423,14 +432,15 @@
      ]
     },
     {
-     "id": "divine_spirit",
-     "name": "Divine Spirit",
+     "id": "free_power_infusion",
+     "name": "Free Power Infusion",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Power Infusion costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "power_infusion",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -503,14 +513,15 @@
      ]
     },
     {
-     "id": "inspiration",
-     "name": "Inspiration",
+     "id": "patient_mind_spike",
+     "name": "Patient Mind Spike",
      "tier": 3,
-     "description": "+20 power.",
+     "description": "Mind Spike keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "mind_spike",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -528,14 +539,15 @@
      ]
     },
     {
-     "id": "spiritual_healing",
-     "name": "Spiritual Healing",
+     "id": "lasting_truth_serum",
+     "name": "Lasting Truth Serum",
      "tier": 4,
-     "description": "+25 power.",
+     "description": "Truth Serum's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "power",
-       "add": 25
+       "ability": "truth_serum",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },
@@ -553,14 +565,15 @@
      ]
     },
     {
-     "id": "spiritual_guidance",
-     "name": "Spiritual Guidance",
+     "id": "hurried_litany",
+     "name": "Hurried Litany",
      "tier": 5,
-     "description": "Mana comes back 30% faster.",
+     "description": "Litany fires every 9 seconds instead of 12.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.3
+       "ability": "litany",
+       "field": "every",
+       "add": -3
       }
      ]
     },
@@ -607,14 +620,15 @@
      ]
     },
     {
-     "id": "shadow_focus",
-     "name": "Shadow Focus",
+     "id": "staggering_panic",
+     "name": "Staggering Panic",
      "tier": 2,
-     "description": "+3% critical chance.",
+     "description": "Panic also leaves its target Off balance.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "panic",
+       "field": "opens",
+       "set": "off_balance"
       }
      ]
     },
@@ -658,14 +672,15 @@
      ]
     },
     {
-     "id": "darkness",
-     "name": "Darkness",
+     "id": "free_gag_order",
+     "name": "Free Gag Order",
      "tier": 4,
-     "description": "+20 power.",
+     "description": "Gag Order costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "gag_order",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -683,18 +698,15 @@
      ]
     },
     {
-     "id": "shadow_weaving",
-     "name": "Shadow Weaving",
+     "id": "lasting_interrogate",
+     "name": "Lasting Interrogate",
      "tier": 5,
-     "description": "+5% critical chance and +10 power.",
+     "description": "Interrogate's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.05
-      },
-      {
-       "stat": "power",
-       "add": 10
+       "ability": "interrogate",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },

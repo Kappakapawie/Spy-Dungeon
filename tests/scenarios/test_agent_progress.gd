@@ -61,10 +61,10 @@ func test_the_same_seed_gives_the_same_offers() -> void:
 func test_talents_follow_the_tier_rules() -> void:
 	var p := AgentProgress.new("enforcer", "tank")
 	p.gain_xp(100000)
-	assert_false(p.take_talent("defiance"), "tier 2 needs 2 points in Protection first")
+	assert_false(p.take_talent("opportunists_shield_slam"), "tier 2 needs 2 points in Protection first")
 	assert_true(p.take_talent("toughness"))
-	assert_true(p.take_talent("shield_specialization"))
-	assert_true(p.take_talent("defiance"))
+	assert_true(p.take_talent("soaking_taunt"))
+	assert_true(p.take_talent("opportunists_shield_slam"))
 	assert_eq(p.talent_points, 6)
 
 

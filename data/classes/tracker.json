@@ -306,26 +306,28 @@
      ]
     },
     {
-     "id": "thick_hide",
-     "name": "Thick Hide",
+     "id": "marking_multi_shot",
+     "name": "Marking Multi-Shot",
      "tier": 1,
-     "description": "+10% armor.",
+     "description": "Multi-Shot also leaves its target Marked.",
      "mods": [
       {
-       "stat": "armor",
-       "mul": 1.1
+       "ability": "multi_shot",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
     {
-     "id": "improved_aspect",
-     "name": "Improved Aspect",
+     "id": "quick_concussive_shot",
+     "name": "Quick Concussive Shot",
      "tier": 2,
-     "description": "+8 power.",
+     "description": "Concussive Shot no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "power",
-       "add": 8
+       "ability": "concussive_shot",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -343,14 +345,21 @@
      ]
     },
     {
-     "id": "ferocity",
-     "name": "Ferocity",
+     "id": "lingering_quick_shot",
+     "name": "Lingering Quick Shot",
      "tier": 3,
-     "description": "+3% critical chance.",
+     "description": "Quick Shot also leaves its target bleeding for 6 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "quick_shot",
+       "field": "apply",
+       "set": {
+        "id": "quick_shot_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 6,
+        "duration": 6
+       }
       }
      ]
     },
@@ -368,14 +377,22 @@
      ]
     },
     {
-     "id": "frenzy",
-     "name": "Frenzy",
+     "id": "opportunists_trueshot",
+     "name": "Opportunist's Trueshot",
      "tier": 4,
-     "description": "+12 power.",
+     "description": "Trueshot hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 12
+       "ability": "trueshot",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "trueshot",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -393,14 +410,15 @@
      ]
     },
     {
-     "id": "spirit_bond",
-     "name": "Spirit Bond",
+     "id": "free_aimed_shot",
+     "name": "Free Aimed Shot",
      "tier": 5,
-     "description": "+10% maximum health.",
+     "description": "Aimed Shot costs nothing.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.1
+       "ability": "aimed_shot",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -447,14 +465,15 @@
      ]
     },
     {
-     "id": "efficiency",
-     "name": "Efficiency",
+     "id": "patient_steady_shot",
+     "name": "Patient Steady Shot",
      "tier": 2,
-     "description": "+10% maximum mana.",
+     "description": "Steady Shot keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.1
+       "ability": "steady_shot",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -472,14 +491,15 @@
      ]
     },
     {
-     "id": "mortal_shots",
-     "name": "Mortal Shots",
+     "id": "lasting_hunters_mark",
+     "name": "Lasting Hunter's Mark",
      "tier": 3,
-     "description": "+4% critical chance.",
+     "description": "Hunter's Mark's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "hunters_mark",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },
@@ -510,14 +530,15 @@
      ]
     },
     {
-     "id": "ranged_specialization",
-     "name": "Ranged Weapon Specialization",
+     "id": "soaking_freezing_trap",
+     "name": "Soaking Freezing Trap",
      "tier": 4,
-     "description": "+15 power.",
+     "description": "Freezing Trap also leaves its target Doused.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "freezing_trap",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
@@ -564,14 +585,15 @@
      ]
     },
     {
-     "id": "survivalist",
-     "name": "Survivalist",
+     "id": "quick_explosive_trap",
+     "name": "Quick Explosive Trap",
      "tier": 1,
-     "description": "+5% maximum health.",
+     "description": "Explosive Trap no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "explosive_trap",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -602,14 +624,15 @@
      ]
     },
     {
-     "id": "savage_strikes",
-     "name": "Savage Strikes",
+     "id": "free_wyvern_sting",
+     "name": "Free Wyvern Sting",
      "tier": 3,
-     "description": "+3% critical chance.",
+     "description": "Wyvern Sting costs nothing.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "wyvern_sting",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -627,26 +650,41 @@
      ]
     },
     {
-     "id": "killer_instinct",
-     "name": "Killer Instinct",
+     "id": "lingering_kill_shot",
+     "name": "Lingering Kill Shot",
      "tier": 4,
-     "description": "+3% critical chance.",
+     "description": "Kill Shot also leaves its target bleeding for 35 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "kill_shot",
+       "field": "apply",
+       "set": {
+        "id": "kill_shot_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 35,
+        "duration": 6
+       }
       }
      ]
     },
     {
-     "id": "lightning_reflexes",
-     "name": "Lightning Reflexes",
+     "id": "opportunists_multi_shot",
+     "name": "Opportunist's Multi-Shot",
      "tier": 4,
-     "description": "+12 power.",
+     "description": "Multi-Shot hits 1.5x as hard on a Blinded enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 12
+       "ability": "multi_shot",
+       "field": "exploits",
+       "set": "blinded"
+      },
+      {
+       "ability": "multi_shot",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },

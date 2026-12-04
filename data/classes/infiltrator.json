@@ -279,14 +279,15 @@
      ]
     },
     {
-     "id": "murder",
-     "name": "Murder",
+     "id": "marking_vendetta",
+     "name": "Marking Vendetta",
      "tier": 2,
-     "description": "+10 power.",
+     "description": "Vendetta also leaves its target Marked.",
      "mods": [
       {
-       "stat": "power",
-       "add": 10
+       "ability": "vendetta",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
@@ -304,26 +305,34 @@
      ]
     },
     {
-     "id": "lethality",
-     "name": "Lethality",
+     "id": "quick_kidney_shot",
+     "name": "Quick Kidney Shot",
      "tier": 3,
-     "description": "+4% critical chance.",
+     "description": "Kidney Shot no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "kidney_shot",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
     {
-     "id": "vile_poisons",
-     "name": "Vile Poisons",
+     "id": "lingering_mutilate",
+     "name": "Lingering Mutilate",
      "tier": 3,
-     "description": "Auto-attacks deal 15% more damage.",
+     "description": "Mutilate also leaves its target bleeding for 15 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "weapon_damage",
-       "mul": 1.15
+       "ability": "mutilate",
+       "field": "apply",
+       "set": {
+        "id": "mutilate_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 15,
+        "duration": 6
+       }
       }
      ]
     },
@@ -354,18 +363,15 @@
      ]
     },
     {
-     "id": "seal_fate",
-     "name": "Seal Fate",
+     "id": "patient_take_down",
+     "name": "Patient Take Down",
      "tier": 5,
-     "description": "+5% critical chance and +10 power.",
+     "description": "Take Down keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.05
-      },
-      {
-       "stat": "power",
-       "add": 10
+       "ability": "take_down",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -412,14 +418,15 @@
      ]
     },
     {
-     "id": "lightning_reflexes",
-     "name": "Lightning Reflexes",
+     "id": "free_kick",
+     "name": "Free Kick",
      "tier": 2,
-     "description": "+5% maximum health.",
+     "description": "Kick costs nothing.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "kick",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -437,14 +444,15 @@
      ]
     },
     {
-     "id": "dual_wield",
-     "name": "Dual Wield Specialization",
+     "id": "lasting_expose_weakness",
+     "name": "Lasting Expose Weakness",
      "tier": 3,
-     "description": "Auto-attacks deal 15% more damage.",
+     "description": "Expose Weakness's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "weapon_damage",
-       "mul": 1.15
+       "ability": "expose_weakness",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },
@@ -462,14 +470,22 @@
      ]
     },
     {
-     "id": "blade_speed",
-     "name": "Blade Speed",
+     "id": "opportunists_vendetta",
+     "name": "Opportunist's Vendetta",
      "tier": 4,
-     "description": "Auto-attacks are 15% faster.",
+     "description": "Vendetta hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "weapon_speed",
-       "mul": 0.85
+       "ability": "vendetta",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "vendetta",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -487,14 +503,21 @@
      ]
     },
     {
-     "id": "weapon_expertise",
-     "name": "Weapon Expertise",
+     "id": "lingering_flurry_strike",
+     "name": "Lingering Flurry Strike",
      "tier": 5,
-     "description": "+15 power.",
+     "description": "Flurry Strike also leaves its target bleeding for 6 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "flurry_strike",
+       "field": "apply",
+       "set": {
+        "id": "flurry_strike_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 6,
+        "duration": 6
+       }
       }
      ]
     },
@@ -567,14 +590,15 @@
      ]
     },
     {
-     "id": "setup",
-     "name": "Setup",
+     "id": "soaking_sap",
+     "name": "Soaking Sap",
      "tier": 3,
-     "description": "+3% critical chance.",
+     "description": "Sap also leaves its target Doused.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "sap",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
@@ -605,26 +629,28 @@
      ]
     },
     {
-     "id": "initiative",
-     "name": "Initiative",
+     "id": "patient_backstab",
+     "name": "Patient Backstab",
      "tier": 4,
-     "description": "+12 power.",
+     "description": "Backstab keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "power",
-       "add": 12
+       "ability": "backstab",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
     {
-     "id": "cheat_death",
-     "name": "Cheat Death",
+     "id": "free_feint",
+     "name": "Free Feint",
      "tier": 5,
-     "description": "+10% maximum health.",
+     "description": "Feint costs nothing.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.1
+       "ability": "feint",
+       "field": "cost",
+       "set": 0
       }
      ]
     },

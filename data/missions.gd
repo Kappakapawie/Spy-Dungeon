@@ -19,9 +19,11 @@ static var heat_step := 0.2
 ## operations; signature skills (003/04) to 0.9: 11 early losses, 7 win (1.0
 ## cut the Syndicate Head to 42 s and unlocks to 0.37 a run); with gear tricks
 ## (003/07) 0.9 stays and health goes to 0.2 (1.0 cut the Syndicate Head to
-## 41 s). A static var so
+## 41 s); talents trading flat stats for tricks (003/06) made teams weaker
+## (14 of 18 early losses, the Syndicate Head 41 s), so back to 0.8: 13 early
+## losses, 6 win. A static var so
 ## the balance harness can sweep it.
-static var heat_damage_step := 0.9
+static var heat_damage_step := 0.8
 ## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
 ## each): 1.2 cleared the first mission 6/6 and ran 24+ minutes, 1.5 cleared
 ## it 4/6 at 17 minutes, 1.8 and above never cleared it. 1.35 aims for most

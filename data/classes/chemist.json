@@ -350,26 +350,35 @@
      ]
     },
     {
-     "id": "critical_mass",
-     "name": "Critical Mass",
+     "id": "marking_incendiary",
+     "name": "Marking Incendiary",
      "tier": 3,
-     "description": "+4% critical chance.",
+     "description": "Incendiary also leaves its target Marked.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
+       "ability": "incendiary",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
     {
-     "id": "fire_power",
-     "name": "Fire Power",
+     "id": "opportunists_thermite",
+     "name": "Opportunist's Thermite",
      "tier": 4,
-     "description": "+15 power.",
+     "description": "Thermite hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "thermite",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "thermite",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -387,14 +396,15 @@
      ]
     },
     {
-     "id": "combustion",
-     "name": "Combustion",
+     "id": "quick_napalm",
+     "name": "Quick Napalm",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Napalm no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "napalm",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -493,14 +503,21 @@
      ]
     },
     {
-     "id": "shatter",
-     "name": "Shatter",
+     "id": "lingering_cryo_round",
+     "name": "Lingering Cryo Round",
      "tier": 4,
-     "description": "+5% critical chance.",
+     "description": "Cryo Round also leaves its target bleeding for 15 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.05
+       "ability": "cryo_round",
+       "field": "apply",
+       "set": {
+        "id": "cryo_round_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 15,
+        "duration": 6
+       }
       }
      ]
     },
@@ -518,14 +535,15 @@
      ]
     },
     {
-     "id": "winters_chill",
-     "name": "Winter's Chill",
+     "id": "free_frost_grenade",
+     "name": "Free Frost Grenade",
      "tier": 5,
-     "description": "+15 power.",
+     "description": "Frost Grenade costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "frost_grenade",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -559,14 +577,15 @@
      ]
     },
     {
-     "id": "lab_focus",
-     "name": "Lab Focus",
+     "id": "lasting_sedative_dart",
+     "name": "Lasting Sedative Dart",
      "tier": 1,
-     "description": "+10% maximum mana.",
+     "description": "Sedative Dart's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.1
+       "ability": "sedative_dart",
+       "field": "opens_for",
+       "set": 16
       }
      ]
     },
@@ -584,26 +603,28 @@
      ]
     },
     {
-     "id": "magic_absorption",
-     "name": "Magic Absorption",
+     "id": "hurried_leaky_canister",
+     "name": "Hurried Leaky Canister",
      "tier": 2,
-     "description": "Mana comes back 15% faster.",
+     "description": "Leaky Canister fires every 9 seconds instead of 12.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.15
+       "ability": "leaky_canister",
+       "field": "every",
+       "add": -3
       }
      ]
     },
     {
-     "id": "arcane_meditation",
-     "name": "Arcane Meditation",
+     "id": "patient_incendiary",
+     "name": "Patient Incendiary",
      "tier": 3,
-     "description": "Mana comes back 20% faster.",
+     "description": "Incendiary keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "mana_regen",
-       "mul": 1.2
+       "ability": "incendiary",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -621,38 +642,48 @@
      ]
     },
     {
-     "id": "presence_of_mind",
-     "name": "Presence of Mind",
+     "id": "soaking_counter_agent",
+     "name": "Soaking Counter-Agent",
      "tier": 4,
-     "description": "+3% critical chance.",
+     "description": "Counter-Agent also leaves its target Doused.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "counter_agent",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
     {
-     "id": "arcane_mind",
-     "name": "Arcane Mind",
+     "id": "opportunists_cluster_charge",
+     "name": "Opportunist's Cluster Charge",
      "tier": 4,
-     "description": "+15% maximum mana.",
+     "description": "Cluster Charge hits 1.5x as hard on a Blinded enemy, using up the opening.",
      "mods": [
       {
-       "stat": "max_resource",
-       "mul": 1.15
+       "ability": "cluster_charge",
+       "field": "exploits",
+       "set": "blinded"
+      },
+      {
+       "ability": "cluster_charge",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
     {
-     "id": "arcane_power",
-     "name": "Arcane Power",
+     "id": "quick_flash_bang",
+     "name": "Quick Flash Bang",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Flash Bang no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "flash_bang",
+       "field": "gcd",
+       "set": false
       }
      ]
     },

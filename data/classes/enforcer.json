@@ -312,14 +312,15 @@
      ]
     },
     {
-     "id": "tactical_mastery",
-     "name": "Tactical Mastery",
+     "id": "marking_mortal_strike",
+     "name": "Marking Mortal Strike",
      "tier": 2,
-     "description": "+3% critical chance.",
+     "description": "Mortal Strike also leaves its target Marked.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "mortal_strike",
+       "field": "opens",
+       "set": "marked"
       }
      ]
     },
@@ -337,14 +338,15 @@
      ]
     },
     {
-     "id": "anger_management",
-     "name": "Anger Management",
+     "id": "quick_thunderclap",
+     "name": "Quick Thunderclap",
      "tier": 3,
-     "description": "+10 power.",
+     "description": "Thunderclap no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "power",
-       "add": 10
+       "ability": "thunderclap",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
@@ -362,14 +364,21 @@
      ]
     },
     {
-     "id": "impale",
-     "name": "Impale",
+     "id": "lingering_execute",
+     "name": "Lingering Execute",
      "tier": 4,
-     "description": "+3% critical chance.",
+     "description": "Execute also leaves its target bleeding for 18 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.03
+       "ability": "execute",
+       "field": "apply",
+       "set": {
+        "id": "execute_bleed",
+        "name": "Bleeding",
+        "kind": "dot",
+        "amount": 18,
+        "duration": 6
+       }
       }
      ]
     },
@@ -387,14 +396,22 @@
      ]
     },
     {
-     "id": "sweeping_strikes",
-     "name": "Sweeping Strikes",
+     "id": "opportunists_revenge",
+     "name": "Opportunist's Revenge",
      "tier": 5,
-     "description": "+20 power.",
+     "description": "Revenge hits 1.5x as hard on an Off balance enemy, using up the opening.",
      "mods": [
       {
-       "stat": "power",
-       "add": 20
+       "ability": "revenge",
+       "field": "exploits",
+       "set": "off_balance"
+      },
+      {
+       "ability": "revenge",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -441,14 +458,15 @@
      ]
     },
     {
-     "id": "unbridled_wrath",
-     "name": "Unbridled Wrath",
+     "id": "free_demoralizing_shout",
+     "name": "Free Demoralizing Shout",
      "tier": 2,
-     "description": "+8 power.",
+     "description": "Demoralizing Shout costs nothing.",
      "mods": [
       {
-       "stat": "power",
-       "add": 8
+       "ability": "demoralizing_shout",
+       "field": "cost",
+       "set": 0
       }
      ]
     },
@@ -466,14 +484,15 @@
      ]
     },
     {
-     "id": "enrage",
-     "name": "Enrage",
+     "id": "lasting_inner_rage",
+     "name": "Lasting Inner Rage",
      "tier": 3,
-     "description": "+15 power.",
+     "description": "Inner Rage's opening lasts twice as long.",
      "mods": [
       {
-       "stat": "power",
-       "add": 15
+       "ability": "inner_rage",
+       "field": "opens_for",
+       "set": 12
       }
      ]
     },
@@ -491,14 +510,15 @@
      ]
     },
     {
-     "id": "flurry",
-     "name": "Flurry",
+     "id": "patient_execute",
+     "name": "Patient Execute",
      "tier": 4,
-     "description": "Auto-attacks are 15% faster.",
+     "description": "Execute keeps the opening it cashes in, so a teammate can cash it in too.",
      "mods": [
       {
-       "stat": "weapon_speed",
-       "mul": 0.85
+       "ability": "execute",
+       "field": "exploit.keep",
+       "set": true
       }
      ]
     },
@@ -516,18 +536,15 @@
      ]
     },
     {
-     "id": "death_wish",
-     "name": "Death Wish",
+     "id": "hurried_inner_rage",
+     "name": "Hurried Inner Rage",
      "tier": 5,
-     "description": "+4% critical chance and +10 power.",
+     "description": "Inner Rage fires every 7 seconds instead of 10.",
      "mods": [
       {
-       "stat": "crit",
-       "add": 0.04
-      },
-      {
-       "stat": "power",
-       "add": 10
+       "ability": "inner_rage",
+       "field": "every",
+       "add": -3
       }
      ]
     },
@@ -561,26 +578,35 @@
      ]
     },
     {
-     "id": "shield_specialization",
-     "name": "Shield Specialization",
+     "id": "soaking_taunt",
+     "name": "Soaking Taunt",
      "tier": 1,
-     "description": "+5% maximum health.",
+     "description": "Taunt also leaves its target Doused.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "taunt",
+       "field": "opens",
+       "set": "doused"
       }
      ]
     },
     {
-     "id": "defiance",
-     "name": "Defiance",
+     "id": "opportunists_shield_slam",
+     "name": "Opportunist's Shield Slam",
      "tier": 2,
-     "description": "Cause 15% more threat.",
+     "description": "Shield Slam hits 1.5x as hard on a Blinded enemy, using up the opening.",
      "mods": [
       {
-       "stat": "threat_multiplier",
-       "mul": 1.15
+       "ability": "shield_slam",
+       "field": "exploits",
+       "set": "blinded"
+      },
+      {
+       "ability": "shield_slam",
+       "field": "exploit",
+       "set": {
+        "damage": 1.5
+       }
       }
      ]
     },
@@ -637,30 +663,34 @@
      ]
     },
     {
-     "id": "anticipation",
-     "name": "Anticipation",
+     "id": "lingering_second_wind",
+     "name": "Lingering Second Wind",
      "tier": 4,
-     "description": "+10% armor and +5% maximum health.",
+     "description": "Second Wind also heals its target for 28 a second for 6 seconds.",
      "mods": [
       {
-       "stat": "armor",
-       "mul": 1.1
-      },
-      {
-       "stat": "max_health",
-       "mul": 1.05
+       "ability": "second_wind",
+       "field": "apply",
+       "set": {
+        "id": "second_wind_glow",
+        "name": "Afterglow",
+        "kind": "hot",
+        "amount": 28,
+        "duration": 6
+       }
       }
      ]
     },
     {
-     "id": "one_handed_mastery",
-     "name": "One-Handed Mastery",
+     "id": "quick_pocket_sand",
+     "name": "Quick Pocket Sand",
      "tier": 5,
-     "description": "+10% maximum health.",
+     "description": "Pocket Sand no longer uses the global cooldown: it fires between your other skills.",
      "mods": [
       {
-       "stat": "max_health",
-       "mul": 1.1
+       "ability": "pocket_sand",
+       "field": "gcd",
+       "set": false
       }
      ]
     },
