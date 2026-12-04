@@ -32,9 +32,9 @@
     },
     {
      "when": "ally_health_below",
-     "below": 0.45,
-     "use": "flash_patch",
-     "label": "Flash Patch below 45%"
+     "below": 0.35,
+     "use": "last_rites",
+     "label": "Last Rites below 35%"
     },
     {
      "when": "ally_health_below",

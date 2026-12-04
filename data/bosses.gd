@@ -19,7 +19,9 @@ const DROPS_PER_KILL := 2
 ## the old ones divided by 1.15 and 1.3, giving the same lengths in a run.
 ## Ticket 002/05 moved the Phantom Network to the Embassy (Heat 1), so its
 ## 1.77 became 1.77 x 1.3 / 1.15 = 2.0. The Syndicate's head meets Heat 2.
-const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.35, "ace_of_spies": 2.7, "phantom_network": 2.0,
+## Ticket 003/08 (Heat damage 80% a level) made the Traitor's Poisoned Toast
+## drag his fight to 98 s as agents went down, so 2.35 became 2.05 (55 s).
+const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.05, "ace_of_spies": 2.7, "phantom_network": 2.0,
 	"syndicate_head": 2.3}
 ## Boss damage multiplier. A fight four times longer has to be sustainable:
 ## steady boss damage must stay under what the healer can keep up with, so the

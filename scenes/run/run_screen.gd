@@ -238,7 +238,7 @@ func _show_reward() -> void:
 	panel.picked.connect(_on_reward_picked)
 	_layer.add_child(panel)
 	if auto_class != "":
-		_auto(_on_reward_picked.bind(Autopilot.pick_reward(run.player, run.reward_offers)))
+		_auto(_on_reward_picked.bind(Autopilot.pick_reward(run.player, run.reward_offers, true, run.team_classes())))
 
 
 func _on_reward_picked(index: int) -> void:
@@ -436,7 +436,7 @@ func _show_level_up(report: Dictionary) -> void:
 	panel.finished.connect(_on_level_up_done.bind(report))
 	_layer.add_child(panel)
 	if auto_class != "":
-		Autopilot.choose(run.player)
+		Autopilot.choose(run.player, run.team_classes())
 		panel.refresh()
 		_auto(_on_level_up_done.bind(report))
 

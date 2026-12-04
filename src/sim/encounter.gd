@@ -40,6 +40,11 @@ var events: Array[Dictionary] = []
 ## harms (team), source}.
 var zones: Array[Dictionary] = []
 var _summon_count := 0
+## Combo sense (spec 003): exploits without a rule wait for an opening a
+## teammate can leave. Off only to measure what it adds.
+static var combo_sense := true
+## Cache for _team_can_open: "team:opening" -> bool (abilities don't change).
+var _can_open := {}
 ## The opening an exploit is cashing in right now (Asleep doesn't wake to it).
 var _exploiting := ""
 
@@ -285,11 +290,18 @@ func _act_agent(u: SimUnit) -> void:
 		_progress_cast(u)
 		return
 	_try_swing(u, _primary_enemy(u))
+	var tried_unruled := false
 	for i in u.rules.size():
 		var rule := u.rules[i]
 		var ab := u.ability(rule.ability_id)
 		if ab == null:
 			continue
+		# Skills without a rule that wait on a cooldown go before an "always"
+		# filler (a skill with no cooldown), or they would never be used (spec 003).
+		if rule.condition == SimRule.Condition.ALWAYS and ab.cooldown <= 0.0 and not tried_unruled and not u.rules_only:
+			tried_unruled = true
+			if _try_unruled(u, true):
+				return
 		var target := _rule_target(u, rule, ab)
 		if target != null and _can_use(u, ab, target):
 			_emit("rule_fired", {"source": u.id, "rule": i, "label": rule.label, "ability": ab.id, "target": target.id})
@@ -297,18 +309,48 @@ func _act_agent(u: SimUnit) -> void:
 			return
 	if not u.rules_only:
 		# Skills named in a rule are used only when their rule says so; the
-		# rest are used whenever they are ready.
-		for ab in u.abilities:
-			if _ruled(u, ab.id) or ab.consumable or ab.effect == SimAbility.Effect.FOCUS:
-				continue
-			# Trading health for mana only makes sense when mana is low and health isn't.
-			if ab.effect == SimAbility.Effect.TAP and (u.resource > u.max_resource * 0.3 or u.health_fraction() < 0.5):
-				continue
-			var target := _default_target(u, ab)
-			if target != null and _can_use(u, ab, target):
-				_start(u, ab, target)
-				return
+		# rest are used whenever they are ready, those with a cooldown first.
+		if _try_unruled(u, true) or _try_unruled(u, false):
+			return
 	_move_agent(u)
+
+
+## Uses the first ready skill that has no rule; `with_cooldown` limits it to
+## skills that have a cooldown. True if one started.
+func _try_unruled(u: SimUnit, with_cooldown: bool) -> bool:
+	for ab in u.abilities:
+		if _ruled(u, ab.id) or ab.consumable or ab.effect == SimAbility.Effect.FOCUS:
+			continue
+		if (ab.cooldown > 0.0) != with_cooldown:
+			continue
+		# Cheap checks first: this runs every tick for every agent.
+		if int(u.cooldown_ticks.get(ab.id, 0)) > 0 or (ab.on_global_cooldown and u.gcd_ticks > 0) 				or (ab.cost > 0.0 and u.resource < ab.cost) or ab.charges == 0:
+			continue
+		# Trading health for mana only makes sense when mana is low and health isn't.
+		if ab.effect == SimAbility.Effect.TAP and (u.resource > u.max_resource * 0.3 or u.health_fraction() < 0.5):
+			continue
+		var target := _default_target(u, ab)
+		if ab.exploits != "" and combo_sense and (target == null or not target.has_opening(ab.exploits)) \
+				and _team_can_open(u, ab.exploits):
+			# Combo sense: a teammate can leave this opening, so wait for it.
+			continue
+		if target != null and _can_use(u, ab, target):
+			_start(u, ab, target)
+			return true
+	return false
+
+
+## Whether anyone on u's side can leave that opening.
+func _team_can_open(u: SimUnit, opening_id: String) -> bool:
+	var key := "%d:%s" % [u.team, opening_id]
+	if not _can_open.has(key):
+		var found := false
+		for a in units:
+			if a.team == u.team:
+				for ab in a.abilities:
+					found = found or ab.opens == opening_id
+		_can_open[key] = found
+	return bool(_can_open[key])
 
 
 func _ruled(u: SimUnit, ability_id: String) -> bool:

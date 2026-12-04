@@ -11,9 +11,22 @@ const HURT := 0.6
 const FIT := 0.85
 
 
-static func choose(p: AgentProgress) -> void:
+## Combo sense (spec 003): skill picks lean toward pieces that combine with
+## the team. Off only to measure what it adds.
+static var combo_sense := true
+
+
+## `team` is the classes on the agent's team; with it, skills that set up or
+## cash in an opening the team can use are picked first.
+static func choose(p: AgentProgress, team: Array = []) -> void:
 	while not p.skill_offers.is_empty():
-		p.choose_skill(str(p.current_offer()[0]))
+		var offer := p.current_offer()
+		var pick := str(offer[0])
+		for skill_id in offer:
+			if fits_team(p.class_id, str(skill_id), team):
+				pick = str(skill_id)
+				break
+		p.choose_skill(pick)
 	var kit := ClassKits.kit(p.class_id)
 	var guard := 0
 	while p.talent_points > 0 and guard < 50:
@@ -40,7 +53,7 @@ static func choose(p: AgentProgress) -> void:
 ## False if there is nothing to choose.
 static func travel(run: RunState) -> bool:
 	if not run.reward_offers.is_empty():
-		run.take_reward(pick_reward(run.player, run.reward_offers))
+		run.take_reward(pick_reward(run.player, run.reward_offers, true, run.team_classes()))
 	var options := run.choices()
 	if options.is_empty():
 		return false
@@ -100,7 +113,10 @@ static func shop(run: RunState) -> void:
 ## Which reward to take: the biggest gear upgrade, else a skill, else a
 ## consumable, else a behaviour, else credits. Teammates have no use for
 ## credits and don't carry consumables, so they take spare gear instead.
-static func pick_reward(p: AgentProgress, offers: Array, wants_credits: bool = true) -> int:
+static func pick_reward(p: AgentProgress, offers: Array, wants_credits: bool = true, team: Array = []) -> int:
+	for i in offers.size():
+		if offers[i]["kind"] == "skill" and fits_team(p.class_id, str(offers[i]["skill"]), team):
+			return i
 	var best := -1
 	var best_gain := 0.0
 	for i in offers.size():
@@ -118,3 +134,26 @@ static func pick_reward(p: AgentProgress, offers: Array, wants_credits: bool = t
 		if offers[i]["kind"] == ("credits" if wants_credits else "gear"):
 			return i
 	return 0
+
+
+## Whether a skill sets up an opening someone on the team can cash in, or
+## cashes in one someone can leave. With no team given, nothing "fits", so
+## picks stay as they were.
+static func fits_team(class_id: String, skill_id: String, team: Array) -> bool:
+	if not combo_sense or team.is_empty():
+		return false
+	var skill: Dictionary = ClassKits.kit(class_id).get("skills", {}).get(skill_id, {})
+	var opens := str(skill.get("opens", ""))
+	var exploits := str(skill.get("exploits", ""))
+	if opens == "" and exploits == "":
+		return false
+	var members: Array = team.duplicate()
+	if not members.has(class_id):
+		members.append(class_id)
+	for member in members:
+		for other in ClassKits.kit(str(member)).get("skills", {}).values():
+			if opens != "" and str(other.get("exploits", "")) == opens:
+				return true
+			if exploits != "" and str(other.get("opens", "")) == exploits:
+				return true
+	return false

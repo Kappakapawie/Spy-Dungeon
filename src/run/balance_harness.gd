@@ -26,6 +26,7 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 	var boss_fights := {}
 	# The operation of the first agent lost for good (the player or a teammate).
 	var first_loss := 0
+	var combos := 0
 	while run.phase != RunState.Phase.DEAD and run.phase != RunState.Phase.WON and fights < max_fights:
 		if run.phase == RunState.Phase.BRIEFING:
 			run.begin_operation()
@@ -49,11 +50,12 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 			boss_seconds[boss] = float(boss_seconds.get(boss, 0.0)) + watched
 			boss_fights[boss] = int(boss_fights.get(boss, 0)) + 1
 		var op_before := run.operation
+		combos += enc.events_of_type("combo").size()
 		run.resolve_fight(enc)
 		if first_loss == 0 and (run.phase == RunState.Phase.DEAD or not run.fallen_teammates.is_empty()):
 			first_loss = op_before
 		fights += 1
-		Autopilot.choose(run.player)
+		Autopilot.choose(run.player, run.team_classes())
 	var real_minutes := (run.game_seconds / WATCH_SPEED + fights * SCREEN_SECONDS_PER_FIGHT
 		+ (run.missions_won + 1) * SCREEN_SECONDS_PER_MISSION) / 60.0
 	var boss_average := {}
@@ -68,7 +70,7 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		"missions_won": run.missions_won, "operation": run.operation, "heat": run.heat,
 		"level": run.player.level, "game_seconds": run.game_seconds, "real_minutes": real_minutes,
 		"where": str(run.death.get("where", "")), "legacy_points": run.legacy_points(),
-		"first_loss_operation": first_loss, "teammates_lost": run.fallen_teammates.size(),
+		"first_loss_operation": first_loss, "combos": combos, "teammates_lost": run.fallen_teammates.size(),
 	}
 
 
@@ -124,10 +126,14 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 	var operations := 0
 	var deaths := {}
 	var lines: Array = []
+	var combos := 0
+	var fights := 0
 	for build in builds:
 		for s in seeds:
 			var r := simulate_run(str(build[0]), str(build[1]), int(s), max_fights)
 			runs += 1
+			combos += int(r["combos"])
+			fights += int(r["fights"])
 			trash_seconds += float(r["trash_watch_seconds"]) * int(r["trash_fights"])
 			trash_fights += int(r["trash_fights"])
 			minutes += float(r["real_minutes"])
@@ -147,4 +153,5 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 	return {"runs": runs, "trash_watch_seconds": trash_seconds / maxi(trash_fights, 1),
 		"average_minutes": minutes / maxi(runs, 1), "longest_minutes": longest, "unfinished": unfinished,
 		"wins": wins, "win_rate": float(wins) / maxi(runs, 1), "deaths_by_operation": deaths,
-		"early_losses": early, "average_operation": float(operations) / maxi(runs, 1), "lines": lines}
+		"early_losses": early, "average_operation": float(operations) / maxi(runs, 1), "lines": lines,
+		"combos_per_fight": float(combos) / maxi(fights, 1)}

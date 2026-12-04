@@ -47,9 +47,9 @@
     },
     {
      "when": "ally_health_below",
-     "use": "quick_fix",
-     "label": "Quick Fix below 45%",
-     "below": 0.45
+     "use": "adrenal_shot",
+     "label": "Adrenal Shot below 35%",
+     "below": 0.35
     },
     {
      "when": "ally_health_below",

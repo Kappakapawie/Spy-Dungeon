@@ -5,9 +5,10 @@ extends GutTest
 func test_the_fight_view_plays_the_fight_and_fills_the_log() -> void:
 	var view = add_child_autofree(load("res://scenes/fight/fight_view.tscn").instantiate())
 	view.speed = 4.0
-	for i in 40:
+	for i in 60:
 		view._process(0.25)
-	assert_gt(view.encounter.tick, 300, "40 s of game time at 4x over 10 real seconds")
+	assert_true(view.encounter.tick > 300 or view.encounter.outcome != Encounter.Outcome.ONGOING,
+		"over 30 s of game time at 4x in 15 real seconds (held frames pause it), or the fight is over")
 	assert_gt(view._log.get_parsed_text().length(), 100, "log has lines")
 
 

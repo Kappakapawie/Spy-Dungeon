@@ -271,7 +271,7 @@ func _offer_rewards(elite: bool) -> void:
 		var progress := teammate_progress(mate)
 		var offers := Rewards.offers(progress, absi(hash([rng_seed, operation, node_id, mate["id"]])), elite, item_level)
 		var taken: Array = mate.get("rewards", [])
-		taken.append(offers[Autopilot.pick_reward(progress, offers, false)])
+		taken.append(offers[Autopilot.pick_reward(progress, offers, false, team_classes())])
 		mate["rewards"] = taken
 
 
@@ -630,8 +630,16 @@ func teammate_progress(mate: Dictionary, level: int = -1) -> AgentProgress:
 				mate_progress.learn_skill(str(reward["skill"]))
 			"behaviour":
 				mate_progress.learn_behaviour(str(reward["behaviour"]))
-	Autopilot.choose(mate_progress)
+	Autopilot.choose(mate_progress, team_classes())
 	return mate_progress
+
+
+## The classes on the team, the player's first.
+func team_classes() -> Array:
+	var found: Array = [player.class_id]
+	for mate in teammates:
+		found.append(str(mate["class"]))
+	return found
 
 
 func _take_spot(role: String, used: Dictionary) -> Vector2:
