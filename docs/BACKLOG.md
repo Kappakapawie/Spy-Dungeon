@@ -2,6 +2,7 @@
 
 Newest at the top. Format: `- [source, YYYY-MM-DD] item`
 
+- [Claude, 2026-12-04] After ticket 002/07 (Heat damage 30% a level): 18 guard-rail runs win 7 (39%), deaths 5 in operation 1 (at 3-5 minutes), 5 in operation 2, 1 in operation 3; 12.2 minutes on average. For balance: fewer operation-1 deaths, rarer wins, runs nearer 15-30 minutes (G2). The Traitor's fight is at 89.5 s, next to the 90 s pace limit. The Confessor healer build dies most.
 - [Claude, 2026-12-04] Unlock track (ticket 002/06): node types as unlocks are not in, since there are no new node types yet; add them to the track when there are. Track costs (250-600) follow today's too-easy runs (533 points a run); re-set them with balance so a run still earns about one unlock.
 - [Claude, 2026-12-04] Runs end now (ticket 002/05), but winning is too easy and deaths come too early. 18 uncapped autopilot runs (Enforcer tank, Confessor healer, Infiltrator DPS, 6 seeds each): 9 wins (15-22 minutes), deaths 5 in operation 1, 3 in operation 2, 1 in operation 3; the Confessor healer won 1 of 6, the Infiltrator 5 of 6. Spec 002 wants most runs to die in operation 2 or 3 and wins to be rare at first. For ticket 07's guard rails and balance (0036).
 - [creator, 2026-12-03] Maybe later: let the player shape the whole team, not just their own agent, once single-player is fun (decision 0039).
