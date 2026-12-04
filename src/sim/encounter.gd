@@ -252,8 +252,12 @@ func _tick_effects(u: SimUnit) -> void:
 
 
 func _apply_effect(target: SimUnit, effect: SimEffect) -> void:
+	# An agent's effects are their own (spec 003): a teammate's copy of the
+	# same effect stays, and only the caster's own copy is refreshed.
+	var source := unit(effect.source_id)
+	var per_caster := source != null and source.team == SimUnit.Team.AGENTS
 	for existing in target.effects.duplicate():
-		if existing.id == effect.id:
+		if existing.id == effect.id and (not per_caster or existing.source_id == effect.source_id):
 			if effect.max_stacks > 1:
 				effect.stacks = mini(existing.stacks + 1, effect.max_stacks)
 			target.effects.erase(existing)
@@ -380,7 +384,8 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 			var candidate := _default_target(u, ab)
 			if ab.target == SimAbility.Target.ALLY:
 				candidate = tank_of(u.team) if tank_of(u.team) != null else _lowest_ally(u)
-			if candidate != null and not candidate.has_effect(rule.effect_id):
+			var has_it := candidate.has_effect_from(rule.effect_id, u.id) if candidate != null and u.team == SimUnit.Team.AGENTS 				else candidate != null and candidate.has_effect(rule.effect_id)
+			if candidate != null and not has_it:
 				return candidate
 	return null
 
@@ -649,10 +654,42 @@ func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
 		# Don't waste a skill re-applying an effect that is already up, unless
 		# it stacks: stacking effects add a stack and refresh their duration.
 		var recipient := u if ab.apply_to_self else target
-		if int(ab.apply.get("max_stacks", 1)) <= 1 and recipient.has_effect(str(ab.apply.get("id", ""))):
+		var effect_id := str(ab.apply.get("id", ""))
+		var up := recipient.has_effect_from(effect_id.replace("{source}", u.id), u.id) if u.team == SimUnit.Team.AGENTS 			else recipient.has_effect(effect_id)
+		if int(ab.apply.get("max_stacks", 1)) <= 1 and up:
 			return false
+	if u.team == SimUnit.Team.AGENTS and not _would_do_something(u, ab, target):
+		return false
 	if ab.target != SimAbility.Target.SELF and u.distance_to(target) > ab.reach:
 		return false
+	return true
+
+
+## Agents never fire a skill that would do nothing (spec 003): a heal on a
+## full-health team, a mana restore at full mana, a threat drop with no
+## threat, a blast around the caster with nobody in it.
+func _would_do_something(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
+	var extra := not ab.apply.is_empty() or not ab.zone.is_empty() or ab.combo_gain > 0
+	match ab.effect:
+		SimAbility.Effect.HEAL:
+			if extra:
+				return true
+			for patient in _area(target, ab.radius, target.team):
+				if patient.health < patient.max_health:
+					return true
+			return false
+		SimAbility.Effect.RESTORE:
+			return target.resource < target.max_resource
+		SimAbility.Effect.THREAT_DROP:
+			for enemy_id in _threat:
+				if float((_threat[enemy_id] as Dictionary).get(u.id, 0.0)) > 0.0:
+					return true
+			return false
+		SimAbility.Effect.TAP:
+			return u.resource < u.max_resource and u.health > 1.0
+		SimAbility.Effect.DAMAGE:
+			if ab.target == SimAbility.Target.SELF and not extra:
+				return not _within(u, ab.radius, _other_team(u.team)).is_empty()
 	return true
 
 
@@ -684,11 +721,43 @@ func _progress_cast(u: SimUnit) -> void:
 	var target := u.cast_target
 	u.casting = null
 	u.cast_target = null
+	if target != null and not target.is_alive() and ab.effect != SimAbility.Effect.REVIVE 			and u.team == SimUnit.Team.AGENTS and ab.target != SimAbility.Target.SELF:
+		# The target fell mid-cast: an agent turns the cast on the next one in reach.
+		var next := _default_target(u, ab)
+		target = next if next != null and next.is_alive() and u.distance_to(next) <= ab.reach else null
 	if target != null and (target.is_alive() or ab.effect == SimAbility.Effect.REVIVE):
 		_resolve(u, ab, target)
+	elif u.team == SimUnit.Team.AGENTS:
+		# Nobody left to hit: the agent stops the cast and keeps its cost and cooldown.
+		u.resource = minf(u.resource + ab.cost, u.max_resource)
+		u.cooldown_ticks.erase(ab.id)
+		_emit("cast_cancelled", {"source": u.id, "ability": ab.id})
 
 
 func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
+	var first_event := events.size()
+	var setups_before := u.setups
+	_resolve_effects(u, ab, target)
+	if u.team == SimUnit.Team.AGENTS and not _did_something(first_event) and u.setups == setups_before:
+		_emit("no_effect", {"source": u.id, "ability": ab.id})
+
+
+## Whether any event since `first_event` changed the fight.
+func _did_something(first_event: int) -> bool:
+	for i in range(first_event, events.size()):
+		var e: Dictionary = events[i]
+		match str(e["type"]):
+			"heal", "restored", "damage", "absorbed":
+				if float(e.get("amount", 0.0)) > 0.0:
+					return true
+			"ability_used", "rule_fired":
+				pass
+			_:
+				return true
+	return false
+
+
+func _resolve_effects(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 	var affected: Array[SimUnit] = [target]
 	match ab.effect:
 		SimAbility.Effect.DAMAGE:

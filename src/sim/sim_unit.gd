@@ -188,6 +188,15 @@ func has_effect(effect_id: String) -> bool:
 	return false
 
 
+## Whether this unit carries `source_id`'s own copy of an effect (agents'
+## effects are kept per caster, spec 003).
+func has_effect_from(effect_id: String, source_id: String) -> bool:
+	for e in effects:
+		if e.id == effect_id and e.source_id == source_id:
+			return true
+	return false
+
+
 ## Healing received multiplier: each stack of a healing-taken effect removes
 ## (1 - amount) of healing, never below zero.
 func healing_taken_multiplier() -> float:

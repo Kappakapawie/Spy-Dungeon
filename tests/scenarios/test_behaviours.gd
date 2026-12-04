@@ -188,6 +188,8 @@ func test_spent_consumables_leave_the_bag_and_the_rest_stay() -> void:
 		if u["team"] == "enemies":
 			u["max_health"] = 1.0
 			u.erase("phases")
+		elif u["id"] == RunState.PLAYER_ID:
+			u["health"] = float(u["max_health"]) * 0.5  # a potion at full health would do nothing (spec 003)
 	var enc := Encounter.new(setup, run.fight_seed())
 	enc.run(60.0)
 	run.resolve_fight(enc)
