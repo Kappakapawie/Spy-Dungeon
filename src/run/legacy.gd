@@ -78,7 +78,7 @@ static func track() -> Array:
 		return {"name": "Recruit: " + str(kit.get("name", class_id)), "kind": "class", "grant": "unlock_" + class_id,
 			"description": "Unlocks the %s class: %s" % [str(kit.get("name", class_id)), str(kit.get("fantasy", ""))]}
 	var b := func(id: String) -> Dictionary:
-		return {"name": "Standing order: " + Behaviours.name_of(id).trim_prefix("When: ").trim_prefix("Tactic: "),
+		return {"name": "Standing order: " + Behaviours.name_of(id).trim_prefix("When: ").trim_prefix("Tactic: ").trim_prefix("Habit: "),
 			"kind": "behaviour", "grant": "behaviour_" + id,
 			"description": "Every agent starts knowing it. " + Behaviours.description(id)}
 	var kit := {"name": "Starting kit", "kind": "starting_kit", "grant": "starting_kit",
@@ -105,7 +105,7 @@ static func track() -> Array:
 		b.call("ally_targeted_by_caster"), c.call("blackmailer"),
 		{"name": "Old tricks", "kind": "skill", "grant": "free_skill",
 			"description": "Every new agent starts with a choice of one extra skill."},
-		health.duplicate(), b.call("protect_healer"), c.call("chameleon"), power.duplicate(), kit.duplicate(),
+		b.call("opening_move"), health.duplicate(), b.call("protect_healer"), c.call("chameleon"), power.duplicate(), kit.duplicate(),
 	]
 	for i in entries.size():
 		entries[i] = (entries[i] as Dictionary).duplicate()

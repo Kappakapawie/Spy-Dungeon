@@ -85,7 +85,7 @@
   "interrogate",
   "fade",
   "guardian",
-  "desperate_prayer",
+  "litany",
   "gag_order"
  ],
  "skills": {
@@ -307,6 +307,14 @@
    "cooldown": 90,
    "reach": 30,
    "signature": true
+  },
+  "litany": {
+   "name": "Litany",
+   "description": "Fires on its own every 12 seconds: heals the most hurt ally for 200.",
+   "effect": "heal",
+   "amount": 200,
+   "every": 12,
+   "reach": 30
   }
  },
  "trees": [

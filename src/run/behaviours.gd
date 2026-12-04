@@ -21,6 +21,9 @@ const BASE_CONDITIONS: Array[Dictionary] = [
 	{"when": "resource_at_least", "label": "My resource at least", "kind": "count"},
 	{"when": "enemies_at_least", "label": "Enemies at least", "kind": "count"},
 	{"when": "target_has_opening", "label": "The target has an opening my skill exploits", "kind": "none"},
+	{"when": "fight_start", "label": "At the start of a fight (once)", "kind": "none"},
+	{"when": "opening_landed", "label": "An opening just landed on an enemy", "kind": "none"},
+	{"when": "just_exploited", "label": "I just cashed in an opening", "kind": "none"},
 ]
 
 ## Conditions earned as rewards. "fits" are the roles they suit best.
@@ -40,6 +43,13 @@ const TACTICS := {
 		"description": "Makes the enemy healer your target until it falls."},
 	"protect_healer": {"name": "Guard our healer", "pick": "healer_attacker", "fits": ["dps", "tank"],
 		"description": "Makes whoever attacks your healer your target."},
+}
+
+## Habits earned as rewards: they change when things happen, with no rule.
+## "needs" says what the agent must have for the habit to do anything.
+const HABITS := {
+	"opening_move": {"name": "Opening move", "fits": ["dps", "tank", "healer"], "needs": "timed",
+		"description": "Every skill that fires on its own fires at the start of a fight, then keeps its rhythm."},
 }
 
 ## Carried in slots, used through rules, spent when used. Prices follow Slay
@@ -73,8 +83,23 @@ static func is_tactic(id: String) -> bool:
 	return TACTICS.has(id)
 
 
+static func is_habit(id: String) -> bool:
+	return HABITS.has(id)
+
+
 static func exists(id: String) -> bool:
-	return is_condition(id) or is_tactic(id)
+	return is_condition(id) or is_tactic(id) or is_habit(id)
+
+
+## Whether a habit would do anything for this agent (Opening move needs a
+## known skill that fires on its own).
+static func habit_useful(p: AgentProgress, id: String) -> bool:
+	if str(HABITS[id].get("needs", "")) == "timed":
+		for skill_id in p.known_skills():
+			if float(ClassKits.kit(p.class_id).get("skills", {}).get(skill_id, {}).get("every", 0.0)) > 0.0:
+				return true
+		return false
+	return true
 
 
 ## The conditions the rule editor offers this agent: the basics plus earned ones.
@@ -115,6 +140,8 @@ static func name_of(id: String) -> String:
 		return "When: " + str(CONDITIONS[id]["label"]).to_lower()
 	if TACTICS.has(id):
 		return "Tactic: " + str(TACTICS[id]["name"])
+	if HABITS.has(id):
+		return "Habit: " + str(HABITS[id]["name"])
 	return id
 
 
@@ -125,6 +152,8 @@ static func description(id: String) -> String:
 		return str(TACTICS[id]["description"])
 	if CONSUMABLES.has(id):
 		return str(CONSUMABLES[id]["description"])
+	if HABITS.has(id):
+		return str(HABITS[id]["description"])
 	return ""
 
 
@@ -133,6 +162,8 @@ static func fits(id: String) -> Array:
 		return CONDITIONS[id]["fits"]
 	if TACTICS.has(id):
 		return TACTICS[id]["fits"]
+	if HABITS.has(id):
+		return HABITS[id]["fits"]
 	return []
 
 

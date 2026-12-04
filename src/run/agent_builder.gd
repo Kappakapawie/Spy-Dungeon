@@ -34,6 +34,7 @@ static func build(spec: Dictionary) -> Dictionary:
 		"tank": role == "tank",
 		"rest_revive": bool(kit.get("rest_revive", false)),
 		"rules_only": bool(role_data.get("rules_only", false)),
+		"opening_move": bool(spec.get("opening_move", false)),
 		"max_health": float(base.get("max_health", 1000)) * growth,
 		"armor": float(base.get("armor", 0)) * growth,
 		"power": float(base.get("power", 0)) + POWER_PER_LEVEL * (level - 1),

@@ -63,7 +63,7 @@
   "acid_splash",
   "volatile_mix",
   "frost_grenade",
-  "evaporate",
+  "leaky_canister",
   "catalyst",
   "nerve_agent"
  ],
@@ -269,6 +269,15 @@
    "radius": 8,
    "physical": false,
    "signature": true
+  },
+  "leaky_canister": {
+   "name": "Leaky Canister",
+   "description": "Fires on its own every 12 seconds: 80 damage as it splashes the target.",
+   "amount": 80,
+   "every": 12,
+   "reach": 30,
+   "physical": false,
+   "opens": "doused"
   }
  },
  "trees": [

@@ -31,6 +31,11 @@ const MAX_SETUPS := 5
 const REVIVE_HEALTH := 0.3
 ## Enemies only heal allies below this health fraction.
 const ENEMY_HEAL_BELOW := 0.8
+## "At the start of a fight" holds for this long; "an opening just landed" and
+## "I just exploited an opening" for this long after it happened (longer than
+## the global cooldown, so a skill waiting on it still gets its turn).
+const FIGHT_START_TICKS := 50
+const COMBO_WINDOW_TICKS := 20
 
 var units: Array[SimUnit] = []
 var tick: int = 0
@@ -118,6 +123,10 @@ func step() -> void:
 		if not u.is_alive() or outcome != Outcome.ONGOING:
 			continue
 		if not u.is_disabled():
+			if not u.is_charmed():
+				_fire_timed(u)
+				if not u.is_alive() or outcome != Outcome.ONGOING:
+					continue
 			if u.team == SimUnit.Team.AGENTS and _escape_zone(u):
 				pass
 			elif u.is_charmed():
@@ -270,6 +279,8 @@ func _apply_effect(target: SimUnit, effect: SimEffect) -> void:
 				effect.stacks = mini(existing.stacks + 1, effect.max_stacks)
 			target.effects.erase(existing)
 	target.effects.append(effect)
+	if effect.kind == SimEffect.Kind.OPENING:
+		target.opening_tick = tick
 	if effect.disables() and target.casting != null:
 		target.casting = null
 		target.cast_target = null
@@ -281,6 +292,34 @@ func _remove_effect(u: SimUnit, effect: SimEffect) -> void:
 	if u.effects.has(effect):
 		u.effects.erase(effect)
 		_emit("effect_ended", {"target": u.id, "effect": effect.id, "name": effect.display_name})
+
+
+# --- Timed skills ------------------------------------------------------------
+
+## Fires each timed skill whose time has come (spec 003): on its own, off the
+## global cooldown, even mid-cast. A skill with nobody in reach (or nothing
+## to do) waits and fires as soon as it can.
+func _fire_timed(u: SimUnit) -> void:
+	for ab in u.abilities:
+		if ab.every <= 0.0:
+			continue
+		if not u.timed_ticks.has(ab.id):
+			u.timed_ticks[ab.id] = 0 if u.opening_move else roundi(ab.every * TICKS_PER_SECOND)
+		u.timed_ticks[ab.id] = int(u.timed_ticks[ab.id]) - 1
+		if int(u.timed_ticks[ab.id]) > 0:
+			continue
+		var target := _default_target(u, ab)
+		if target == null or not target.is_alive():
+			continue
+		if ab.target != SimAbility.Target.SELF and u.distance_to(target) > ab.reach:
+			continue
+		if u.team == SimUnit.Team.AGENTS and not _would_do_something(u, ab, target):
+			continue
+		u.timed_ticks[ab.id] = roundi(ab.every * TICKS_PER_SECOND)
+		_emit("ability_used", {"source": u.id, "ability": ab.id, "target": target.id, "timed": true})
+		_resolve(u, ab, target)
+		if outcome != Outcome.ONGOING:
+			return
 
 
 # --- Agents ------------------------------------------------------------------
@@ -304,6 +343,8 @@ func _act_agent(u: SimUnit) -> void:
 				return
 		var target := _rule_target(u, rule, ab)
 		if target != null and _can_use(u, ab, target):
+			rule.fired = true
+			rule.fired_tick = tick
 			_emit("rule_fired", {"source": u.id, "rule": i, "label": rule.label, "ability": ab.id, "target": target.id})
 			_start(u, ab, target)
 			return
@@ -319,7 +360,7 @@ func _act_agent(u: SimUnit) -> void:
 ## skills that have a cooldown. True if one started.
 func _try_unruled(u: SimUnit, with_cooldown: bool) -> bool:
 	for ab in u.abilities:
-		if _ruled(u, ab.id) or ab.consumable or ab.effect == SimAbility.Effect.FOCUS:
+		if _ruled(u, ab.id) or ab.consumable or ab.effect == SimAbility.Effect.FOCUS or ab.every > 0.0:
 			continue
 		if (ab.cooldown > 0.0) != with_cooldown:
 			continue
@@ -419,6 +460,22 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 			if ab.target == SimAbility.Target.ENEMY:
 				var wanted := rule.effect_id if rule.effect_id != "" else ab.exploits
 				return _enemy_with_opening(u, wanted, ab.reach)
+		SimRule.Condition.FIGHT_START:
+			if not rule.fired and tick < FIGHT_START_TICKS:
+				return _default_target(u, ab)
+		SimRule.Condition.OPENING_LANDED:
+			var fresh: SimUnit = null
+			for e in _alive(_other_team(u.team)):
+				if tick - e.opening_tick <= COMBO_WINDOW_TICKS and e.opening_tick > rule.fired_tick and e.opening() != null 						and (fresh == null or e.opening_tick > fresh.opening_tick):
+					fresh = e
+			if fresh != null:
+				return fresh if ab.target == SimAbility.Target.ENEMY and ab.effect != SimAbility.Effect.FOCUS else _default_target(u, ab)
+		SimRule.Condition.JUST_EXPLOITED:
+			if tick - u.exploit_tick <= COMBO_WINDOW_TICKS and u.exploit_tick > rule.fired_tick:
+				var victim := u.exploit_target
+				if ab.target == SimAbility.Target.ENEMY and ab.effect != SimAbility.Effect.FOCUS and victim != null and victim.is_alive():
+					return victim
+				return _default_target(u, ab)
 		SimRule.Condition.ENEMY_TARGETS_ME:
 			for e in _alive(_other_team(u.team)):
 				if e.current_target == u and not e.is_disabled():
@@ -688,6 +745,8 @@ func _try_swing(u: SimUnit, target: SimUnit) -> void:
 
 
 func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
+	if ab.every > 0.0:
+		return false
 	if ab.effect == SimAbility.Effect.REVIVE:
 		if target.is_alive() or (not ab.in_combat):
 			return false
@@ -841,6 +900,8 @@ func _resolve_effects(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 			_apply_effect(target, SimEffect.from_dict(ab.exploit["apply"], u.id))
 		if bool(ab.exploit.get("refund", false)):
 			u.resource = minf(u.resource + ab.cost, u.max_resource)
+		u.exploit_tick = tick
+		u.exploit_target = target
 		_emit("combo", {"source": u.id, "setup": opening.source_id, "target": target.id, "opening": opening.id,
 			"ability": ab.id, "bonus": bonus})
 	if ab.opens != "" and Openings.exists(ab.opens):

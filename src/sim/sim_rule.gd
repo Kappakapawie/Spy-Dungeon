@@ -23,6 +23,9 @@ enum Condition {
 	ENEMY_TARGETS_ME,
 	ALLY_TARGETED_BY_CASTER,
 	TARGET_HAS_OPENING,
+	FIGHT_START,
+	OPENING_LANDED,
+	JUST_EXPLOITED,
 }
 
 const _CONDITIONS := {
@@ -45,6 +48,9 @@ const _CONDITIONS := {
 	"enemy_targets_me": Condition.ENEMY_TARGETS_ME,
 	"ally_targeted_by_caster": Condition.ALLY_TARGETED_BY_CASTER,
 	"target_has_opening": Condition.TARGET_HAS_OPENING,
+	"fight_start": Condition.FIGHT_START,
+	"opening_landed": Condition.OPENING_LANDED,
+	"just_exploited": Condition.JUST_EXPLOITED,
 }
 
 var condition: Condition = Condition.ALWAYS
@@ -58,6 +64,11 @@ var label: String = ""
 ## TARGET_HAS_OPENING: the opening to wait for ("" = the one the skill
 ## exploits, or any).
 var effect_id: String = ""
+## Whether this rule has fired in this fight (FIGHT_START fires once).
+var fired: bool = false
+## The tick it last fired: the combo conditions react once to each opening
+## or exploit, not again on the same one.
+var fired_tick: int = -1000000
 
 
 static func from_dict(d: Dictionary) -> SimRule:

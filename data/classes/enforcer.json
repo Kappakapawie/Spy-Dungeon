@@ -82,7 +82,7 @@
  "learnable": [
   "pummel",
   "thunderclap",
-  "shield_block",
+  "inner_rage",
   "second_wind",
   "pocket_sand",
   "cleave",
@@ -266,12 +266,19 @@
   },
   "wrecking_ball": {
    "name": "Wrecking Ball",
-   "description": "A shoulder charge for 370 that leaves the target off balance.",
-   "amount": 370,
+   "description": "A shoulder charge for 340 that leaves the target off balance.",
+   "amount": 340,
    "cost": 30,
    "cooldown": 60,
    "opens": "off_balance",
    "signature": true
+  },
+  "inner_rage": {
+   "name": "Inner Rage",
+   "description": "Fires on its own every 10 seconds: a 90 hit.",
+   "amount": 90,
+   "every": 10,
+   "opens": "off_balance"
   }
  },
  "trees": [

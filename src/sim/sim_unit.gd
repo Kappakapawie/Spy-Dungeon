@@ -85,6 +85,15 @@ var taunt_ticks: int = 0
 
 # Agent state: an enemy a tactic told this agent to focus (null = the team's).
 var focus: SimUnit = null
+## Opening move (spec 003): timed skills fire at the start of the fight.
+var opening_move: bool = false
+## Ticks until each timed skill fires: ability id -> ticks.
+var timed_ticks: Dictionary = {}
+## The tick an opening last landed on this unit, and the tick this unit last
+## cashed one in (and on whom), for the combo rule conditions.
+var opening_tick: int = -1000000
+var exploit_tick: int = -1000000
+var exploit_target: SimUnit = null
 
 
 static func from_dict(d: Dictionary) -> SimUnit:
@@ -113,6 +122,7 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.weapon_speed = float(d.get("weapon_speed", 0.0))
 	u.rest_revive = bool(d.get("rest_revive", false))
 	u.rules_only = bool(d.get("rules_only", false))
+	u.opening_move = bool(d.get("opening_move", false))
 	u.is_pet = bool(d.get("pet", false))
 	u.class_id = str(d.get("class", ""))
 	u.phases = d.get("phases", [])

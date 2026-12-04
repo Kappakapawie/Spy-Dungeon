@@ -69,6 +69,9 @@ var opens_for: float = 0.0
 ## Exploits: the opening this skill cashes in, and what it gains on it:
 ## {damage (a multiplier), apply (an extra effect), refund (cost back),
 ## keep (leave the opening up)}.
+## Timed skills (spec 003): fire on their own every this many seconds, off
+## the global cooldown and outside the rules (0 = an ordinary skill).
+var every: float = 0.0
 var exploits: String = ""
 var exploit: Dictionary = {}
 
@@ -105,6 +108,7 @@ static func from_dict(d: Dictionary) -> SimAbility:
 	a.opens = str(d.get("opens", ""))
 	a.opens_for = float(d.get("opens_for", 0.0))
 	a.exploits = str(d.get("exploits", ""))
+	a.every = float(d.get("every", 0.0))
 	a.exploit = d.get("exploit", {})
 	return a
 

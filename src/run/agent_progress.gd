@@ -278,6 +278,7 @@ func build_spec(extra: Dictionary = {}) -> Dictionary:
 		"rules": rules.duplicate(true),
 		"consumables": consumables.duplicate(),
 		"tactics": behaviours.filter(func(b): return Behaviours.is_tactic(str(b))),
+		"opening_move": behaviours.has("opening_move"),
 	}
 	spec.merge(extra, true)
 	return spec

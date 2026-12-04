@@ -111,8 +111,10 @@ static func _roll(rng: RandomNumberGenerator, weights: Array) -> String:
 static func _behaviour_offer(p: AgentProgress, rng: RandomNumberGenerator) -> Dictionary:
 	var pool: Array = []
 	var weights: Array = []
-	for id in Behaviours.CONDITIONS.keys() + Behaviours.TACTICS.keys():
+	for id in Behaviours.CONDITIONS.keys() + Behaviours.TACTICS.keys() + Behaviours.HABITS.keys():
 		if p.behaviours.has(id):
+			continue
+		if Behaviours.is_habit(str(id)) and not Behaviours.habit_useful(p, str(id)):
 			continue
 		pool.append(id)
 		weights.append(ROLE_FIT if Behaviours.fits(str(id)).has(p.role) else 1.0)
@@ -123,7 +125,7 @@ static func _behaviour_offer(p: AgentProgress, rng: RandomNumberGenerator) -> Di
 
 
 static func behaviour_reason(p: AgentProgress, id: String) -> String:
-	var kind := "New tactic" if Behaviours.is_tactic(id) else "New rule condition"
+	var kind := "New tactic" if Behaviours.is_tactic(id) else ("New habit" if Behaviours.is_habit(id) else "New rule condition")
 	var text := "%s: %s" % [kind, Behaviours.description(id)]
 	if Behaviours.is_tactic(id):
 		text += " Comes with a rule to use it."
