@@ -77,10 +77,10 @@
   "purge"
  ],
  "learnable": [
-  "flash_patch",
+  "last_rites",
   "renew",
   "mass_mend",
-  "panic",
+  "truth_serum",
   "mind_spike",
   "interrogate",
   "fade",
@@ -177,7 +177,11 @@
    "cast": 1.5,
    "cost": 40,
    "reach": 30,
-   "physical": false
+   "physical": false,
+   "exploits": "marked",
+   "exploit": {
+    "damage": 3.0
+   }
   },
   "interrogate": {
    "name": "Interrogate",
@@ -191,7 +195,8 @@
     "kind": "dot",
     "amount": 22,
     "duration": 18
-   }
+   },
+   "opens": "marked"
   },
   "fade": {
    "name": "Fade",
@@ -270,6 +275,27 @@
    "cost": 50,
    "reach": 30,
    "physical": false
+  },
+  "truth_serum": {
+   "name": "Truth Serum",
+   "description": "Puts an enemy the team is not fighting to sleep; damage wakes it.",
+   "effect": "none",
+   "pick": "secondary",
+   "cost": 40,
+   "cooldown": 30,
+   "reach": 30,
+   "opens": "asleep",
+   "opens_for": 10
+  },
+  "last_rites": {
+   "name": "Last Rites",
+   "description": "Heals an ally for 900 after a 1.5-second cast.",
+   "effect": "heal",
+   "amount": 900,
+   "cast": 1.5,
+   "cost": 90,
+   "cooldown": 45,
+   "reach": 30
   }
  },
  "trees": [

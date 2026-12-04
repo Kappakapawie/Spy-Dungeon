@@ -239,7 +239,8 @@
     "name": "Bashed",
     "kind": "stun",
     "duration": 3
-   }
+   },
+   "opens": "off_balance"
   },
   "barkskin": {
    "name": "Barkskin",
@@ -258,7 +259,7 @@
   },
   "demoralizing_roar": {
    "name": "Demoralizing Roar",
-   "description": "Enemies within 10 metres deal 15% less damage for 15 seconds.",
+   "description": "Enemies within 10 metres deal 30% less damage for 8 seconds.",
    "effect": "none",
    "radius": 10,
    "cost": 10,
@@ -266,9 +267,10 @@
     "id": "demoralizing_roar",
     "name": "Demoralized",
     "kind": "damage_done",
-    "amount": 0.85,
-    "duration": 15
-   }
+    "amount": 0.7,
+    "duration": 8
+   },
+   "cooldown": 15
   },
   "rebirth": {
    "name": "Rebirth",
@@ -305,7 +307,7 @@
   },
   "thick_skin": {
    "name": "Thick Skin",
-   "description": "Take 15% less damage for 20 seconds.",
+   "description": "Take 40% less damage for 8 seconds.",
    "effect": "none",
    "target": "self",
    "cooldown": 30,
@@ -314,8 +316,8 @@
     "id": "thick_skin",
     "name": "Thick Skin",
     "kind": "damage_taken",
-    "amount": 0.85,
-    "duration": 20
+    "amount": 0.6,
+    "duration": 8
    }
   },
   "survival_instincts": {
@@ -384,7 +386,11 @@
    "description": "A heavy slash that builds one setup.",
    "amount": 95,
    "cost": 60,
-   "combo_gain": 1
+   "combo_gain": 1,
+   "exploits": "blinded",
+   "exploit": {
+    "damage": 2.0
+   }
   },
   "rip": {
    "name": "Rip",
@@ -462,7 +468,7 @@
   },
   "savage_roar": {
    "name": "Savage Roar",
-   "description": "Deal 15% more damage for 20 seconds.",
+   "description": "Deal 35% more damage for 10 seconds.",
    "effect": "none",
    "target": "self",
    "cooldown": 30,
@@ -472,8 +478,8 @@
     "id": "savage_roar",
     "name": "Savage Roar",
     "kind": "damage_done",
-    "amount": 1.15,
-    "duration": 20
+    "amount": 1.35,
+    "duration": 10
    }
   },
   "rejuvenation": {
@@ -510,9 +516,9 @@
   },
   "healing_touch": {
    "name": "Healing Touch",
-   "description": "Heals an ally for 420 after a 3.5-second cast.",
+   "description": "Heals an ally for 750 after a 3.5-second cast.",
    "effect": "heal",
-   "amount": 420,
+   "amount": 750,
    "cast": 3.5,
    "cost": 90,
    "reach": 30
@@ -626,7 +632,7 @@
   },
   "tree_of_life": {
    "name": "Tree of Life",
-   "description": "Allies within 30 metres take 10% less damage for 20 seconds.",
+   "description": "Allies within 30 metres take 30% less damage for 8 seconds.",
    "effect": "none",
    "target": "self",
    "radius": 30,
@@ -638,8 +644,8 @@
     "id": "tree_of_life",
     "name": "Tree of Life",
     "kind": "damage_taken",
-    "amount": 0.9,
-    "duration": 20
+    "amount": 0.7,
+    "duration": 8
    }
   }
  },

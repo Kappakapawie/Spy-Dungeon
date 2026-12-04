@@ -75,7 +75,11 @@
    "amount": 30,
    "per_point": 45,
    "cost": 35,
-   "finisher": true
+   "finisher": true,
+   "exploits": "off_balance",
+   "exploit": {
+    "damage": 1.5
+   }
   },
   "kick": {
    "name": "Kick",
@@ -91,7 +95,11 @@
    "description": "A heavy strike that builds one setup.",
    "amount": 95,
    "cost": 60,
-   "combo_gain": 1
+   "combo_gain": 1,
+   "exploits": "blinded",
+   "exploit": {
+    "damage": 2.0
+   }
   },
   "garrote": {
    "name": "Garrote",
@@ -156,7 +164,8 @@
     "name": "Kidney Shot",
     "kind": "stun",
     "duration": 3
-   }
+   },
+   "opens": "off_balance"
   },
   "blade_rush": {
    "name": "Blade Rush",
@@ -175,29 +184,28 @@
   },
   "expose_weakness": {
    "name": "Expose Weakness",
-   "description": "The target takes 10% more damage from everyone for 20 seconds.",
+   "description": "The target takes 25% more damage from everyone for 8 seconds.",
    "effect": "none",
    "cost": 25,
    "apply": {
     "id": "exposed",
     "name": "Exposed",
     "kind": "damage_taken",
-    "amount": 1.1,
-    "duration": 20
-   }
+    "amount": 1.25,
+    "duration": 8
+   },
+   "cooldown": 12,
+   "opens": "marked"
   },
   "hemorrhage": {
    "name": "Hemorrhage",
-   "description": "A strike that builds one setup and makes the target take 5% more damage.",
+   "description": "A strike that builds one setup.",
    "amount": 70,
    "cost": 35,
    "combo_gain": 1,
-   "apply": {
-    "id": "hemorrhage",
-    "name": "Hemorrhage",
-    "kind": "damage_taken",
-    "amount": 1.05,
-    "duration": 15
+   "exploits": "marked",
+   "exploit": {
+    "damage": 2.0
    }
   },
   "feint": {

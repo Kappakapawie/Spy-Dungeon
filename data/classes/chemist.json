@@ -75,7 +75,11 @@
    "cast": 2.5,
    "cost": 80,
    "reach": 30,
-   "physical": false
+   "physical": false,
+   "exploits": "doused",
+   "exploit": {
+    "damage": 2.5
+   }
   },
   "cryo_round": {
    "name": "Cryo Round",
@@ -118,24 +122,21 @@
    "amount": 110,
    "radius": 10,
    "cost": 90,
-   "cooldown": 8,
+   "cooldown": 15,
    "reach": 30,
-   "physical": false
+   "physical": false,
+   "opens": "blinded"
   },
   "sedative_dart": {
    "name": "Sedative Dart",
-   "description": "Puts an enemy the team is not fighting to sleep for 20 seconds; damage wakes it.",
+   "description": "Puts an enemy the team is not fighting to sleep; damage wakes it.",
    "effect": "none",
    "pick": "secondary",
    "cost": 40,
    "cooldown": 20,
    "reach": 30,
-   "apply": {
-    "id": "sedative_dart",
-    "name": "Sedated",
-    "kind": "incapacitate",
-    "duration": 20
-   }
+   "opens": "asleep",
+   "opens_for": 15
   },
   "napalm": {
    "name": "Napalm",
@@ -150,7 +151,8 @@
     "radius": 5,
     "dps": 45,
     "duration": 10
-   }
+   },
+   "opens": "doused"
   },
   "acid_splash": {
    "name": "Acid Splash",

@@ -84,7 +84,7 @@
   "thunderclap",
   "shield_block",
   "second_wind",
-  "rend",
+  "pocket_sand",
   "cleave",
   "intimidate",
   "demoralizing_shout",
@@ -136,9 +136,10 @@
    "amount": 30,
    "radius": 8,
    "cost": 20,
-   "cooldown": 6,
+   "cooldown": 10,
    "threat": 2.0,
-   "physical": false
+   "physical": false,
+   "opens": "off_balance"
   },
   "shield_block": {
    "name": "Shield Block",
@@ -201,7 +202,7 @@
   },
   "demoralizing_shout": {
    "name": "Demoralizing Shout",
-   "description": "Enemies within 10 metres deal 15% less damage for 15 seconds.",
+   "description": "Enemies within 10 metres deal 30% less damage for 8 seconds.",
    "effect": "none",
    "radius": 10,
    "cost": 10,
@@ -209,9 +210,10 @@
     "id": "demoralized",
     "name": "Demoralized",
     "kind": "damage_done",
-    "amount": 0.85,
-    "duration": 15
-   }
+    "amount": 0.7,
+    "duration": 8
+   },
+   "cooldown": 15
   },
   "revenge": {
    "name": "Revenge",
@@ -225,7 +227,11 @@
    "name": "Execute",
    "description": "A huge blow. Best on enemies below 20% health.",
    "amount": 180,
-   "cost": 15
+   "cost": 15,
+   "exploits": "off_balance",
+   "exploit": {
+    "damage": 2.0
+   }
   },
   "mortal_strike": {
    "name": "Mortal Strike",
@@ -248,6 +254,15 @@
    "cost": 20,
    "cooldown": 6,
    "threat": 3.0
+  },
+  "pocket_sand": {
+   "name": "Pocket Sand",
+   "description": "Throws grit in an enemy's eyes.",
+   "effect": "none",
+   "cost": 10,
+   "cooldown": 20,
+   "reach": 5,
+   "opens": "blinded"
   }
  },
  "trees": [

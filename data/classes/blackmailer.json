@@ -89,7 +89,11 @@
    "cast": 2.5,
    "cost": 55,
    "reach": 30,
-   "physical": false
+   "physical": false,
+   "exploits": "marked",
+   "exploit": {
+    "damage": 2.0
+   }
   },
   "turn_informant": {
    "name": "Turn an Informant",
@@ -140,11 +144,15 @@
    "cost": 80,
    "cooldown": 8,
    "reach": 30,
-   "physical": false
+   "physical": false,
+   "exploits": "asleep",
+   "exploit": {
+    "damage": 2.5
+   }
   },
   "curse_of_weakness": {
    "name": "Curse of Weakness",
-   "description": "The target deals 15% less damage for 20 seconds.",
+   "description": "The target deals 40% less damage for 8 seconds.",
    "effect": "none",
    "cost": 25,
    "reach": 30,
@@ -152,23 +160,19 @@
     "id": "curse_of_weakness",
     "name": "Curse of Weakness",
     "kind": "damage_done",
-    "amount": 0.85,
-    "duration": 20
-   }
+    "amount": 0.6,
+    "duration": 8
+   },
+   "cooldown": 20
   },
   "curse_of_exposure": {
    "name": "Curse of Exposure",
-   "description": "The target takes 10% more damage from everyone for 20 seconds.",
+   "description": "Blows the target's cover.",
    "effect": "none",
    "cost": 25,
    "reach": 30,
-   "apply": {
-    "id": "curse_of_exposure",
-    "name": "Curse of Exposure",
-    "kind": "damage_taken",
-    "amount": 1.1,
-    "duration": 20
-   }
+   "cooldown": 12,
+   "opens": "marked"
   },
   "intimidation_campaign": {
    "name": "Intimidation Campaign",

@@ -25,8 +25,24 @@ static func kit(class_id: String) -> Dictionary:
 		if not parsed is Dictionary:
 			push_error("Class kit is not valid JSON: " + path)
 			return {}
+		_describe_openings(parsed)
 		_cache[class_id] = parsed
 	return _cache[class_id]
+
+
+## Every skill that sets up or exploits an opening says so in its
+## description, so offers and the level-up screen name it (spec 003).
+static func _describe_openings(k: Dictionary) -> void:
+	for skill in k.get("skills", {}).values():
+		var text := str(skill.get("description", ""))
+		var opens := str(skill.get("opens", ""))
+		if opens != "" and not text.contains(Openings.name_of(opens)):
+			text += " Leaves it %s." % Openings.name_of(opens)
+		var exploits := str(skill.get("exploits", ""))
+		if exploits != "" and not text.contains(Openings.name_of(exploits)):
+			var damage := float(skill.get("exploit", {}).get("damage", 1.0))
+			text += " On a %s enemy: %s damage." % [Openings.name_of(exploits), ("%.1fx" % damage).replace(".0x", "x")]
+		skill["description"] = text.strip_edges()
 
 
 ## Roles the class can take, default first.
