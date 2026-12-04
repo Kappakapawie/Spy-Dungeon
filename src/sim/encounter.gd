@@ -36,6 +36,8 @@ const ENEMY_HEAL_BELOW := 0.8
 ## the global cooldown, so a skill waiting on it still gets its turn).
 const FIGHT_START_TICKS := 50
 const COMBO_WINDOW_TICKS := 20
+## Last stand (a gear trick) triggers below this health fraction.
+const LAST_STAND_BELOW := 0.3
 
 var units: Array[SimUnit] = []
 var tick: int = 0
@@ -865,6 +867,12 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 	var first_event := events.size()
 	var setups_before := u.setups
 	_resolve_effects(u, ab, target)
+	# Double tap (a gear trick): the first skill of the fight fires twice.
+	if u.echo_first and not u.echo_used and not ab.consumable and ab.effect != SimAbility.Effect.FOCUS:
+		u.echo_used = true
+		if target.is_alive() and outcome == Outcome.ONGOING:
+			_emit("trick", {"source": u.id, "trick": "double_tap", "ability": ab.id})
+			_resolve_effects(u, ab, target)
 	if u.team == SimUnit.Team.AGENTS and not _did_something(first_event) and u.setups == setups_before:
 		_emit("no_effect", {"source": u.id, "ability": ab.id})
 
@@ -902,6 +910,8 @@ func _resolve_effects(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 			u.resource = minf(u.resource + ab.cost, u.max_resource)
 		u.exploit_tick = tick
 		u.exploit_target = target
+		if u.combo_heal > 0.0 and u.is_alive():
+			_heal(u, u, u.max_health * u.combo_heal, "combo_heal")
 		_emit("combo", {"source": u.id, "setup": opening.source_id, "target": target.id, "opening": opening.id,
 			"ability": ab.id, "bonus": bonus})
 	if ab.opens != "" and Openings.exists(ab.opens):
@@ -1060,6 +1070,13 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 		dst.resource = minf(dst.resource + amount * ADRENALINE_FROM_TAKEN, dst.max_resource)
 	if dst.health > 0.0 and not dst.phases.is_empty():
 		_check_phase(dst)
+	if src != null and src.first_hit_opens != "" and dst.health > 0.0 and src.team != dst.team 			and not src.first_hit_done.has(dst.id):
+		src.first_hit_done[dst.id] = true
+		_apply_effect(dst, Openings.effect(src.first_hit_opens, 0.0, src.id))
+	if dst.last_stand > 0.0 and not dst.last_stand_used and dst.health > 0.0 			and dst.health < dst.max_health * LAST_STAND_BELOW:
+		dst.last_stand_used = true
+		_apply_effect(dst, SimEffect.from_dict({"id": "last_stand", "name": "Last Stand", "kind": "absorb",
+			"amount": dst.max_health * dst.last_stand, "duration": 10.0}, dst.id))
 	if dst.health <= 0.0:
 		for e in dst.effects:
 			if e.kind == SimEffect.Kind.REVIVE_ON_DOWN:

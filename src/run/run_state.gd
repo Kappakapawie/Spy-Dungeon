@@ -237,7 +237,7 @@ func enter_node(node_id: String) -> Dictionary:
 			phase = Phase.MAP
 			var rng := RandomNumberGenerator.new()
 			rng.seed = fight_seed()
-			fence_stock = Fence.stock(rng, player.level + heat)
+			fence_stock = Fence.stock(rng, player.level + heat, player.class_id)
 		"intel":
 			phase = Phase.MAP
 			result["revealed"] = op_map.reveal_all()
@@ -665,12 +665,12 @@ func _roll_loot(defeated: int) -> Array:
 	var loot: Array = []
 	for i in defeated:
 		if rng.randf() < DROP_CHANCE:
-			loot.append(Items.generate(rng, item_level))
+			loot.append(Items.generate(rng, item_level, "", "", player.class_id))
 	if is_boss_fight():
 		loot.append_array(Bosses.drop(boss_id(), rng, item_level))
 	if node_type() == "elite":
 		# Elites always drop something better than standard.
-		loot.append(Items.generate(rng, item_level, "classified" if rng.randf() < 0.3 else "field"))
+		loot.append(Items.generate(rng, item_level, "classified" if rng.randf() < 0.3 else "field", "", player.class_id))
 	for item in loot:
 		player.pick_up(item)
 	return loot

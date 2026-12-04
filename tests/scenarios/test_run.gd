@@ -83,7 +83,7 @@ func test_kills_give_experience_and_bosses_give_more() -> void:
 func test_heat_makes_enemies_tougher() -> void:
 	var calm: Dictionary = Missions.trash(0, 1, 3, 0)[0]
 	var hot: Dictionary = Missions.trash(0, 1, 3, 1)[0]
-	assert_almost_eq(float(hot["max_health"]) / float(calm["max_health"]), 1.15, 0.0001)
+	assert_almost_eq(float(hot["max_health"]) / float(calm["max_health"]), 1.0 + Missions.heat_step, 0.0001)
 
 
 func test_the_healer_revives_a_downed_agent_while_resting() -> void:

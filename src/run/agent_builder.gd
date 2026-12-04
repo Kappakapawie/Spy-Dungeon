@@ -78,9 +78,22 @@ static func build(spec: Dictionary) -> Dictionary:
 				for ability in abilities:
 					if ability["id"] == mod["ability"]:
 						_modify(ability, str(mod["field"]), mod)
-	# Boss items carry talent-like mods.
+	# Boss items carry talent-like mods; tricks carry mods too (spec 003).
 	for item in spec.get("gear", []):
-		for mod in item.get("mods", []):
+		var item_mods: Array = (item.get("mods", []) as Array).duplicate()
+		item_mods.append_array(item.get("trick", {}).get("mods", []))
+		for mod in item_mods:
+			if mod.has("flag"):
+				unit[str(mod["flag"])] = mod["value"]
+				continue
+			if mod.has("abilities"):
+				for ability in abilities:
+					if _matches(ability, str(mod["abilities"])):
+						if mod.has("opening_mul"):
+							ability["opens_for"] = Openings.duration(str(ability["opens"])) * float(mod["opening_mul"])
+						else:
+							_modify(ability, str(mod["field"]), mod)
+				continue
 			if mod.has("stat"):
 				_modify(unit, str(mod["stat"]), mod)
 			elif mod.has("ability"):
@@ -149,6 +162,18 @@ static func _apply_gear(unit: Dictionary, gear: Array, is_mana: bool) -> void:
 			unit["weapon_damage"] = float(unit["weapon_damage"]) + float(item["weapon_damage"])
 
 
+## Which abilities a trick's "abilities" mod reaches.
+static func _matches(ability: Dictionary, which: String) -> bool:
+	match which:
+		"timed":
+			return float(ability.get("every", 0.0)) > 0.0
+		"exploits":
+			return str(ability.get("exploits", "")) != ""
+		"setups":
+			return str(ability.get("opens", "")) != "" and Openings.exists(str(ability["opens"]))
+	return false
+
+
 ## Adds to or multiplies a number in a dictionary; "apply.amount" reaches into
 ## the ability's applied effect.
 static func _modify(target: Dictionary, path: String, mod: Dictionary) -> void:
@@ -160,6 +185,9 @@ static func _modify(target: Dictionary, path: String, mod: Dictionary) -> void:
 			return
 		holder = target[parts[0]]
 		key = parts[1]
+	if mod.has("set"):
+		holder[key] = mod["set"]
+		return
 	var value := float(holder.get(key, 0.0))
 	if mod.has("add"):
 		value += float(mod["add"])

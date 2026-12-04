@@ -83,6 +83,10 @@ func _item_row(item: Dictionary) -> HBoxContainer:
 		return row
 	var score := run.player.upgrade_score(item)
 	var verdict := "upgrade" if score > 0.0 else "not better"
+	if item.has("trick"):
+		var why := Tricks.reason(item["trick"], run.player)
+		if why != "":
+			verdict += "; trick " + why
 	var l := _label("%s  (%s)" % [Items.describe(item), verdict], 18, BETTER if score > 0.0 else WORSE)
 	l.custom_minimum_size = Vector2(1050, 0)
 	row.add_child(l)

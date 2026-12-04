@@ -120,7 +120,7 @@ func test_each_boss_drops_two_different_items_from_its_table() -> void:
 		for item in drops:
 			assert_has(names, item["name"])
 			assert_true(item["rarity"] in ["classified", "top_secret"])
-			assert_string_contains(Items.describe(item), str(item["bonus"]))
+			assert_string_contains(Items.describe(item), str(item["trick"]["text"]))
 
 
 func test_boss_item_bonuses_apply() -> void:

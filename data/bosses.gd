@@ -217,85 +217,93 @@ static func _syndicate_head() -> Dictionary:
 # --- Loot --------------------------------------------------------------------
 
 ## Each boss has six unique items; two drop per kill. "stats" are shares of
-## the item's stat budget; "mods" work like talent mods (see AgentBuilder).
+## the item's stat budget; each carries a fixed trick (spec 003, ticket 07)
+## instead of a small percentage.
 static func loot_table(boss_id: String) -> Array:
 	match boss_id:
 		"dancer":
 			return [
 				{"name": "Mata's Silk Veil", "slot": "head", "stats": {"stamina": 0.4, "intellect": 0.6},
-					"mods": [{"stat": "mana_regen", "mul": 1.1}], "bonus": "+10% mana regeneration"},
+					"trick": Tricks.make("long_openings")},
 				{"name": "Fan of the Seventh Veil", "slot": "off_hand", "stats": {"intellect": 0.5, "wits": 0.5},
-					"mods": [{"ability": "mend", "field": "amount", "mul": 1.1}], "bonus": "Mend heals 10% more"},
+					"trick": Tricks.make("quick_timer")},
 				{"name": "Garter Derringer", "slot": "weapon", "stats": {"might": 0.5, "precision": 0.5},
-					"mods": [{"stat": "crit", "add": 0.02}], "bonus": "+2% critical chance"},
+					"trick": Tricks.make("first_hit_marked")},
 				{"name": "Ankle-Bell Slippers", "slot": "feet", "stats": {"stamina": 0.5, "might": 0.5},
-					"mods": [{"ability": "kick", "field": "cooldown", "add": -2.0}], "bonus": "Kick's cooldown is 2 seconds shorter"},
+					"trick": Tricks.skill_opens("Kick", "kick", "off_balance")},
 				{"name": "Choker of Whispers", "slot": "gadget", "stats": {"precision": 0.6, "might": 0.4},
-					"mods": [{"stat": "threat_multiplier", "mul": 0.9}], "bonus": "Cause 10% less threat"},
+					"trick": Tricks.make("double_tap")},
 				{"name": "Velvet Bodyguard Jacket", "slot": "chest", "stats": {"armor": 0.5, "stamina": 0.5},
-					"mods": [{"ability": "taunt", "field": "cooldown", "add": -1.0}], "bonus": "Taunt's cooldown is 1 second shorter"},
+					"trick": Tricks.skill_opens("Taunt", "taunt", "blinded")},
 			]
 		"gentleman_traitor":
 			return [
 				{"name": "Cambridge Scarf", "slot": "head", "stats": {"stamina": 0.5, "intellect": 0.5},
-					"mods": [{"stat": "max_health", "mul": 1.03}], "bonus": "+3% maximum health"},
+					"trick": Tricks.make("last_stand")},
 				{"name": "Moscow Rules Pocketbook", "slot": "off_hand", "stats": {"armor": 0.5, "stamina": 0.5},
-					"mods": [{"ability": "shield_wall", "field": "cooldown", "add": -10.0}], "bonus": "Shield Wall's cooldown is 10 seconds shorter"},
+					"trick": Tricks.make("sharp_exploits")},
 				{"name": "Sword Cane of the Third Man", "slot": "weapon", "stats": {"might": 0.6, "precision": 0.4},
-					"mods": [{"stat": "power", "add": 10.0}], "bonus": "+10 power"},
+					"trick": Tricks.make("first_hit_off_balance")},
 				{"name": "Old Boy's Tie Pin", "slot": "gadget", "stats": {"wits": 0.5, "intellect": 0.5},
-					"mods": [{"ability": "field_shield", "field": "apply.amount", "mul": 1.15}], "bonus": "Field Shield absorbs 15% more"},
+					"trick": Tricks.make("combo_heal")},
 				{"name": "Bespoke Savile Row Suit", "slot": "chest", "stats": {"armor": 0.4, "stamina": 0.6},
-					"mods": [{"stat": "armor", "mul": 1.05}], "bonus": "+5% armor"},
+					"trick": Tricks.make("free_exploits")},
 				{"name": "Double Agent's Gloves", "slot": "hands", "stats": {"might": 0.5, "precision": 0.5},
-					"mods": [{"ability": "take_down", "field": "per_point", "mul": 1.08}], "bonus": "Take Down deals 8% more per setup"},
+					"trick": Tricks.skill_opens("Take Down", "take_down", "marked")},
 			]
 		"ace_of_spies":
 			return [
 				{"name": "Reilly's Many Passports", "slot": "gadget", "stats": {"precision": 0.5, "might": 0.5},
-					"mods": [{"stat": "max_health", "mul": 1.03}], "bonus": "+3% maximum health"},
+					"trick": Tricks.make("double_tap")},
 				{"name": "Fireproof Greatcoat", "slot": "chest", "stats": {"armor": 0.5, "stamina": 0.5},
-					"mods": [{"stat": "armor", "mul": 1.05}], "bonus": "+5% armor"},
+					"trick": Tricks.make("last_stand")},
 				{"name": "Count's Rapier", "slot": "weapon", "stats": {"might": 0.6, "precision": 0.4},
-					"mods": [{"stat": "crit", "add": 0.02}], "bonus": "+2% critical chance"},
+					"trick": Tricks.make("sharp_exploits")},
 				{"name": "Sailor's Deck Shoes", "slot": "feet", "stats": {"stamina": 0.5, "wits": 0.5},
-					"mods": [{"stat": "mana_regen", "mul": 1.08}], "bonus": "+8% mana regeneration"},
+					"trick": Tricks.make("quick_timer")},
 				{"name": "Diplomat's Pouch", "slot": "off_hand", "stats": {"intellect": 0.6, "stamina": 0.4},
-					"mods": [{"ability": "flash_patch", "field": "cost", "mul": 0.9}], "bonus": "Flash Patch costs 10% less"},
+					"trick": Tricks.make("long_openings")},
 				{"name": "Smoke-Stained Gloves", "slot": "hands", "stats": {"might": 0.5, "precision": 0.5},
-					"mods": [{"ability": "backstab", "field": "amount", "mul": 1.1}], "bonus": "Backstab deals 10% more damage"},
+					"trick": Tricks.make("first_hit_blinded")},
 			]
 		"phantom_network":
 			return [
 				{"name": "Garbo's Ledger of 27 Names", "slot": "gadget", "stats": {"intellect": 0.5, "wits": 0.5},
-					"mods": [{"stat": "power", "add": 12.0}], "bonus": "+12 power"},
+					"trick": Tricks.make("first_hit_doused")},
 				{"name": "Handler's Fedora", "slot": "head", "stats": {"stamina": 0.5, "armor": 0.5},
-					"mods": [{"stat": "threat_multiplier", "mul": 1.1}], "bonus": "Cause 10% more threat"},
+					"trick": Tricks.skill_opens("Taunt", "taunt", "off_balance")},
 				{"name": "Silenced Pistol of Lisbon", "slot": "weapon", "stats": {"might": 0.5, "precision": 0.5},
-					"mods": [{"stat": "crit", "add": 0.03}], "bonus": "+3% critical chance"},
+					"trick": Tricks.make("double_tap")},
 				{"name": "Double-Cross Trench Coat", "slot": "chest", "stats": {"intellect": 0.5, "stamina": 0.5},
-					"mods": [{"ability": "renew", "field": "apply.amount", "mul": 1.15}], "bonus": "Renew heals 15% more"},
+					"trick": Tricks.make("combo_heal")},
 				{"name": "Fortitude Cufflinks", "slot": "hands", "stats": {"armor": 0.5, "stamina": 0.5},
-					"mods": [{"ability": "shield_block", "field": "cooldown", "add": -3.0}], "bonus": "Shield Block's cooldown is 3 seconds shorter"},
+					"trick": Tricks.make("free_exploits")},
 				{"name": "Operation Bodyguard Boots", "slot": "feet", "stats": {"might": 0.5, "stamina": 0.5},
-					"mods": [{"ability": "kick", "field": "cooldown", "add": -2.0}], "bonus": "Kick's cooldown is 2 seconds shorter"},
+					"trick": Tricks.skill_opens("Kick", "kick", "marked")},
 			]
 		"syndicate_head":
 			return [
 				{"name": "Admiral's Braided Cap", "slot": "head", "stats": {"stamina": 0.5, "wits": 0.5},
-					"mods": [{"stat": "max_health", "mul": 1.04}], "bonus": "+4% maximum health"},
+					"trick": Tricks.make("last_stand")},
 				{"name": "Abwehr Signet", "slot": "gadget", "stats": {"precision": 0.5, "intellect": 0.5},
-					"mods": [{"stat": "power", "add": 14.0}], "bonus": "+14 power"},
+					"trick": Tricks.make("quick_timer")},
 				{"name": "Naval Dirk", "slot": "weapon", "stats": {"might": 0.6, "precision": 0.4},
-					"mods": [{"stat": "crit", "add": 0.03}], "bonus": "+3% critical chance"},
+					"trick": Tricks.make("sharp_exploits")},
 				{"name": "Double Game Greatcoat", "slot": "chest", "stats": {"armor": 0.5, "stamina": 0.5},
-					"mods": [{"stat": "armor", "mul": 1.06}], "bonus": "+6% armor"},
+					"trick": Tricks.make("long_openings")},
 				{"name": "Kill Order Gloves", "slot": "hands", "stats": {"might": 0.5, "precision": 0.5},
-					"mods": [{"stat": "threat_multiplier", "mul": 0.9}], "bonus": "Cause 10% less threat"},
+					"trick": Tricks.make("first_hit_marked")},
 				{"name": "Deck Boots of the Tirpitz", "slot": "feet", "stats": {"stamina": 0.5, "intellect": 0.5},
-					"mods": [{"stat": "mana_regen", "mul": 1.1}], "bonus": "+10% mana regeneration"},
+					"trick": Tricks.make("free_exploits")},
 			]
 	return []
+
+
+## A boss item's fixed trick, without the slot the pool's version names.
+static func _trick_of(template: Dictionary) -> Dictionary:
+	var trick: Dictionary = (template["trick"] as Dictionary).duplicate(true)
+	trick.erase("slot")
+	return trick
 
 
 ## Two different items from the boss's table: Classified, or Top Secret one
@@ -317,8 +325,7 @@ static func drop(boss_id: String, rng: RandomNumberGenerator, item_level: int) -
 			"rarity": rarity,
 			"item_level": item_level,
 			"stats": stats,
-			"mods": template["mods"],
-			"bonus": template["bonus"],
+			"trick": _trick_of(template),
 			"boss": boss_id,
 		}
 		if template["slot"] == "weapon":

@@ -94,6 +94,18 @@ var timed_ticks: Dictionary = {}
 var opening_tick: int = -1000000
 var exploit_tick: int = -1000000
 var exploit_target: SimUnit = null
+## Gear tricks (spec 003, ticket 07).
+## Double tap: the first skill resolved in the fight resolves twice.
+var echo_first: bool = false
+var echo_used: bool = false
+## The first hit on each enemy leaves this opening ("" = none).
+var first_hit_opens: String = ""
+var first_hit_done: Dictionary = {}
+## Cashing in an opening heals this share of maximum health.
+var combo_heal: float = 0.0
+## The first drop below 30% health brings a shield of this share of maximum health.
+var last_stand: float = 0.0
+var last_stand_used: bool = false
 
 
 static func from_dict(d: Dictionary) -> SimUnit:
@@ -123,6 +135,10 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.rest_revive = bool(d.get("rest_revive", false))
 	u.rules_only = bool(d.get("rules_only", false))
 	u.opening_move = bool(d.get("opening_move", false))
+	u.echo_first = bool(d.get("echo_first", false))
+	u.first_hit_opens = str(d.get("first_hit_opens", ""))
+	u.combo_heal = float(d.get("combo_heal", 0.0))
+	u.last_stand = float(d.get("last_stand", 0.0))
 	u.is_pet = bool(d.get("pet", false))
 	u.class_id = str(d.get("class", ""))
 	u.phases = d.get("phases", [])

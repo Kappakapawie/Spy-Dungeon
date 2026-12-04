@@ -39,10 +39,10 @@ static func sell_price(item: Dictionary) -> int:
 	return maxi(1, roundi(price(item) * SELL_SHARE))
 
 
-static func stock(rng: RandomNumberGenerator, item_level: int) -> Array:
+static func stock(rng: RandomNumberGenerator, item_level: int, class_id: String = "") -> Array:
 	var items: Array = []
 	for rarity in STOCK_RARITIES:
-		items.append(Items.generate(rng, item_level, rarity))
+		items.append(Items.generate(rng, item_level, rarity, "", class_id))
 	# A Health Potion always, and one other consumable.
 	var others: Array = Behaviours.CONSUMABLES.keys().filter(func(k): return k != "health_potion")
 	var picks: Array = ["health_potion", others[rng.randi_range(0, others.size() - 1)]]

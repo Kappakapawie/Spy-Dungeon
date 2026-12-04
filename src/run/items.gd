@@ -23,6 +23,8 @@ const RARITY_COLORS := {
 }
 ## Chance weights for world drops, in RARITIES order.
 const RARITY_WEIGHTS: Array[int] = [60, 30, 9, 1]
+## Rarities that always carry a trick (spec 003, ticket 07).
+const TRICK_RARITIES: Array[String] = ["classified", "top_secret"]
 const RARITY_BUDGET := {"standard": 1.0, "field": 1.3, "classified": 1.7, "top_secret": 2.2}
 const SLOT_BUDGET := {
 	"weapon": 1.4, "chest": 1.2, "legs": 1.1, "head": 1.0,
@@ -60,7 +62,9 @@ const SUFFIXES: Array[String] = [
 
 
 ## A random item. Leave rarity or slot empty to roll them.
-static func generate(rng: RandomNumberGenerator, item_level: int, rarity: String = "", slot: String = "") -> Dictionary:
+## Classified and Top Secret items roll a trick that fits the slot and, when
+## class_id is given, the class (spec 003).
+static func generate(rng: RandomNumberGenerator, item_level: int, rarity: String = "", slot: String = "", class_id: String = "") -> Dictionary:
 	if slot == "":
 		slot = SLOTS[rng.randi_range(0, SLOTS.size() - 1)]
 	if rarity == "":
@@ -90,6 +94,10 @@ static func generate(rng: RandomNumberGenerator, item_level: int, rarity: String
 	}
 	if slot == "weapon":
 		item["weapon_damage"] = roundi(WEAPON_DAMAGE_PER_LEVEL * item_level * float(RARITY_BUDGET[rarity]))
+	if rarity in TRICK_RARITIES:
+		var trick := Tricks.roll(rng, slot, class_id)
+		if not trick.is_empty():
+			item["trick"] = trick
 	return item
 
 
@@ -103,6 +111,8 @@ static func score(item: Dictionary, class_id: String) -> float:
 	for stat in stats:
 		total += float(stats[stat]) * float(weights.get(stat, 0.0))
 	total += float(item.get("weapon_damage", 0)) * float(weights.get("weapon_damage", 0.0))
+	if item.has("trick"):
+		total += Tricks.score(item["trick"], total, class_id)
 	return total
 
 
@@ -116,6 +126,8 @@ static func describe(item: Dictionary) -> String:
 		parts.append("%d weapon damage" % int(item["weapon_damage"]))
 	if item.has("bonus"):
 		parts.append(str(item["bonus"]))
+	if item.has("trick"):
+		parts.append("Trick: " + str(item["trick"]["text"]))
 	return "%s %s · %s · %s" % [RARITY_NAMES[item["rarity"]], str(item["name"]), SLOT_NAMES[item["slot"]], ", ".join(parts)]
 
 

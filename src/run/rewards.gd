@@ -77,13 +77,21 @@ static func _gear_offer(p: AgentProgress, rng: RandomNumberGenerator, elite: boo
 	var rarity := _roll(rng, ELITE_RARITY_WEIGHTS) if elite else _roll(rng, Items.RARITY_WEIGHTS)
 	var best: Dictionary = {}
 	for i in GEAR_CANDIDATES:
-		var item := Items.generate(rng, item_level, rarity)
+		var item := Items.generate(rng, item_level, rarity, "", p.class_id)
 		if best.is_empty() or p.upgrade_score(item) > p.upgrade_score(best):
 			best = item
 	return {"kind": "gear", "item": best, "reason": gear_reason(p, best)}
 
 
 static func gear_reason(p: AgentProgress, item: Dictionary) -> String:
+	var text := _gear_verdict(p, item)
+	if item.has("trick"):
+		var why := Tricks.reason(item["trick"], p)
+		text += ". Trick: %s%s" % [str(item["trick"]["text"]), " (" + why + ")" if why != "" else ""]
+	return text
+
+
+static func _gear_verdict(p: AgentProgress, item: Dictionary) -> String:
 	var slot_name := str(Items.SLOT_NAMES[item["slot"]])
 	var worn: Dictionary = p.equipped.get(str(item["slot"]), {})
 	var gain := p.upgrade_score(item)
