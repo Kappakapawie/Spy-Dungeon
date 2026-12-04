@@ -62,6 +62,15 @@ var charges: int = -1
 ## Heals (or RESTORE resource) by this share of the target's maximum instead
 ## of a flat amount plus power. 0 means a flat amount.
 var of_max: float = 0.0
+## Setups (spec 003): the opening this skill leaves on the enemies it hits,
+## and for how long (0 = the opening's own duration).
+var opens: String = ""
+var opens_for: float = 0.0
+## Exploits: the opening this skill cashes in, and what it gains on it:
+## {damage (a multiplier), apply (an extra effect), refund (cost back),
+## keep (leave the opening up)}.
+var exploits: String = ""
+var exploit: Dictionary = {}
 
 
 static func from_dict(d: Dictionary) -> SimAbility:
@@ -93,6 +102,10 @@ static func from_dict(d: Dictionary) -> SimAbility:
 	a.consumable = bool(d.get("consumable", false))
 	a.charges = int(d.get("charges", -1))
 	a.of_max = float(d.get("of_max", 0.0))
+	a.opens = str(d.get("opens", ""))
+	a.opens_for = float(d.get("opens_for", 0.0))
+	a.exploits = str(d.get("exploits", ""))
+	a.exploit = d.get("exploit", {})
 	return a
 
 

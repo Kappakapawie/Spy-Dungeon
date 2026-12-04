@@ -3,7 +3,7 @@ extends RefCounted
 ## A timed effect on a unit: damage or healing over time, a shield, a damage
 ## modifier, or crowd control.
 
-enum Kind { DOT, HOT, ABSORB, DAMAGE_TAKEN, DAMAGE_DONE, STUN, INCAPACITATE, HEALING_TAKEN, CHARM, REVIVE_ON_DOWN }
+enum Kind { DOT, HOT, ABSORB, DAMAGE_TAKEN, DAMAGE_DONE, STUN, INCAPACITATE, HEALING_TAKEN, CHARM, REVIVE_ON_DOWN, OPENING }
 
 const _KINDS := {
 	"dot": Kind.DOT,
@@ -16,6 +16,7 @@ const _KINDS := {
 	"healing_taken": Kind.HEALING_TAKEN,
 	"charm": Kind.CHARM,
 	"revive_on_down": Kind.REVIVE_ON_DOWN,
+	"opening": Kind.OPENING,
 }
 const HARMFUL_KINDS := [Kind.DOT, Kind.STUN, Kind.INCAPACITATE, Kind.CHARM]
 
@@ -55,4 +56,4 @@ static func from_dict(d: Dictionary, source: String) -> SimEffect:
 
 
 func disables() -> bool:
-	return kind == Kind.STUN or kind == Kind.INCAPACITATE
+	return kind == Kind.STUN or kind == Kind.INCAPACITATE or (kind == Kind.OPENING and id == "asleep")

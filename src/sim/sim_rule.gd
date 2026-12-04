@@ -22,6 +22,7 @@ enum Condition {
 	BOSS_HEALTH_BELOW,
 	ENEMY_TARGETS_ME,
 	ALLY_TARGETED_BY_CASTER,
+	TARGET_HAS_OPENING,
 }
 
 const _CONDITIONS := {
@@ -43,6 +44,7 @@ const _CONDITIONS := {
 	"boss_health_below": Condition.BOSS_HEALTH_BELOW,
 	"enemy_targets_me": Condition.ENEMY_TARGETS_ME,
 	"ally_targeted_by_caster": Condition.ALLY_TARGETED_BY_CASTER,
+	"target_has_opening": Condition.TARGET_HAS_OPENING,
 }
 
 var condition: Condition = Condition.ALWAYS
@@ -52,7 +54,9 @@ var threshold: float = 1.0
 var ability_id: String = ""
 ## Short text shown on screen when the rule fires.
 var label: String = ""
-## For MISSING_EFFECT: the effect id to look for on the skill's target.
+## For MISSING_EFFECT: the effect id to look for on the skill's target. For
+## TARGET_HAS_OPENING: the opening to wait for ("" = the one the skill
+## exploits, or any).
 var effect_id: String = ""
 
 
@@ -62,5 +66,5 @@ static func from_dict(d: Dictionary) -> SimRule:
 	r.threshold = float(d.get("below", d.get("at_least", 1.0)))
 	r.ability_id = str(d.get("use", ""))
 	r.label = str(d.get("label", ""))
-	r.effect_id = str(d.get("effect", ""))
+	r.effect_id = str(d.get("effect", d.get("opening", "")))
 	return r

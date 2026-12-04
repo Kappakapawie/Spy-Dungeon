@@ -40,6 +40,8 @@ var events: Array[Dictionary] = []
 ## harms (team), source}.
 var zones: Array[Dictionary] = []
 var _summon_count := 0
+## The opening an exploit is cashing in right now (Asleep doesn't wake to it).
+var _exploiting := ""
 
 var _rng := RandomNumberGenerator.new()
 var _threat: Dictionary = {}  # enemy id -> {unit id: float}, insertion-ordered
@@ -255,7 +257,8 @@ func _apply_effect(target: SimUnit, effect: SimEffect) -> void:
 	# An agent's effects are their own (spec 003): a teammate's copy of the
 	# same effect stays, and only the caster's own copy is refreshed.
 	var source := unit(effect.source_id)
-	var per_caster := source != null and source.team == SimUnit.Team.AGENTS
+	# Openings are the exception: one of each per enemy, whoever left it.
+	var per_caster := source != null and source.team == SimUnit.Team.AGENTS and effect.kind != SimEffect.Kind.OPENING
 	for existing in target.effects.duplicate():
 		if existing.id == effect.id and (not per_caster or existing.source_id == effect.source_id):
 			if effect.max_stacks > 1:
@@ -370,6 +373,10 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 			for e in _alive(_other_team(u.team)):
 				if e.is_boss and e.health_fraction() < rule.threshold:
 					return e if ab.target == SimAbility.Target.ENEMY and ab.effect != SimAbility.Effect.FOCUS else _default_target(u, ab)
+		SimRule.Condition.TARGET_HAS_OPENING:
+			if ab.target == SimAbility.Target.ENEMY:
+				var wanted := rule.effect_id if rule.effect_id != "" else ab.exploits
+				return _enemy_with_opening(u, wanted, ab.reach)
 		SimRule.Condition.ENEMY_TARGETS_ME:
 			for e in _alive(_other_team(u.team)):
 				if e.current_target == u and not e.is_disabled():
@@ -431,9 +438,24 @@ func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
 				if ab.pick == SimAbility.Pick.STRONGEST:
 					return _strongest_damage_dealer(u)
 				return u.current_target
+			if ab.exploits != "":
+				var opened := _enemy_with_opening(u, ab.exploits, ab.reach)
+				if opened != null:
+					return opened
 			if ab.pick == SimAbility.Pick.SECONDARY:
 				return _secondary_enemy(u)
 			return _primary_enemy(u)
+
+
+## An enemy in reach with that opening ("" = any), the team's focus first.
+func _enemy_with_opening(u: SimUnit, opening_id: String, reach: float) -> SimUnit:
+	var focus := _primary_enemy(u)
+	if focus != null and focus.has_opening(opening_id) and u.distance_to(focus) <= reach:
+		return focus
+	for e in _alive(_other_team(u.team)):
+		if e.has_opening(opening_id) and u.distance_to(e) <= reach:
+			return e
+	return null
 
 
 ## The enemy a focus tactic points at: their healer, or whoever attacks ours.
@@ -485,7 +507,7 @@ func _secondary_enemy(u: SimUnit) -> SimUnit:
 
 func _is_incapacitated(u: SimUnit) -> bool:
 	for e in u.effects:
-		if e.kind == SimEffect.Kind.INCAPACITATE:
+		if e.kind == SimEffect.Kind.INCAPACITATE or (e.kind == SimEffect.Kind.OPENING and e.id == "asleep"):
 			return true
 	return false
 
@@ -687,6 +709,10 @@ func _would_do_something(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
 			return false
 		SimAbility.Effect.TAP:
 			return u.resource < u.max_resource and u.health > 1.0
+		SimAbility.Effect.NONE:
+			# A setup whose opening is already up, with nothing else to do.
+			if ab.opens != "" and ab.apply.is_empty() and ab.zone.is_empty() and target.has_opening(ab.opens):
+				return false
 		SimAbility.Effect.DAMAGE:
 			if ab.target == SimAbility.Target.SELF and not extra:
 				return not _within(u, ab.radius, _other_team(u.team)).is_empty()
@@ -758,12 +784,37 @@ func _did_something(first_event: int) -> bool:
 
 
 func _resolve_effects(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
+	# An exploit on its opening (spec 003): a bigger hit, maybe an extra
+	# effect or the cost back, and the opening is used up unless kept.
+	var opening: SimEffect = target.opening(ab.exploits) if ab.exploits != "" and target.team != u.team else null
+	var bonus := float(ab.exploit.get("damage", 1.0)) if opening != null else 1.0
+	if opening != null:
+		_exploiting = opening.id
+	_resolve_main(u, ab, target, bonus)
+	_exploiting = ""
+	if opening != null:
+		if not bool(ab.exploit.get("keep", false)):
+			_remove_effect(target, opening)
+		if ab.exploit.has("apply") and target.is_alive():
+			_apply_effect(target, SimEffect.from_dict(ab.exploit["apply"], u.id))
+		if bool(ab.exploit.get("refund", false)):
+			u.resource = minf(u.resource + ab.cost, u.max_resource)
+		_emit("combo", {"source": u.id, "setup": opening.source_id, "target": target.id, "opening": opening.id,
+			"ability": ab.id, "bonus": bonus})
+	if ab.opens != "" and Openings.exists(ab.opens):
+		for victim in _area(target, ab.radius, target.team):
+			if victim.is_alive() and victim.team != u.team:
+				_apply_effect(victim, Openings.effect(ab.opens, ab.opens_for, u.id))
+
+
+func _resolve_main(u: SimUnit, ab: SimAbility, target: SimUnit, bonus: float) -> void:
 	var affected: Array[SimUnit] = [target]
 	match ab.effect:
 		SimAbility.Effect.DAMAGE:
 			var amount := ab.amount + u.power
 			if ab.finisher:
 				amount += ab.per_point * u.setups
+			amount *= bonus
 			var crit := false
 			if u.crit_chance > 0.0 and _rng.randf() < u.crit_chance:
 				crit = true
@@ -890,6 +941,8 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 		_emit("absorbed", {"source": src.id if src != null else "", "target": dst.id, "amount": absorbed})
 	for cc in dst.effects.duplicate():
 		if cc.kind == SimEffect.Kind.INCAPACITATE:
+			_remove_effect(dst, cc)
+		elif cc.kind == SimEffect.Kind.OPENING and cc.id == "asleep" and _exploiting != "asleep":
 			_remove_effect(dst, cc)
 	if amount <= 0.0:
 		return

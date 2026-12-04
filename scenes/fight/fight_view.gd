@@ -612,10 +612,55 @@ func _draw_effect_markers(u: SimUnit, p: Vector2, radius: float) -> void:
 				has_dot = true
 	if has_shield:
 		draw_arc(p, radius + 6.0, 0.0, TAU, 32, PAPER, 3.0)
+	var markers := opening_markers(u)
+	for i in markers.size():
+		_draw_opening_marker(str(markers[i]), p + Vector2(-radius - 4.0 - i * 18.0, -radius - 4.0), radius)
 	if has_dot:
 		var drip := p + Vector2(radius, -radius)
 		draw_circle(drip, 8.0, INK)
 		draw_circle(drip, 5.0, map_art.color_for("danger") if u.team == SimUnit.Team.AGENTS else PAPER)
+
+
+## The markers of the openings on a unit (spec 003), in Openings order.
+static func opening_markers(u: SimUnit) -> Array:
+	var found: Array = []
+	for id in Openings.IDS:
+		if u.has_opening(id):
+			found.append(Openings.marker(id))
+	return found
+
+
+## Openings are drawn, not written: a petrol drip, a flash, a tilt, a
+## crosshair, sleeping Zs.
+func _draw_opening_marker(marker: String, at: Vector2, radius: float) -> void:
+	var accent := map_art.color_for("danger")
+	match marker:
+		"drip":
+			var drop := PackedVector2Array([at + Vector2(0, -9), at + Vector2(6, 2), at + Vector2(0, 8), at + Vector2(-6, 2)])
+			draw_colored_polygon(drop, INK)
+			draw_circle(at + Vector2(0, 2), 4.0, Color(0.35, 0.25, 0.05))
+		"flash":
+			var star := PackedVector2Array()
+			for k in 16:
+				var r := 10.0 if k % 2 == 0 else 4.0
+				star.append(at + Vector2.from_angle(TAU * k / 16.0) * r)
+			draw_colored_polygon(star, INK)
+			draw_circle(at, 3.5, PAPER)
+		"tilt":
+			draw_line(at + Vector2(-8, 6), at + Vector2(6, -8), INK, 5.0)
+			draw_line(at + Vector2(-8, 6), at + Vector2(6, -8), accent, 2.5)
+			draw_line(at + Vector2(-2, 9), at + Vector2(10, -3), INK, 3.0)
+		"crosshair":
+			draw_arc(at, 8.0, 0.0, TAU, 20, INK, 4.0)
+			draw_arc(at, 8.0, 0.0, TAU, 20, accent, 2.0)
+			draw_line(at + Vector2(-11, 0), at + Vector2(11, 0), INK, 2.0)
+			draw_line(at + Vector2(0, -11), at + Vector2(0, 11), INK, 2.0)
+		"zzz":
+			for k in 2:
+				var o := at + Vector2(k * 7.0, -k * 7.0)
+				var size := 6.0 - k * 1.5
+				draw_polyline(PackedVector2Array([o + Vector2(-size, -size), o + Vector2(size, -size),
+					o + Vector2(-size, size), o + Vector2(size, size)]), INK, 2.5)
 
 
 func _cast_progress(u: SimUnit) -> float:

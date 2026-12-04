@@ -20,6 +20,7 @@ const BASE_CONDITIONS: Array[Dictionary] = [
 	{"when": "setups_at_least", "label": "Setups at least", "kind": "count"},
 	{"when": "resource_at_least", "label": "My resource at least", "kind": "count"},
 	{"when": "enemies_at_least", "label": "Enemies at least", "kind": "count"},
+	{"when": "target_has_opening", "label": "The target has an opening my skill exploits", "kind": "none"},
 ]
 
 ## Conditions earned as rewards. "fits" are the roles they suit best.

@@ -171,6 +171,8 @@ func damage_done_multiplier() -> float:
 	for e in effects:
 		if e.kind == SimEffect.Kind.DAMAGE_DONE:
 			m *= e.amount
+		elif e.kind == SimEffect.Kind.OPENING and e.id == "blinded":
+			m *= Openings.BLINDED_DAMAGE
 	return m
 
 
@@ -186,6 +188,18 @@ func has_effect(effect_id: String) -> bool:
 		if e.id == effect_id:
 			return true
 	return false
+
+
+func has_opening(opening_id: String) -> bool:
+	return opening(opening_id) != null
+
+
+## The opening of that kind on this unit, or null; "" means any opening.
+func opening(opening_id: String = "") -> SimEffect:
+	for e in effects:
+		if e.kind == SimEffect.Kind.OPENING and (opening_id == "" or e.id == opening_id):
+			return e
+	return null
 
 
 ## Whether this unit carries `source_id`'s own copy of an effect (agents'
