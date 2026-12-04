@@ -8,14 +8,15 @@ extends RefCounted
 ## the one to answer (an interruptible heal, a poison to purge), so packs list
 ## him first and the team kills him first.
 
-## Enemy health grows by this much per Heat level.
-const HEAT_STEP := 0.15
-## Enemy damage grows by this much per Heat level (health by HEAT_STEP),
-## so later operations kill. Ticket 002/07 set 0.3 (at 0.15 half the harness
-## runs won); ticket 003/03's combos made teams stronger (9 of 18 runs lost an
-## agent before operation 3 at 0.3), so 0.5: 12 of 18 do, 7 of 18 win.
-## A static var so the balance harness can sweep it.
-static var heat_damage_step := 0.5
+## Enemy health grows by this much per Heat level. A static var so the
+## harness can sweep it: 0.3 made Ace of Spies a 110-130 s fight (ticket 003/08).
+static var heat_step := 0.15
+## Enemy damage grows by this much per Heat level, so later operations kill.
+## Ticket 002/07 set 0.3 (at 0.15 half the harness runs won); combos (003/03)
+## took it to 0.5; agents using every skill they learn (003/08) to 0.8: 11 of
+## 18 runs lose an agent before operation 3, 5 win, deaths in all three
+## operations. A static var so the balance harness can sweep it.
+static var heat_damage_step := 0.8
 ## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
 ## each): 1.2 cleared the first mission 6/6 and ran 24+ minutes, 1.5 cleared
 ## it 4/6 at 17 minutes, 1.8 and above never cleared it. 1.35 aims for most
@@ -72,7 +73,7 @@ static func boss(index: int, slot: int, level: int, heat: int) -> Array:
 
 
 static func _heated(found: Array, heat: int) -> Array:
-	var heat_scale := 1.0 + HEAT_STEP * heat
+	var heat_scale := 1.0 + heat_step * heat
 	var damage_scale := 1.0 + heat_damage_step * heat
 	for e in found:
 		e["max_health"] = float(e["max_health"]) * heat_scale
