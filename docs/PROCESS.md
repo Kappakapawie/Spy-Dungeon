@@ -52,7 +52,7 @@ Each slice ends with something that runs and has tests. Slices are built in this
 | 2.11 | The other six classes | All nine in | ✅ |
 | 2.12 | Art pass: comic-book style, 60/30/10 maps, effects and UI | It looks like DEAD DROP | ✅ |
 | 2.12a | **Fun pass, spec 002** (approved): 7 tickets in `docs/specs/002-fun-pass/`: quick fights ✅, operation map ✅, reward choices ✅, behaviours and consumables ✅, twists and winning ✅, unlock track ✅, harness guard rails ✅ | Runs that are fun, end, and can be won | ✅ |
-| 2.12b | **Pieces that combine, spec 003** (approved): 10 tickets in `docs/specs/003-pieces-that-combine/`: per-caster effects ✅, openings and exploits ✅, kit rework ✅, signature skills, timing pieces, talent rework, gear tricks, AI combo sense ✅, cinematic director, harness piece reports | Every piece is felt, and pieces combine across the team | 🔨 |
+| 2.12b | **Pieces that combine, spec 003** (approved): 10 tickets in `docs/specs/003-pieces-that-combine/`: per-caster effects ✅, openings and exploits ✅, kit rework ✅, signature skills ✅, timing pieces, talent rework, gear tricks, AI combo sense ✅, cinematic director, harness piece reports | Every piece is felt, and pieces combine across the team | 🔨 |
 | 2.13 | Balance and tuning against goals: runs of 15–30 minutes (G2) | Postponed: fun first, balance once the game is finished (decision 0036) | ⏸ |
 
 ## Phase 3: Playtest M1 ⬜
