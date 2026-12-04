@@ -3,7 +3,7 @@
 The vision is in `README.md`. This file holds the settled design; the reasons are in `docs/DECISIONS.md`.
 
 ## Core loop
-Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates are AI in M1) → pick a route across each operation map and play its fights live, watched from a top-down view with a speed control → pick talents and skills on level-up, and gear and behaviour at Safehouses, the Fence and after each boss → operations get harder until the agent dies → pick a legacy upgrade → recruit the next agent.
+Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates are AI in M1) → pick a route across each operation map and play its fights live, watched from a top-down view with a speed control → pick talents and skills on level-up, and gear and behaviour at Safehouses, the Fence and after each boss → operations get harder until the agent dies or wins → legacy points buy the next unlocks on the track → recruit the next agent.
 
 ## Rules settled so far
 - **Resting:** between fights the team only partly recovers (40% health, 50% mana), so wounds carry through a whole operation until a Safehouse or the boss (0027, 0041).
@@ -11,7 +11,8 @@ Recruit an agent → join a five-agent team (1 tank, 1 healer, 3 DPS; teammates 
 - **Choices:** only at calm moments, never during combat (0006).
 - **Classes:** nine, modelled on vanilla-era roles, talent trees and counters, with original spy names. Three are available at the start (one tank, one healer, one DPS); the other six are unlocked (0011).
 - **Counters:** bosses punish some classes and reward others; the mole fight is class against class (0009).
-- **Legacy upgrades:** an unlock track that always shows the next unlock; unlocks are options (classes, behaviours, slots, starting kits, node types) plus capped stat bonuses (0010, 0040).
+- **Legacy upgrades:** an unlock track of 24 entries, bought in order with legacy points (5 a node, 10 an Elite and 50 a boss, times the operation, 100 for a win); HQ always shows the next unlock and the points to go. Unlocks are options (classes, behaviours, slots, starting kits, talents, skills) plus stat bonuses capped at +15% (0010, 0040, 0045).
+- **Winning:** a win opens the next challenge tier (one more Heat and twist each, chosen at recruit), grants one of four win-only rewards not yet owned and adds a hall-of-fame entry (0037, 0045).
 - **Run shape:** three operations, each a branching map of Mission, Elite, Safehouse, Fence and Intel nodes ending at a boss, each adding a visible twist; rewards are choices; behaviours and consumables are the build; quick trash fights, longer boss fights (0038, spec 002).
 - **The player's agent:** in single-player you choose only for your own agent; AI teammates choose for themselves (0039).
 - **Fun before balance:** numbers change only when they get in the way of fun until the game is finished (0036).
