@@ -2,20 +2,23 @@ class_name SimAbility
 extends RefCounted
 ## One skill a unit can use: what it does, to whom, and what it costs.
 
-enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, SUMMON, TAP, NONE }
+enum Effect { DAMAGE, HEAL, TAUNT, INTERRUPT, DISPEL, REVIVE, THREAT_DROP, SUMMON, TAP, NONE, RESTORE, FOCUS }
 enum Target { ENEMY, ALLY, SELF, TANK }
 ## Which enemy an ENEMY ability picks by default: the team's focus target, or
 ## one the team is not focusing (for crowd control), or (for enemies) the
-## opposing damage dealer with the most threat.
-enum Pick { PRIMARY, SECONDARY, STRONGEST }
+## opposing damage dealer with the most threat. FOCUS tactics pick the enemy
+## healer, or whoever attacks the team's healer.
+enum Pick { PRIMARY, SECONDARY, STRONGEST, HEALER, HEALER_ATTACKER }
 
 const _EFFECTS := {
 	"damage": Effect.DAMAGE, "heal": Effect.HEAL, "taunt": Effect.TAUNT,
 	"interrupt": Effect.INTERRUPT, "dispel": Effect.DISPEL, "revive": Effect.REVIVE,
 	"threat_drop": Effect.THREAT_DROP, "summon": Effect.SUMMON, "tap": Effect.TAP, "none": Effect.NONE,
+	"restore": Effect.RESTORE, "focus": Effect.FOCUS,
 }
 const _TARGETS := {"enemy": Target.ENEMY, "ally": Target.ALLY, "self": Target.SELF, "tank": Target.TANK}
-const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY, "strongest": Pick.STRONGEST}
+const _PICKS := {"primary": Pick.PRIMARY, "secondary": Pick.SECONDARY, "strongest": Pick.STRONGEST,
+	"healer": Pick.HEALER, "healer_attacker": Pick.HEALER_ATTACKER}
 
 var id: String = ""
 var display_name: String = ""
@@ -52,6 +55,13 @@ var in_combat: bool = false
 var zone: Dictionary = {}
 ## Summons: unit dictionaries to bring into the fight.
 var summons: Array = []
+## Consumables (ticket 002/04): used only through rules, spent when used.
+var consumable: bool = false
+## Uses left; -1 means unlimited.
+var charges: int = -1
+## Heals (or RESTORE resource) by this share of the target's maximum instead
+## of a flat amount plus power. 0 means a flat amount.
+var of_max: float = 0.0
 
 
 static func from_dict(d: Dictionary) -> SimAbility:
@@ -80,6 +90,9 @@ static func from_dict(d: Dictionary) -> SimAbility:
 	a.in_combat = bool(d.get("in_combat", false))
 	a.zone = d.get("zone", {})
 	a.summons = d.get("summons", [])
+	a.consumable = bool(d.get("consumable", false))
+	a.charges = int(d.get("charges", -1))
+	a.of_max = float(d.get("of_max", 0.0))
 	return a
 
 
@@ -87,6 +100,6 @@ static func _default_target(effect_kind: Effect) -> String:
 	match effect_kind:
 		Effect.HEAL, Effect.DISPEL, Effect.REVIVE:
 			return "ally"
-		Effect.THREAT_DROP, Effect.SUMMON, Effect.TAP:
+		Effect.THREAT_DROP, Effect.SUMMON, Effect.TAP, Effect.RESTORE:
 			return "self"
 	return "enemy"

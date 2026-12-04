@@ -29,7 +29,8 @@ func _ready() -> void:
 func refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
-	_box.add_child(_label("The Fence  ·  %d credits" % run.credits, 36, ACCENT))
+	_box.add_child(_label("The Fence  ·  %d credits  ·  consumables %d/%d" % [run.credits,
+		run.player.consumables.size(), AgentProgress.CONSUMABLE_SLOTS], 36, ACCENT))
 	_box.add_child(_label("For sale", 24, ACCENT))
 	if run.fence_stock.is_empty():
 		_box.add_child(_label("Sold out.", 18, Color.WHITE))
@@ -38,7 +39,8 @@ func refresh() -> void:
 		var buy := Button.new()
 		buy.text = "Buy  %d" % Fence.price(item)
 		buy.custom_minimum_size = Vector2(160, 36)
-		buy.disabled = run.credits < Fence.price(item)
+		buy.disabled = run.credits < Fence.price(item) or (Fence.is_consumable(item)
+			and run.player.consumables.size() >= AgentProgress.CONSUMABLE_SLOTS)
 		buy.pressed.connect(func() -> void:
 			run.buy(str(item["id"]))
 			refresh())
@@ -74,6 +76,11 @@ func refresh() -> void:
 func _item_row(item: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	if Fence.is_consumable(item):
+		var c := _label(Fence.describe(item), 18, Color.WHITE)
+		c.custom_minimum_size = Vector2(1050, 0)
+		row.add_child(c)
+		return row
 	var score := run.player.upgrade_score(item)
 	var verdict := "upgrade" if score > 0.0 else "not better"
 	var l := _label("%s  (%s)" % [Items.describe(item), verdict], 18, BETTER if score > 0.0 else WORSE)

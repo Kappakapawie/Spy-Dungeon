@@ -58,6 +58,12 @@ func _ready() -> void:
 		grid.add_child(_label("went down" if bool(a["downed"]) else "", 17, BAD, false))
 	column.add_child(grid)
 
+	var rules: Array = report.get("rules", [])
+	if not rules.is_empty():
+		column.add_child(_label("Your rules", 22, ACCENT))
+		for row in rules:
+			column.add_child(_label("•  " + str(row["text"]), 18, Color.WHITE if int(row["fired"]) > 0 else Color(1, 1, 1, 0.5)))
+
 	if won:
 		var notes: Array[String] = []
 		notes.append("+%d experience" % int(report["xp"]))

@@ -48,12 +48,14 @@ func test_a_mission_ends_with_three_offers_to_pick_from() -> void:
 	for o in run.reward_offers:
 		kinds.append(o["kind"])
 	assert_has(kinds, "gear")
-	assert_has(kinds, "credits")
+	assert_true(kinds.has("credits") or kinds.has("consumable"), "a supply: credits or a consumable")
 	assert_false(run.choose_node(str(run.choices()[0]["id"])), "the reward comes before moving on")
 	assert_false(run.take_reward(5), "only an offer on the table")
-	assert_true(run.take_reward(kinds.find("credits")))
+	var supply := kinds.find("credits") if kinds.has("credits") else kinds.find("consumable")
+	assert_true(run.take_reward(supply))
 	assert_eq(run.reward_offers.size(), 0)
-	assert_eq(run.credits, RunState.TRASH_CREDITS * run.op_map.position()["fights"] + Rewards.CREDITS)
+	var paid := Rewards.CREDITS if kinds.has("credits") else 0
+	assert_eq(run.credits, RunState.TRASH_CREDITS * run.op_map.position()["fights"] + paid)
 	assert_true(run.choose_node(str(run.choices()[0]["id"])), "then the map opens")
 
 
@@ -64,10 +66,15 @@ func test_taking_gear_or_a_skill_gives_it_to_the_agent() -> void:
 	run.take_reward(run.reward_offers.find(gear))
 	var item: Dictionary = gear["item"]
 	assert_true(run.player.bag.has(item) or run.player.equipped.values().has(item), "the item is the agent's")
-	var other := _run("enforcer", "tank", 9)
-	_clear_node(other, "mission")
-	var skills: Array = other.reward_offers.filter(func(o): return o["kind"] == "skill")
-	assert_eq(skills.size(), 1, "a skill is on offer while there are skills left to learn")
+	var other: RunState
+	var skills: Array = []
+	for s in range(9, 30):
+		other = _run("enforcer", "tank", s)
+		_clear_node(other, "mission")
+		skills = other.reward_offers.filter(func(o): return o["kind"] == "skill")
+		if not skills.is_empty():
+			break
+	assert_eq(skills.size(), 1, "a skill is on offer (or a behaviour, in its place)")
 	other.take_reward(other.reward_offers.find(skills[0]))
 	assert_has(other.player.learned, str(skills[0]["skill"]))
 

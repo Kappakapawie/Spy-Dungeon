@@ -185,6 +185,15 @@ func show_map() -> void:
 	column.add_child(_label("Operation %d  ·  Heat %d  ·  %s  ·  %d credits" % [
 		run.operation, run.heat, run.mission_name(), run.credits], 36, ACCENT))
 	column.add_child(_label(_team_line(), 20, Color.WHITE))
+	if not run.node_rules.is_empty():
+		var rules := "Your rules last node:  " + "   ·   ".join(PackedStringArray(run.node_rules.map(func(r): return str(r["text"]))))
+		column.add_child(_label(rules, 18, Color(1, 1, 1, 0.8)))
+	var edit := Button.new()
+	edit.name = "EditRules"
+	edit.text = "Rules and consumables"
+	edit.custom_minimum_size = Vector2(300, 44)
+	edit.pressed.connect(show_rules)
+	column.add_child(edit)
 	var panel := MapPanel.new(run)
 	panel.node_chosen.connect(_on_node_chosen)
 	_layer.add_child(panel)
@@ -205,9 +214,26 @@ func _show_reward() -> void:
 
 
 func _on_reward_picked(index: int) -> void:
+	var kind := str(run.reward_offers[index]["kind"]) if index >= 0 and index < run.reward_offers.size() else ""
 	if run.take_reward(index):
 		_save()
-		show_map()
+		# A new behaviour or consumable means a rule to write or check.
+		if kind in ["behaviour", "consumable"] and auto_class == "":
+			show_rules()
+		else:
+			show_map()
+
+
+## The rule editor between nodes (story 29): rules, consumables and tactics.
+func show_rules() -> void:
+	_clear()
+	var panel := DebriefPanel.new(run.player, [])
+	panel.name = "DebriefPanel"
+	panel.position = Vector2(210, 60)
+	panel.finished.connect(func() -> void:
+		_save()
+		show_map())
+	_layer.add_child(panel)
 
 
 func _team_line() -> String:
@@ -351,6 +377,8 @@ func _show_card(report: Dictionary) -> void:
 		line += "  ·  %d item%s found" % [(report["loot"] as Array).size(), "" if (report["loot"] as Array).size() == 1 else "s"]
 	line += "  ·  %.0f s" % float(summary.get("seconds", 0.0))
 	column.add_child(_label(line, 20, Color.WHITE))
+	if not (report.get("rules", []) as Array).is_empty():
+		column.add_child(_label(FightReport.rule_line(report["rules"]), 18, Color.WHITE))
 	for child in column.get_children():
 		(child as Label).custom_minimum_size = Vector2(560, 0)
 	_layer.add_child(card)

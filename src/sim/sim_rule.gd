@@ -18,6 +18,10 @@ enum Condition {
 	ENEMIES_AT_LEAST,
 	ENEMY_BUFFED,
 	MISSING_EFFECT,
+	RESOURCE_BELOW,
+	BOSS_HEALTH_BELOW,
+	ENEMY_TARGETS_ME,
+	ALLY_TARGETED_BY_CASTER,
 }
 
 const _CONDITIONS := {
@@ -35,6 +39,10 @@ const _CONDITIONS := {
 	"enemies_at_least": Condition.ENEMIES_AT_LEAST,
 	"enemy_buffed": Condition.ENEMY_BUFFED,
 	"missing_effect": Condition.MISSING_EFFECT,
+	"resource_below": Condition.RESOURCE_BELOW,
+	"boss_health_below": Condition.BOSS_HEALTH_BELOW,
+	"enemy_targets_me": Condition.ENEMY_TARGETS_ME,
+	"ally_targeted_by_caster": Condition.ALLY_TARGETED_BY_CASTER,
 }
 
 var condition: Condition = Condition.ALWAYS

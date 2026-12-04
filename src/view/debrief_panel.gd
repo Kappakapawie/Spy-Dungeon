@@ -9,21 +9,6 @@ const ACCENT := Color("ffd23f")
 const BETTER := Color("7fd17f")
 const WORSE := Color("ff6b5b")
 
-## Conditions the editor offers. "kind" says what the number means.
-const CONDITIONS: Array[Dictionary] = [
-	{"when": "always", "label": "Always", "kind": "none"},
-	{"when": "self_health_below", "label": "My health below", "kind": "percent"},
-	{"when": "ally_health_below", "label": "An ally's health below", "kind": "percent"},
-	{"when": "tank_health_below", "label": "The tank's health below", "kind": "percent"},
-	{"when": "target_health_below", "label": "Target's health below", "kind": "percent"},
-	{"when": "enemy_target_not_me", "label": "An enemy attacks a teammate", "kind": "none"},
-	{"when": "enemy_casting", "label": "An enemy is casting", "kind": "none"},
-	{"when": "ally_has_dispellable", "label": "An ally has a poison or curse", "kind": "none"},
-	{"when": "ally_downed", "label": "An ally is down", "kind": "none"},
-	{"when": "setups_at_least", "label": "Setups at least", "kind": "count"},
-	{"when": "resource_at_least", "label": "My resource at least", "kind": "count"},
-	{"when": "enemies_at_least", "label": "Enemies at least", "kind": "count"},
-]
 
 var progress: AgentProgress
 var loot: Array
@@ -31,6 +16,7 @@ var loot: Array
 var _loot_box: VBoxContainer
 var _rules_box: VBoxContainer
 var _add_rule: Button
+var _supplies: Label
 
 
 func _init(agent_progress: AgentProgress, new_loot: Array) -> void:
@@ -48,6 +34,9 @@ func _ready() -> void:
 	_loot_box = VBoxContainer.new()
 	column.add_child(_loot_box)
 	column.add_child(_heading("Behaviour rules: checked top to bottom, the first that fits fires"))
+	_supplies = Label.new()
+	_supplies.add_theme_font_size_override("font_size", 18)
+	column.add_child(_supplies)
 	_rules_box = VBoxContainer.new()
 	column.add_child(_rules_box)
 	_add_rule = Button.new()
@@ -65,6 +54,7 @@ func _ready() -> void:
 func refresh() -> void:
 	_rebuild_loot()
 	_rebuild_rules()
+	_supplies.text = _supplies_text()
 	_add_rule.text = "Add a rule (%d/%d used)" % [progress.rules.size(), progress.rule_slots]
 	_add_rule.disabled = progress.rules.size() >= progress.rule_slots
 
@@ -110,11 +100,31 @@ func _rebuild_loot() -> void:
 		_loot_box.add_child(row)
 
 
+## The conditions this agent's rules can use: the basics plus earned ones.
+func conditions() -> Array[Dictionary]:
+	return Behaviours.conditions_for(progress)
+
+
+func _supplies_text() -> String:
+	var parts: PackedStringArray = []
+	var seen: Array = []
+	for id in progress.consumables:
+		if not seen.has(id):
+			seen.append(id)
+			parts.append("%s ×%d" % [Behaviours.use_name(progress.class_id, str(id)), progress.consumables.count(id)])
+	var tactics := progress.behaviours.filter(func(b): return Behaviours.is_tactic(str(b)))
+	var text := "Consumables (%d/%d): %s" % [progress.consumables.size(), AgentProgress.CONSUMABLE_SLOTS,
+		", ".join(parts) if not parts.is_empty() else "none"]
+	if not tactics.is_empty():
+		text += "   ·   Tactics: " + ", ".join(PackedStringArray(tactics.map(func(t): return Behaviours.use_name(progress.class_id, str(t)))))
+	return text
+
+
 func _rebuild_rules() -> void:
 	for child in _rules_box.get_children():
 		child.queue_free()
-	var skills := progress.slotted
-	var kit := ClassKits.kit(progress.class_id)
+	var skills := Behaviours.uses_for(progress)
+	var CONDITIONS := conditions()
 	for i in progress.rules.size():
 		var rule: Dictionary = progress.rules[i]
 		var row := HBoxContainer.new()
@@ -154,13 +164,13 @@ func _rebuild_rules() -> void:
 		var use := OptionButton.new()
 		var use_index := -1
 		for k in skills.size():
-			use.add_item(str(kit["skills"][skills[k]].get("name", skills[k])), k)
+			use.add_item(Behaviours.use_name(progress.class_id, skills[k]), k)
 			if skills[k] == rule.get("use", ""):
 				use_index = k
 		if use_index == -1:
 			var missing := str(rule.get("use", ""))
-			var missing_name := str(kit["skills"].get(missing, {}).get("name", missing))
-			use.add_item("%s (not slotted: rule is skipped)" % missing_name, skills.size())
+			var missing_name := Behaviours.use_name(progress.class_id, missing)
+			use.add_item("%s (not carried or slotted: rule is skipped)" % missing_name, skills.size())
 			use_index = skills.size()
 		use.select(use_index)
 		use.custom_minimum_size = Vector2(240, 36)
@@ -186,7 +196,7 @@ func _on_equip(item_id: String) -> void:
 
 func _on_condition(index: int, rule_index: int) -> void:
 	var rule: Dictionary = (progress.rules[rule_index] as Dictionary).duplicate()
-	var condition := CONDITIONS[index]
+	var condition: Dictionary = conditions()[index]
 	rule["when"] = condition["when"]
 	rule.erase("below")
 	rule.erase("at_least")
@@ -210,10 +220,11 @@ func _on_amount(value: float, rule_index: int) -> void:
 
 
 func _on_skill(index: int, rule_index: int) -> void:
-	if index >= progress.slotted.size():
+	var uses := Behaviours.uses_for(progress)
+	if index >= uses.size():
 		return
 	var rule: Dictionary = (progress.rules[rule_index] as Dictionary).duplicate()
-	rule["use"] = progress.slotted[index]
+	rule["use"] = uses[index]
 	rule["label"] = _label_for(rule)
 	progress.set_rule(rule_index, rule)
 	refresh()
@@ -239,9 +250,8 @@ func _on_add_rule() -> void:
 
 ## Plain words for the on-screen caption, e.g. "Mend when an ally's health is below 85%".
 func _label_for(rule: Dictionary) -> String:
-	var kit := ClassKits.kit(progress.class_id)
-	var skill_name := str(kit["skills"].get(str(rule.get("use", "")), {}).get("name", rule.get("use", "")))
-	for c in CONDITIONS:
+	var skill_name := Behaviours.use_name(progress.class_id, str(rule.get("use", "")))
+	for c in conditions():
 		if c["when"] == rule.get("when", ""):
 			match str(c["kind"]):
 				"percent":

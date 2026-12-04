@@ -1,8 +1,9 @@
 class_name Rewards
 extends RefCounted
-## Reward offers after a Mission or Elite (spec 002, ticket 03): one gear
-## piece, one skill and some credits, each with a one-line reason; Elites add a
-## second gear piece and never offer standard gear. Seeded, and weighted toward
+## Reward offers after a Mission or Elite (spec 002, tickets 03 and 04): one
+## gear piece, one way to grow the plan (a skill or a behaviour) and one supply
+## (a consumable or credits), each with a one-line reason; Elites add a second
+## gear piece and never offer standard gear. Seeded, and weighted toward
 ## what suits the agent (see ticket 002/03's comments for the maths).
 
 ## Credits on offer: about the price of a standard Fence item, so taking the
@@ -21,6 +22,11 @@ const ROLE_FIT := 3.0
 const CONTROL_FIT := 1.5
 const RULE_FIT := 2.0
 const ROLE_NAMES := {"tank": "tank", "healer": "healer", "dps": "damage"}
+## Chance the plan offer is a behaviour rather than a skill, when both are left.
+const BEHAVIOUR_SHARE := 0.5
+## Chance the supply offer is a consumable rather than credits, when a slot is
+## free (Slay the Spire drops a potion after 40% of fights).
+const CONSUMABLE_SHARE := 0.4
 
 
 static func offers(p: AgentProgress, offer_seed: int, elite: bool, item_level: int) -> Array:
@@ -28,10 +34,18 @@ static func offers(p: AgentProgress, offer_seed: int, elite: bool, item_level: i
 	rng.seed = absi(hash([offer_seed, "reward"]))
 	var found: Array = [_gear_offer(p, rng, elite, item_level)]
 	var skill := _skill_offer(p, rng)
-	found.append(skill if not skill.is_empty() else _gear_offer(p, rng, elite, item_level))
-	var amount := ELITE_CREDITS if elite else CREDITS
-	found.append({"kind": "credits", "amount": amount,
-		"reason": "Money for the Fence (a Field item costs %d)" % Fence.PRICES["field"]})
+	var behaviour := _behaviour_offer(p, rng)
+	var plan := skill
+	if behaviour.is_empty() == false and (skill.is_empty() or rng.randf() < BEHAVIOUR_SHARE):
+		plan = behaviour
+	found.append(plan if not plan.is_empty() else _gear_offer(p, rng, elite, item_level))
+	var consumable := _consumable_offer(p, rng)
+	if not consumable.is_empty() and rng.randf() < CONSUMABLE_SHARE:
+		found.append(consumable)
+	else:
+		var amount := ELITE_CREDITS if elite else CREDITS
+		found.append({"kind": "credits", "amount": amount,
+			"reason": "Money for the Fence (a Field item costs %d)" % Fence.PRICES["field"]})
 	if elite:
 		found.append(_gear_offer(p, rng, elite, item_level))
 	return found
@@ -44,6 +58,10 @@ static func title(offer: Dictionary) -> String:
 			return Items.describe(offer["item"])
 		"skill":
 			return "Skill: " + str(offer["name"])
+		"behaviour":
+			return Behaviours.name_of(str(offer["behaviour"]))
+		"consumable":
+			return "Consumable: " + str(offer["name"])
 		_:
 			return "%d credits" % int(offer["amount"])
 
@@ -81,6 +99,59 @@ static func _roll(rng: RandomNumberGenerator, weights: Array) -> String:
 		if roll <= 0:
 			return Items.RARITIES[i]
 	return Items.RARITIES[0]
+
+
+# --- Behaviours and consumables --------------------------------------------------------
+
+static func _behaviour_offer(p: AgentProgress, rng: RandomNumberGenerator) -> Dictionary:
+	var pool: Array = []
+	var weights: Array = []
+	for id in Behaviours.CONDITIONS.keys() + Behaviours.TACTICS.keys():
+		if p.behaviours.has(id):
+			continue
+		pool.append(id)
+		weights.append(ROLE_FIT if Behaviours.fits(str(id)).has(p.role) else 1.0)
+	if pool.is_empty():
+		return {}
+	var id := str(pool[_weighted(rng, weights)])
+	return {"kind": "behaviour", "behaviour": id, "name": Behaviours.name_of(id), "reason": behaviour_reason(p, id)}
+
+
+static func behaviour_reason(p: AgentProgress, id: String) -> String:
+	var kind := "New tactic" if Behaviours.is_tactic(id) else "New rule condition"
+	var text := "%s: %s" % [kind, Behaviours.description(id)]
+	if Behaviours.is_tactic(id):
+		text += " Comes with a rule to use it."
+	elif Behaviours.fits(id).has(p.role):
+		text += " Suits a %s." % ROLE_NAMES.get(p.role, p.role)
+	return text
+
+
+static func _consumable_offer(p: AgentProgress, rng: RandomNumberGenerator) -> Dictionary:
+	if p.consumables.size() >= AgentProgress.CONSUMABLE_SLOTS:
+		return {}
+	var pool := Behaviours.consumables_for(p)
+	if pool.is_empty():
+		return {}
+	var weights: Array = []
+	for id in pool:
+		weights.append(float(Behaviours.CONSUMABLES[id]["weight"]))
+	var id := str(pool[_weighted(rng, weights)])
+	var c: Dictionary = Behaviours.CONSUMABLES[id]
+	return {"kind": "consumable", "consumable": id, "name": str(c["name"]),
+		"reason": "%s Its rule %s." % [str(c["description"]), str(c["rule_text"])]}
+
+
+static func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:
+	var total := 0.0
+	for w in weights:
+		total += float(w)
+	var roll := rng.randf() * total
+	for i in weights.size():
+		roll -= float(weights[i])
+		if roll <= 0.0:
+			return i
+	return weights.size() - 1
 
 
 # --- Skills -------------------------------------------------------------------------

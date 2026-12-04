@@ -197,7 +197,7 @@ func test_fights_earn_credits_to_spend_at_the_fence() -> void:
 	assert_eq(run.credits, RunState.TRASH_CREDITS, "a trash fight pays")
 	var result := run.enter_node(str(_first_of(run, "fence")["id"]))
 	assert_eq(str(result["type"]), "fence")
-	assert_eq(run.fence_stock.size(), Fence.STOCK_SIZE)
+	assert_eq(run.fence_stock.size(), Fence.STOCK_SIZE + Fence.CONSUMABLE_STOCK, "three items and two consumables")
 	var item: Dictionary = run.fence_stock[0]
 	var price := Fence.price(item)
 	run.credits = price - 1

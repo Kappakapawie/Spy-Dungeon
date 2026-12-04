@@ -292,7 +292,7 @@ func _act_agent(u: SimUnit) -> void:
 		# Skills named in a rule are used only when their rule says so; the
 		# rest are used whenever they are ready.
 		for ab in u.abilities:
-			if _ruled(u, ab.id):
+			if _ruled(u, ab.id) or ab.consumable or ab.effect == SimAbility.Effect.FOCUS:
 				continue
 			# Trading health for mana only makes sense when mana is low and health isn't.
 			if ab.effect == SimAbility.Effect.TAP and (u.resource > u.max_resource * 0.3 or u.health_fraction() < 0.5):
@@ -359,6 +359,23 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 			for e in _alive(_other_team(u.team)):
 				if e.beneficial_effect() != null and u.distance_to(e) <= ab.reach:
 					return e
+		SimRule.Condition.RESOURCE_BELOW:
+			if u.max_resource > 0.0 and u.resource / u.max_resource < rule.threshold:
+				return _default_target(u, ab)
+		SimRule.Condition.BOSS_HEALTH_BELOW:
+			for e in _alive(_other_team(u.team)):
+				if e.is_boss and e.health_fraction() < rule.threshold:
+					return e if ab.target == SimAbility.Target.ENEMY and ab.effect != SimAbility.Effect.FOCUS else _default_target(u, ab)
+		SimRule.Condition.ENEMY_TARGETS_ME:
+			for e in _alive(_other_team(u.team)):
+				if e.current_target == u and not e.is_disabled():
+					return e if ab.target == SimAbility.Target.ENEMY and ab.effect != SimAbility.Effect.FOCUS else _default_target(u, ab)
+		SimRule.Condition.ALLY_TARGETED_BY_CASTER:
+			for e in _alive(_other_team(u.team)):
+				if e.casting != null and e.cast_target != null and e.cast_target.team == u.team and e.cast_target != u:
+					if ab.target == SimAbility.Target.ENEMY and ab.effect != SimAbility.Effect.FOCUS:
+						return e
+					return e.cast_target if ab.target == SimAbility.Target.ALLY else _default_target(u, ab)
 		SimRule.Condition.MISSING_EFFECT:
 			var candidate := _default_target(u, ab)
 			if ab.target == SimAbility.Target.ALLY:
@@ -369,6 +386,8 @@ func _rule_target(u: SimUnit, rule: SimRule, ab: SimAbility) -> SimUnit:
 
 
 func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
+	if ab.effect == SimAbility.Effect.FOCUS:
+		return _focus_pick(u, ab)
 	match ab.target:
 		SimAbility.Target.SELF:
 			return u
@@ -406,6 +425,19 @@ func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
 			return _primary_enemy(u)
 
 
+## The enemy a focus tactic points at: their healer, or whoever attacks ours.
+func _focus_pick(u: SimUnit, ab: SimAbility) -> SimUnit:
+	for e in _alive(_other_team(u.team)):
+		match ab.pick:
+			SimAbility.Pick.HEALER:
+				if e.can_heal():
+					return e
+			SimAbility.Pick.HEALER_ATTACKER:
+				if e.current_target != null and e.current_target.team == u.team and e.current_target.role == "healer":
+					return e
+	return null
+
+
 ## The opposing non-tank with the most threat on this enemy (who hurts it most).
 func _strongest_damage_dealer(e: SimUnit) -> SimUnit:
 	var best: SimUnit = null
@@ -422,6 +454,8 @@ func _strongest_damage_dealer(e: SimUnit) -> SimUnit:
 
 ## The enemy the team focuses: the first one not taken out by crowd control.
 func _primary_enemy(u: SimUnit) -> SimUnit:
+	if u.focus != null and u.focus.is_alive() and not _is_incapacitated(u.focus):
+		return u.focus
 	var foes := _alive(_other_team(u.team))
 	for e in foes:
 		if not _is_incapacitated(e):
@@ -586,6 +620,10 @@ func _can_use(u: SimUnit, ab: SimAbility, target: SimUnit) -> bool:
 		return false
 	if int(u.cooldown_ticks.get(ab.id, 0)) > 0:
 		return false
+	if ab.charges == 0:
+		return false
+	if ab.effect == SimAbility.Effect.FOCUS and u.focus == target:
+		return false
 	if ab.on_global_cooldown and u.gcd_ticks > 0:
 		return false
 	if ab.cost > 0.0 and u.resource < ab.cost:
@@ -621,6 +659,8 @@ func _start(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 		u.cooldown_ticks[ab.id] = roundi(ab.cooldown * TICKS_PER_SECOND)
 	if ab.on_global_cooldown:
 		u.gcd_ticks = GCD_TICKS
+	if ab.charges > 0:
+		ab.charges -= 1
 	_emit("ability_used", {"source": u.id, "ability": ab.id, "target": target.id})
 	if ab.cast_time > 0.0:
 		u.casting = ab
@@ -666,7 +706,15 @@ func _resolve(u: SimUnit, ab: SimAbility, target: SimUnit) -> void:
 		SimAbility.Effect.HEAL:
 			affected = _area(target, ab.radius, target.team)
 			for patient in affected:
-				_heal(u, patient, ab.amount + u.power, ab.id)
+				var healing := patient.max_health * ab.of_max if ab.of_max > 0.0 else ab.amount + u.power
+				_heal(u, patient, healing, ab.id)
+		SimAbility.Effect.RESTORE:
+			var restored := minf(target.max_resource * ab.of_max, target.max_resource - target.resource)
+			target.resource += restored
+			_emit("restored", {"source": u.id, "target": target.id, "ability": ab.id, "amount": restored})
+		SimAbility.Effect.FOCUS:
+			u.focus = target
+			_emit("focused", {"source": u.id, "target": target.id, "ability": ab.id})
 		SimAbility.Effect.NONE:
 			affected = _area(target, ab.radius, target.team)
 		SimAbility.Effect.TAUNT:

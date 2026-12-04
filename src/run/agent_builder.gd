@@ -93,6 +93,16 @@ static func build(spec: Dictionary) -> Dictionary:
 			if ability.has(key):
 				ability[key] = maxf(float(ability[key]), 0.0)
 
+	# Consumables (one ability per kind, with a charge per one carried) and
+	# earned tactics come on top of the six slotted skills (ticket 002/04).
+	var counts := {}
+	for consumable_id in spec.get("consumables", []):
+		counts[str(consumable_id)] = int(counts.get(str(consumable_id), 0)) + 1
+	for consumable_id in counts:
+		abilities.append(Behaviours.consumable_ability(consumable_id, int(counts[consumable_id])))
+	for tactic_id in spec.get("tactics", []):
+		abilities.append(Behaviours.tactic_ability(str(tactic_id)))
+
 	unit["abilities"] = abilities
 	unit["rules"] = spec.get("rules", role_data.get("rules", []))
 	return unit

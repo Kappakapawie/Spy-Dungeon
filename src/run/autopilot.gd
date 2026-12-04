@@ -28,6 +28,12 @@ static func choose(p: AgentProgress) -> void:
 	for item in p.bag.duplicate():
 		if p.upgrade_score(item) > 0.0:
 			p.equip(str(item["id"]))
+	# Earned tactics and carried consumables get their ready rules.
+	for id in p.behaviours:
+		if Behaviours.is_tactic(str(id)):
+			p.add_ready_rule(Behaviours.ready_rule(str(id)))
+	for id in p.consumables:
+		p.add_ready_rule(Behaviours.ready_rule(str(id)))
 
 
 ## Picks the next node on the map, enters it and handles what it offers.
@@ -78,16 +84,22 @@ static func shop(run: RunState) -> void:
 			run.sell(str(item["id"]))
 	var best: Dictionary = {}
 	for item in run.fence_stock:
+		if Fence.is_consumable(item):
+			continue
 		if Fence.price(item) <= run.credits and run.player.upgrade_score(item) > 0.0:
 			if best.is_empty() or run.player.upgrade_score(item) > run.player.upgrade_score(best):
 				best = item
 	if not best.is_empty():
 		run.buy(str(best["id"]))
 		run.player.equip(str(best["id"]))
+	for item in run.fence_stock.duplicate():
+		if Fence.is_consumable(item) and str(item["consumable"]) == "health_potion" and Fence.price(item) <= run.credits:
+			run.buy(str(item["id"]))
 
 
-## Which reward to take: the biggest gear upgrade, else a skill, else credits
-## (teammates have no use for credits, so they take spare gear instead).
+## Which reward to take: the biggest gear upgrade, else a skill, else a
+## consumable, else a behaviour, else credits. Teammates have no use for
+## credits and don't carry consumables, so they take spare gear instead.
 static func pick_reward(p: AgentProgress, offers: Array, wants_credits: bool = true) -> int:
 	var best := -1
 	var best_gain := 0.0
@@ -97,9 +109,11 @@ static func pick_reward(p: AgentProgress, offers: Array, wants_credits: bool = t
 			best_gain = p.upgrade_score(offers[i]["item"])
 	if best >= 0:
 		return best
-	for i in offers.size():
-		if offers[i]["kind"] == "skill":
-			return i
+	var wanted: Array = ["skill", "consumable", "behaviour"] if wants_credits else ["skill", "behaviour"]
+	for kind in wanted:
+		for i in offers.size():
+			if offers[i]["kind"] == kind:
+				return i
 	for i in offers.size():
 		if offers[i]["kind"] == ("credits" if wants_credits else "gear"):
 			return i

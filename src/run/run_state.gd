@@ -71,6 +71,8 @@ var credits: int = 0
 var fence_stock: Array = []
 ## Rewards to pick from after a Mission or Elite; the map waits until one is taken.
 var reward_offers: Array = []
+## What the player's rules did over the current (or last) node's fights.
+var node_rules: Array = []
 var kills: int = 0
 var game_seconds: float = 0.0
 var fallen_teammates: Array = []
@@ -170,6 +172,8 @@ func enter_node(node_id: String) -> Dictionary:
 	var n := op_map.node(node_id)
 	op_map.route.append(node_id)
 	fight_index = 0
+	if str(n["type"]) in ["mission", "elite", "boss"]:
+		node_rules.clear()
 	fence_stock.clear()
 	var result := {"type": str(n["type"])}
 	match str(n["type"]):
@@ -231,6 +235,13 @@ func take_reward(index: int) -> bool:
 				player.equip(str(offer["item"]["id"]))
 		"skill":
 			player.learn_skill(str(offer["skill"]))
+		"behaviour":
+			player.learn_behaviour(str(offer["behaviour"]))
+			if Behaviours.is_tactic(str(offer["behaviour"])):
+				player.add_ready_rule(Behaviours.ready_rule(str(offer["behaviour"])))
+		"consumable":
+			if player.add_consumable(str(offer["consumable"])):
+				player.add_ready_rule(Behaviours.ready_rule(str(offer["consumable"])))
 		"credits":
 			credits += int(offer["amount"])
 	reward_offers.clear()
@@ -241,9 +252,14 @@ func take_reward(index: int) -> bool:
 func buy(item_id: String) -> bool:
 	for item in fence_stock:
 		if str(item["id"]) == item_id and credits >= Fence.price(item):
+			if Fence.is_consumable(item):
+				if not player.add_consumable(str(item["consumable"])):
+					return false
+				player.add_ready_rule(Behaviours.ready_rule(str(item["consumable"])))
+			else:
+				player.pick_up(item)
 			credits -= Fence.price(item)
 			fence_stock.erase(item)
-			player.pick_up(item)
 			return true
 	return false
 
@@ -306,6 +322,9 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	var was_boss := is_boss_fight()
 	var was_elite := node_type() == "elite"
 	game_seconds += enc.time()
+	report["rules"] = FightReport.rule_summary(enc, PLAYER_ID)
+	node_rules = FightReport.merge_rules(node_rules, report["rules"]) if not node_rules.is_empty() else (report["rules"] as Array).duplicate(true)
+	_keep_unspent(enc)
 	var recap := FightReport.death_recap(enc, PLAYER_ID)
 	if not recap.is_empty():
 		_player_recap = recap
@@ -342,6 +361,22 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 			_offer_rewards(was_elite)
 	report["notable"] = _is_notable(enc, report, was_boss or was_elite)
 	return report
+
+
+## Consumables the player used in the fight are gone; the rest stay.
+func _keep_unspent(enc: Encounter) -> void:
+	var me := enc.unit(PLAYER_ID)
+	if me == null:
+		return
+	var left: Array = []
+	for id in player.consumables:
+		if left.has(id):
+			continue
+		var ab := me.ability(str(id))
+		var count: int = player.consumables.count(id) if ab == null else maxi(ab.charges, 0)
+		for i in count:
+			left.append(id)
+	player.consumables = left
 
 
 ## Whether a fight deserves the full after-action report rather than the short
@@ -462,6 +497,8 @@ func teammate_progress(mate: Dictionary, level: int = -1) -> AgentProgress:
 				mate_progress.pick_up(reward["item"])
 			"skill":
 				mate_progress.learn_skill(str(reward["skill"]))
+			"behaviour":
+				mate_progress.learn_behaviour(str(reward["behaviour"]))
 	Autopilot.choose(mate_progress)
 	return mate_progress
 
@@ -509,6 +546,7 @@ func to_dict() -> Dictionary:
 		"phase": phase, "operation": operation, "heat": heat, "lair_index": lair_index,
 		"map": {} if op_map == null else op_map.to_dict(), "credits": credits,
 		"fence_stock": fence_stock.duplicate(true), "reward_offers": reward_offers.duplicate(true),
+		"node_rules": node_rules.duplicate(true),
 		"fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
 		"death": death.duplicate(true), "recruits": _recruits,
@@ -531,6 +569,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.credits = int(d.get("credits", 0))
 	r.fence_stock = (d.get("fence_stock", []) as Array).duplicate(true)
 	r.reward_offers = (d.get("reward_offers", []) as Array).duplicate(true)
+	r.node_rules = (d.get("node_rules", []) as Array).duplicate(true)
 	var saved_map: Dictionary = d.get("map", {})
 	if int(d.get("version", 1)) < SAVE_VERSION or saved_map.is_empty():
 		# Saved before operation maps: pick up at the operation's briefing.

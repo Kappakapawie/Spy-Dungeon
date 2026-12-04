@@ -10,6 +10,8 @@ const SKILL_LEVELS: Array[int] = [2, 4, 6, 8, 10]
 const OFFER_SIZE := 2
 const DEFAULT_RULE_SLOTS := 4
 const MAX_RULE_SLOTS := 6
+## Consumables carried at once (Slay the Spire's three potion slots).
+const CONSUMABLE_SLOTS := 3
 
 var class_id: String = ""
 var role: String = ""
@@ -31,6 +33,10 @@ var rules: Array = []
 var rule_slots: int = DEFAULT_RULE_SLOTS
 ## Stat bonuses from legacy upgrades, as talent-style mods.
 var legacy_mods: Array = []
+## Consumables carried, one id per use (see Behaviours.CONSUMABLES).
+var consumables: Array = []
+## Conditions and tactics earned this run (see Behaviours).
+var behaviours: Array = []
 
 var _rng_seed: int = 1
 
@@ -186,6 +192,42 @@ func upgrade_score(item: Dictionary) -> float:
 
 # --- Behaviour rules ---------------------------------------------------------
 
+## Carries one more consumable. False if every slot is full.
+func add_consumable(consumable_id: String) -> bool:
+	if consumables.size() >= CONSUMABLE_SLOTS or not Behaviours.CONSUMABLES.has(consumable_id):
+		return false
+	consumables.append(consumable_id)
+	return true
+
+
+## Learns a condition or tactic for the rest of the run. False if known.
+func learn_behaviour(behaviour_id: String) -> bool:
+	if behaviours.has(behaviour_id) or not Behaviours.exists(behaviour_id):
+		return false
+	behaviours.append(behaviour_id)
+	return true
+
+
+## Puts a rule at the top unless one already uses the same thing. With no
+## free slot it replaces the lowest plain "always" rule (a skill not named in
+## a rule is still used whenever it's ready, so little is lost); if there is
+## none, nothing changes. True if the rule is in place.
+func add_ready_rule(rule: Dictionary) -> bool:
+	for r in rules:
+		if str(r.get("use", "")) == str(rule.get("use", "")):
+			return true
+	if rules.size() >= rule_slots:
+		var spare := -1
+		for i in rules.size():
+			if str(rules[i].get("when", "")) == "always" and not Behaviours.exists(str(rules[i].get("use", ""))):
+				spare = i
+		if spare < 0:
+			return false
+		rules.remove_at(spare)
+	rules.push_front(rule)
+	return true
+
+
 func add_rule(rule: Dictionary) -> bool:
 	if rules.size() >= rule_slots:
 		return false
@@ -229,6 +271,8 @@ func build_spec(extra: Dictionary = {}) -> Dictionary:
 		"slotted": slotted.duplicate(),
 		"gear": _gear_with_legacy(),
 		"rules": rules.duplicate(true),
+		"consumables": consumables.duplicate(),
+		"tactics": behaviours.filter(func(b): return Behaviours.is_tactic(str(b))),
 	}
 	spec.merge(extra, true)
 	return spec
@@ -258,6 +302,7 @@ func to_dict() -> Dictionary:
 		"equipped": equipped.duplicate(true), "bag": bag.duplicate(true),
 		"rules": rules.duplicate(true), "rule_slots": rule_slots, "seed": _rng_seed,
 		"legacy_mods": legacy_mods.duplicate(true),
+		"consumables": consumables.duplicate(), "behaviours": behaviours.duplicate(),
 	}
 
 
@@ -275,6 +320,8 @@ static func from_dict(d: Dictionary) -> AgentProgress:
 	p.rules = d.get("rules", []).duplicate(true)
 	p.rule_slots = int(d.get("rule_slots", DEFAULT_RULE_SLOTS))
 	p.legacy_mods = (d.get("legacy_mods", []) as Array).duplicate(true)
+	p.consumables = (d.get("consumables", []) as Array).duplicate()
+	p.behaviours = (d.get("behaviours", []) as Array).duplicate()
 	return p
 
 

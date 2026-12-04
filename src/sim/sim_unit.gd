@@ -18,6 +18,7 @@ var id: String = ""
 var display_name: String = ""
 var team: Team = Team.AGENTS
 var is_tank: bool = false
+var is_boss: bool = false
 ## "tank", "healer" or "dps"; used by the view.
 var role: String = ""
 
@@ -76,6 +77,9 @@ var last_mana_spend_tick: int = -1000000
 var current_target: SimUnit = null
 var taunt_ticks: int = 0
 
+# Agent state: an enemy a tactic told this agent to focus (null = the team's).
+var focus: SimUnit = null
+
 
 static func from_dict(d: Dictionary) -> SimUnit:
 	var u := SimUnit.new()
@@ -83,6 +87,7 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.display_name = str(d.get("name", u.id))
 	u.team = _TEAMS[str(d.get("team", "agents"))]
 	u.is_tank = bool(d.get("tank", false))
+	u.is_boss = bool(d.get("boss", false))
 	u.role = str(d.get("role", "tank" if u.is_tank else ""))
 	u.max_health = float(d.get("max_health", 100.0))
 	u.health = float(d.get("health", u.max_health))
@@ -110,6 +115,14 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	for r in d.get("rules", []):
 		u.rules.append(SimRule.from_dict(r))
 	return u
+
+
+## Whether this unit can heal (enemy healers are what "focus their healer" looks for).
+func can_heal() -> bool:
+	for a in abilities:
+		if a.effect == SimAbility.Effect.HEAL:
+			return true
+	return false
 
 
 func is_alive() -> bool:
