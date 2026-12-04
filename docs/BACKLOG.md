@@ -2,6 +2,8 @@
 
 Newest at the top. Format: `- [source, YYYY-MM-DD] item`
 
+- [Claude, 2026-12-04] After ticket 003/06 (talent rework, Heat damage back to 80%): boss pace is tight at both ends, the Syndicate Head at 45.1 s (floor 45) and Ace of Spies at 87.4 s (ceiling 90). About 113 talents still give a percentage to one skill; they touch a skill so they stayed, but ticket 10's piece reports should show whether they are felt. The talent generator lives outside the repo; the data in `data/classes/*.json` is now the source of truth.
+
 - [Claude, 2026-12-04] Done in decision 0053 (Elite hunters read the file on the top damage dealer): the early-loss rail now passes at 12 of 18 with Heat unchanged. Still open: Heat sits at +20% health and +90% damage a level, and the Syndicate Head (46 s, 0/4 won in the pace check) and Ace of Spies (1/4) are near the limits; ticket 10's piece reports should say whether a boss counter fits better than Heat when ticket 06 adds power.
 - [Claude, 2026-12-04] Probe for 0053: the Infiltrator DPS build won 5 of 6 runs and never lost an agent; its own weapon hits were 17% of all team damage, Dirty Secret (Blackmailer) 13-14% in every build. Flat weapon damage carrying a build is what spec 003 wants to move away from; look again with ticket 10's reports.
 - [Claude, 2026-12-04] After ticket 003/04 (signature skills, Heat damage 90%): the Syndicate Head's fight is 45.8 s, just over the 45 s pace floor, because the team dies fast at Heat 3 (0/4 won), and Ace of Spies is 0/4 too. At the balance pass, a counter such as an operation-3 boss mechanic may suit better than more Heat.
