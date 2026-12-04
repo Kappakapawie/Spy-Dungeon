@@ -272,6 +272,20 @@
     "kind": "incapacitate",
     "duration": 12
    }
+  },
+  "kill_shot": {
+   "name": "Kill Shot",
+   "description": "A long aim, then one shot for 350.",
+   "amount": 350,
+   "cast": 2.0,
+   "cost": 40,
+   "cooldown": 60,
+   "reach": 35,
+   "exploits": "marked",
+   "exploit": {
+    "damage": 2.0
+   },
+   "signature": true
   }
  },
  "trees": [
@@ -662,5 +676,8 @@
     }
    ]
   }
+ ],
+ "signatures": [
+  "kill_shot"
  ]
 }

@@ -77,6 +77,9 @@
      "use": "maul",
      "label": "Maul"
     }
+   ],
+   "signatures": [
+    "wild_pounce"
    ]
   },
   "dps": {
@@ -129,6 +132,9 @@
      "use": "claw",
      "label": "Claw"
     }
+   ],
+   "signatures": [
+    "wild_pounce"
    ]
   },
   "healer": {
@@ -174,6 +180,9 @@
      "label": "Rejuvenation on the tank below 90%",
      "below": 0.9
     }
+   ],
+   "signatures": [
+    "tranquil_grove"
    ]
   }
  },
@@ -647,6 +656,26 @@
     "amount": 0.7,
     "duration": 8
    }
+  },
+  "tranquil_grove": {
+   "name": "Tranquil Grove",
+   "description": "Heals an ally for 1575 after a 3-second cast.",
+   "effect": "heal",
+   "amount": 1575,
+   "cast": 3.0,
+   "cost": 150,
+   "cooldown": 90,
+   "reach": 30,
+   "signature": true
+  },
+  "wild_pounce": {
+   "name": "Wild Pounce",
+   "description": "A leap for 200 that blinds the target.",
+   "amount": 200,
+   "cost": 40,
+   "cooldown": 60,
+   "opens": "blinded",
+   "signature": true
   }
  },
  "trees": [

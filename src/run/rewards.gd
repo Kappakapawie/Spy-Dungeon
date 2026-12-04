@@ -27,13 +27,18 @@ const BEHAVIOUR_SHARE := 0.5
 ## Chance the supply offer is a consumable rather than credits, when a slot is
 ## free (Slay the Spire drops a potion after 40% of fights).
 const CONSUMABLE_SHARE := 0.4
+## Chance a skill reward is a signature skill, once the agent can learn one
+## (Slay the Spire's rare card: 3% after a fight, 10% after an elite; ours is
+## a little higher because a run sees fewer skill rewards than card rewards).
+const SIGNATURE_CHANCE := 0.08
+const ELITE_SIGNATURE_CHANCE := 0.2
 
 
 static func offers(p: AgentProgress, offer_seed: int, elite: bool, item_level: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(hash([offer_seed, "reward"]))
 	var found: Array = [_gear_offer(p, rng, elite, item_level)]
-	var skill := _skill_offer(p, rng)
+	var skill := _skill_offer(p, rng, elite)
 	var behaviour := _behaviour_offer(p, rng)
 	var plan := skill
 	if behaviour.is_empty() == false and (skill.is_empty() or rng.randf() < BEHAVIOUR_SHARE):
@@ -156,7 +161,13 @@ static func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:
 
 # --- Skills -------------------------------------------------------------------------
 
-static func _skill_offer(p: AgentProgress, rng: RandomNumberGenerator) -> Dictionary:
+static func _skill_offer(p: AgentProgress, rng: RandomNumberGenerator, elite: bool = false) -> Dictionary:
+	var signatures := p.open_signatures()
+	if not signatures.is_empty() and rng.randf() < (ELITE_SIGNATURE_CHANCE if elite else SIGNATURE_CHANCE):
+		var sig := str(signatures[rng.randi_range(0, signatures.size() - 1)])
+		var sig_data: Dictionary = ClassKits.kit(p.class_id)["skills"][sig]
+		return {"kind": "skill", "skill": sig, "name": str(sig_data["name"]),
+			"reason": "A signature skill: " + str(sig_data["description"])}
 	var pending: Array = []
 	for offer in p.skill_offers:
 		pending.append_array(offer)

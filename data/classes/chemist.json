@@ -257,6 +257,18 @@
    "cooldown": 8,
    "reach": 30,
    "physical": false
+  },
+  "thermobaric_charge": {
+   "name": "Thermobaric Charge",
+   "description": "A blast for 735 on the target and everyone within 8 metres after a 3-second fuse.",
+   "amount": 735,
+   "cast": 3.0,
+   "cost": 120,
+   "cooldown": 75,
+   "reach": 30,
+   "radius": 8,
+   "physical": false,
+   "signature": true
   }
  },
  "trees": [
@@ -648,5 +660,8 @@
     }
    ]
   }
+ ],
+ "signatures": [
+  "thermobaric_charge"
  ]
 }

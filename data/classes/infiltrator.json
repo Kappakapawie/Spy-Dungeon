@@ -238,6 +238,14 @@
    "amount": 140,
    "cost": 50,
    "combo_gain": 2
+  },
+  "vendetta": {
+   "name": "Vendetta",
+   "description": "One perfect strike for 245.",
+   "amount": 245,
+   "cost": 40,
+   "cooldown": 60,
+   "signature": true
   }
  },
  "trees": [
@@ -640,5 +648,8 @@
   "stamina": 0.4,
   "armor": 0.2,
   "weapon_damage": 0.8
- }
+ },
+ "signatures": [
+  "vendetta"
+ ]
 }

@@ -66,6 +66,13 @@ static func learnable(class_id: String, role: String) -> Array:
 	return k.get("roles", {}).get(role, {}).get("learnable", k.get("learnable", []))
 
 
+## Signature skills (spec 003): one or two per class, three to four times its
+## usual hit, offered from mid levels and as rare rewards.
+static func signatures(class_id: String, role: String) -> Array:
+	var k := kit(class_id)
+	return k.get("roles", {}).get(role, {}).get("signatures", k.get("signatures", []))
+
+
 static func default_rules(class_id: String, role: String) -> Array:
 	return kit(class_id).get("roles", {}).get(role, {}).get("rules", [])
 

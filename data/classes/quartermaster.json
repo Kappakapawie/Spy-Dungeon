@@ -313,6 +313,18 @@
    "cost": 80,
    "cooldown": 40,
    "reach": 30
+  },
+  "field_hospital": {
+   "name": "Field Hospital",
+   "description": "Heals every ally within 30 metres for 630 after a 3-second set-up.",
+   "effect": "heal",
+   "amount": 630,
+   "radius": 30,
+   "cast": 3.0,
+   "cost": 200,
+   "cooldown": 90,
+   "reach": 30,
+   "signature": true
   }
  },
  "trees": [
@@ -707,5 +719,8 @@
     }
    ]
   }
+ ],
+ "signatures": [
+  "field_hospital"
  ]
 }

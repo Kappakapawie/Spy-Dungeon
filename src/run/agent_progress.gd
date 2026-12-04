@@ -8,6 +8,9 @@ const MAX_LEVEL := 10
 ## Levels at which the agent is offered a choice of two new skills.
 const SKILL_LEVELS: Array[int] = [2, 4, 6, 8, 10]
 const OFFER_SIZE := 2
+## From this level a level-up offer carries one of the class's signature
+## skills (spec 003, ticket 04), like an ultimate unlocked at mid levels.
+const SIGNATURE_LEVEL := 6
 const DEFAULT_RULE_SLOTS := 4
 const MAX_RULE_SLOTS := 6
 ## Consumables carried at once (Slay the Spire's three potion slots).
@@ -111,7 +114,7 @@ func choose_skill(skill_id: String) -> bool:
 ## Learns a skill outside the level-up offers (a reward); slots it if there
 ## is room. False if it can't be learned or is already known.
 func learn_skill(skill_id: String) -> bool:
-	if learned.has(skill_id) or not ClassKits.learnable(class_id, role).has(skill_id):
+	if learned.has(skill_id) or not _allowed().has(skill_id):
 		return false
 	learned.append(skill_id)
 	for offer in skill_offers:
@@ -125,7 +128,7 @@ func known_skills() -> Array[String]:
 	var known: Array[String] = []
 	for skill_id in ClassKits.core(class_id, role):
 		known.append(str(skill_id))
-	var allowed := ClassKits.learnable(class_id, role)
+	var allowed := _allowed()
 	for skill_id in learned:
 		if allowed.has(skill_id):
 			known.append(skill_id)
@@ -329,6 +332,27 @@ static func from_dict(d: Dictionary) -> AgentProgress:
 	return p
 
 
+## Skills this agent can learn in its role: the ordinary ones and, from
+## SIGNATURE_LEVEL, its signatures.
+func _allowed() -> Array:
+	return ClassKits.learnable(class_id, role) + ClassKits.signatures(class_id, role)
+
+
+## Signatures not yet learned or on offer, once the agent is old enough.
+func open_signatures() -> Array[String]:
+	var open: Array[String] = []
+	if level < SIGNATURE_LEVEL:
+		return open
+	var already_offered: Array = []
+	for offer in skill_offers:
+		already_offered.append_array(offer)
+	for skill_id in ClassKits.signatures(class_id, role):
+		var id := str(skill_id)
+		if not learned.has(id) and not already_offered.has(id):
+			open.append(id)
+	return open
+
+
 func _make_offer() -> Array[String]:
 	var pool: Array[String] = []
 	var already_offered: Array = []
@@ -341,6 +365,9 @@ func _make_offer() -> Array[String]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([_rng_seed, class_id, level])
 	var offer: Array[String] = []
+	var signatures := open_signatures()
+	if not signatures.is_empty():
+		offer.append(signatures[rng.randi_range(0, signatures.size() - 1)])
 	while offer.size() < OFFER_SIZE and not pool.is_empty():
 		offer.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	return offer

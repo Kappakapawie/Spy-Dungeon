@@ -286,6 +286,17 @@
    "cooldown": 12,
    "reach": 30,
    "physical": false
+  },
+  "expose": {
+   "name": "Exposé",
+   "description": "Publishes everything: 910 after a 3-second cast.",
+   "amount": 910,
+   "cast": 3.0,
+   "cost": 100,
+   "cooldown": 75,
+   "reach": 30,
+   "physical": false,
+   "signature": true
   }
  },
  "trees": [
@@ -677,5 +688,8 @@
     }
    ]
   }
+ ],
+ "signatures": [
+  "expose"
  ]
 }

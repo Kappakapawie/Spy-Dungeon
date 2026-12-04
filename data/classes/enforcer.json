@@ -263,6 +263,15 @@
    "cooldown": 20,
    "reach": 5,
    "opens": "blinded"
+  },
+  "wrecking_ball": {
+   "name": "Wrecking Ball",
+   "description": "A shoulder charge for 370 that leaves the target off balance.",
+   "amount": 370,
+   "cost": 30,
+   "cooldown": 60,
+   "opens": "off_balance",
+   "signature": true
   }
  },
  "trees": [
@@ -668,5 +677,8 @@
   "might": 0.8,
   "precision": 0.5,
   "weapon_damage": 0.5
- }
+ },
+ "signatures": [
+  "wrecking_ball"
+ ]
 }

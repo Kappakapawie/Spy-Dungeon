@@ -15,8 +15,10 @@ static var heat_step := 0.15
 ## Ticket 002/07 set 0.3 (at 0.15 half the harness runs won); combos (003/03)
 ## took it to 0.5; agents using every skill they learn (003/08) to 0.8: 11 of
 ## 18 runs lose an agent before operation 3, 5 win, deaths in all three
-## operations. A static var so the balance harness can sweep it.
-static var heat_damage_step := 0.8
+## operations; signature skills (003/04) to 0.9: 11 early losses, 7 win (1.0
+## cut the Syndicate Head to 42 s and unlocks to 0.37 a run). A static var so
+## the balance harness can sweep it.
+static var heat_damage_step := 0.9
 ## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
 ## each): 1.2 cleared the first mission 6/6 and ran 24+ minutes, 1.5 cleared
 ## it 4/6 at 17 minutes, 1.8 and above never cleared it. 1.35 aims for most

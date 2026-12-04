@@ -296,6 +296,17 @@
    "cost": 90,
    "cooldown": 45,
    "reach": 30
+  },
+  "miracle": {
+   "name": "Miracle",
+   "description": "Heals an ally for 840 after a 2-second prayer.",
+   "effect": "heal",
+   "amount": 840,
+   "cast": 2.0,
+   "cost": 100,
+   "cooldown": 90,
+   "reach": 30,
+   "signature": true
   }
  },
  "trees": [
@@ -698,5 +709,8 @@
   "wits": 0.9,
   "stamina": 0.5,
   "armor": 0.1
- }
+ },
+ "signatures": [
+  "miracle"
+ ]
 }
