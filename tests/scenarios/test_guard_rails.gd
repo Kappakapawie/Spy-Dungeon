@@ -21,6 +21,10 @@ func _runs() -> Dictionary:
 			_report["runs"], _report["average_minutes"], _report["longest_minutes"], _report["average_operation"],
 			_report["wins"], 100.0 * float(_report["win_rate"]), _report["deaths_by_operation"],
 			_report["early_losses"], _report["trash_watch_seconds"]])
+		gut.p("PIECES %.2f combos a fight; cinematic share %s" % [_report["combos_per_fight"],
+			"not measured until ticket 09" if float(_report["cinematic_share"]) < 0.0 else "%.0f%%" % (100.0 * float(_report["cinematic_share"]))])
+		for line in BalanceHarness.report_lines(_report["pieces"]):
+			gut.p("PIECE " + str(line))
 	return _report
 
 
@@ -49,3 +53,10 @@ func test_no_run_takes_over_45_minutes() -> void:
 func test_most_runs_lose_an_agent_before_operation_3() -> void:
 	var r := _runs()
 	assert_gt(int(r["early_losses"]) * 2, int(r["runs"]), "%d of %d" % [r["early_losses"], r["runs"]])
+
+
+## Spec 003, ticket 10: the same runs report which pieces carry them.
+func test_the_report_lists_pieces_for_every_build() -> void:
+	var classes: Dictionary = _runs()["pieces"]["classes"]
+	for build in BalanceHarness.BUILDS:
+		assert_true(classes.has(build[0]), str(build[0]))

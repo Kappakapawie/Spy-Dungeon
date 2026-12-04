@@ -49,6 +49,15 @@ static func build(spec: Dictionary) -> Dictionary:
 		"y": float(spec.get("y", 0.0)),
 	}
 	_apply_gear(unit, spec.get("gear", []), is_mana)
+	# What this agent brings, for the harness's piece reports (ticket 003/10).
+	var tricks: Array = []
+	for item in spec.get("gear", []):
+		if (item as Dictionary).has("trick"):
+			tricks.append(str(item["trick"]["id"]))
+	var behaviours: Array = (spec.get("tactics", []) as Array) + (spec.get("consumables", []) as Array)
+	if bool(spec.get("opening_move", false)):
+		behaviours.append("opening_move")
+	unit["pieces"] = {"tricks": tricks, "behaviours": behaviours}
 	var role_stats: Dictionary = role_data.get("stats", {})
 	unit["threat_multiplier"] = float(role_stats.get("threat_multiplier", 1.0))
 	unit["armor"] = float(unit["armor"]) * float(role_stats.get("armor_mul", 1.0))

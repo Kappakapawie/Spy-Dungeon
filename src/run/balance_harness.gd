@@ -27,6 +27,8 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 	# The operation of the first agent lost for good (the player or a teammate).
 	var first_loss := 0
 	var combos := 0
+	# Per agent id: {class, tricks, behaviours, damage {ability: amount}, heal {ability: amount}}.
+	var agents := {}
 	while run.phase != RunState.Phase.DEAD and run.phase != RunState.Phase.WON and fights < max_fights:
 		if run.phase == RunState.Phase.BRIEFING:
 			run.begin_operation()
@@ -37,8 +39,10 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 			continue
 		var boss := run.boss_id() if run.is_boss_fight() else ""
 		var elite := run.node_type() == "elite"
-		var enc := Encounter.new(run.next_fight_setup(), run.fight_seed())
+		var setup := run.next_fight_setup()
+		var enc := Encounter.new(setup, run.fight_seed())
 		enc.run(300.0)
+		_tally_pieces(agents, setup, enc)
 		var watched := enc.time() / WATCH_SPEED
 		if elite:
 			elite_seconds += watched
@@ -71,7 +75,30 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		"level": run.player.level, "game_seconds": run.game_seconds, "real_minutes": real_minutes,
 		"where": str(run.death.get("where", "")), "legacy_points": run.legacy_points(),
 		"first_loss_operation": first_loss, "combos": combos, "teammates_lost": run.fallen_teammates.size(),
+		"agents": agents,
 	}
+
+
+## Adds one fight's agents and their damage and healing by ability to the tally.
+static func _tally_pieces(agents: Dictionary, setup: Dictionary, enc: Encounter) -> void:
+	for unit in setup["units"]:
+		if str(unit.get("team", "")) != "agents":
+			continue
+		var id := str(unit["id"])
+		if not agents.has(id):
+			agents[id] = {"class": str(unit.get("class", "")), "tricks": [], "behaviours": [], "damage": {}, "heal": {}}
+		var pieces: Dictionary = unit.get("pieces", {})
+		for key in ["tricks", "behaviours"]:
+			for piece in pieces.get(key, []):
+				if not (agents[id][key] as Array).has(piece):
+					agents[id][key].append(piece)
+	for kind in ["damage", "heal"]:
+		for e in enc.events_of_type(kind):
+			var source := str(e.get("source", ""))
+			if agents.has(source):
+				var by: Dictionary = agents[source][kind]
+				var ability := str(e.get("ability", ""))
+				by[ability] = float(by.get(ability, 0.0)) + float(e["amount"])
 
 
 ## One boss fight as a run would meet it: the team levelled with the
@@ -126,12 +153,14 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 	var operations := 0
 	var deaths := {}
 	var lines: Array = []
+	var piece_runs: Array = []
 	var combos := 0
 	var fights := 0
 	for build in builds:
 		for s in seeds:
 			var r := simulate_run(str(build[0]), str(build[1]), int(s), max_fights)
 			runs += 1
+			piece_runs.append({"won": bool(r["won"]), "agents": r["agents"]})
 			combos += int(r["combos"])
 			fights += int(r["fights"])
 			trash_seconds += float(r["trash_watch_seconds"]) * int(r["trash_fights"])
@@ -154,4 +183,130 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 		"average_minutes": minutes / maxi(runs, 1), "longest_minutes": longest, "unfinished": unfinished,
 		"wins": wins, "win_rate": float(wins) / maxi(runs, 1), "deaths_by_operation": deaths,
 		"early_losses": early, "average_operation": float(operations) / maxi(runs, 1), "lines": lines,
-		"combos_per_fight": float(combos) / maxi(fights, 1)}
+		"combos_per_fight": float(combos) / maxi(fights, 1), "pieces": piece_report(piece_runs),
+		# The share of watching time in cinematic beats: -1 until ticket 09's
+		# director exists to say which moments become beats.
+		"cinematic_share": -1.0}
+
+
+## A piece is flagged when it shows up in at least this many runs and...
+const FLAG_MIN_RUNS := 4
+## ...wins this much more often than the average run (17lands' "win rate when
+## present" against the field)...
+const FLAG_WIN_LIFT := 0.25
+## ...or one skill does more than this share of its class's damage or healing
+## (in Warcraft Logs breakdowns a spec's top ability is usually 20-35%).
+const FLAG_SHARE := 0.4
+
+
+## Which pieces appear in winning runs (spec 003, ticket 10). Takes
+## [{won, agents: {id: {class, tricks, behaviours, damage, heal}}}] and returns
+## {runs, win_rate, classes: {class: {skills, tricks, behaviours}}, flags}.
+## Skills carry {runs, wins, win_rate, damage, heal, damage_share, heal_share}
+## (shares of the class's own damage and healing over all runs); tricks and
+## behaviours carry {runs, wins, win_rate, team_share} (the carrier's average
+## share of its team's damage plus healing). Flags name pieces that win far
+## more than the average or do most of a class's work: counter ideas, not nerfs.
+static func piece_report(runs: Array, min_runs: int = FLAG_MIN_RUNS) -> Dictionary:
+	var wins := 0
+	var classes := {}
+	var class_totals := {}
+	for run in runs:
+		var won := bool(run["won"])
+		if won:
+			wins += 1
+		var team_total := 0.0
+		for id in run["agents"]:
+			team_total += _sum(run["agents"][id]["damage"]) + _sum(run["agents"][id]["heal"])
+		var seen := {}
+		for id in run["agents"]:
+			var a: Dictionary = run["agents"][id]
+			var class_id := str(a["class"])
+			if not classes.has(class_id):
+				classes[class_id] = {"skills": {}, "tricks": {}, "behaviours": {}}
+				class_totals[class_id] = {"damage": 0.0, "heal": 0.0}
+			for kind in ["damage", "heal"]:
+				for ability in a[kind]:
+					var row: Dictionary = _row(classes[class_id]["skills"], str(ability))
+					row[kind] = float(row.get(kind, 0.0)) + float(a[kind][ability])
+					class_totals[class_id][kind] += float(a[kind][ability])
+					_count(row, seen, class_id + "/skill/" + str(ability), won)
+			var share := (_sum(a["damage"]) + _sum(a["heal"])) / maxf(team_total, 1.0)
+			for key in ["tricks", "behaviours"]:
+				for piece in a[key]:
+					var row: Dictionary = _row(classes[class_id][key], str(piece))
+					var tag: String = class_id + "/" + key + "/" + str(piece)
+					if not seen.has(tag):
+						row["share_sum"] = float(row.get("share_sum", 0.0)) + share
+					_count(row, seen, tag, won)
+	var base := float(wins) / maxi(runs.size(), 1)
+	var flags: Array = []
+	for class_id in classes:
+		for key in ["skills", "tricks", "behaviours"]:
+			for piece in classes[class_id][key]:
+				var row: Dictionary = classes[class_id][key][piece]
+				row["win_rate"] = float(row["wins"]) / maxi(int(row["runs"]), 1)
+				if key == "skills":
+					row["damage_share"] = float(row.get("damage", 0.0)) / maxf(class_totals[class_id]["damage"], 1.0)
+					row["heal_share"] = float(row.get("heal", 0.0)) / maxf(class_totals[class_id]["heal"], 1.0)
+				else:
+					row["team_share"] = float(row["share_sum"]) / maxi(int(row["runs"]), 1)
+				if int(row["runs"]) < min_runs:
+					continue
+				var why := ""
+				if float(row["win_rate"]) - base >= FLAG_WIN_LIFT:
+					why = "wins %d%% of %d runs against %d%% for all runs" % [roundi(100.0 * float(row["win_rate"])), row["runs"], roundi(100.0 * base)]
+				elif key == "skills" and maxf(float(row["damage_share"]), float(row["heal_share"])) > FLAG_SHARE:
+					why = "does %d%% of the %s's %s" % [roundi(100.0 * maxf(float(row["damage_share"]), float(row["heal_share"]))),
+						class_id, "damage" if float(row["damage_share"]) >= float(row["heal_share"]) else "healing"]
+				if why != "":
+					flags.append({"class": class_id, "kind": key, "piece": str(piece), "why": why})
+	return {"runs": runs.size(), "win_rate": base, "classes": classes, "flags": flags}
+
+
+static func _sum(by: Dictionary) -> float:
+	var total := 0.0
+	for k in by:
+		total += float(by[k])
+	return total
+
+
+static func _row(table: Dictionary, id: String) -> Dictionary:
+	if not table.has(id):
+		table[id] = {"runs": 0, "wins": 0}
+	return table[id]
+
+
+## Counts a run once per piece, however many agents or abilities carried it.
+static func _count(row: Dictionary, seen: Dictionary, tag: String, won: bool) -> void:
+	if seen.has(tag):
+		return
+	seen[tag] = true
+	row["runs"] = int(row["runs"]) + 1
+	if won:
+		row["wins"] = int(row["wins"]) + 1
+
+
+## The piece report as readable lines, for the test log.
+static func report_lines(report: Dictionary) -> Array:
+	var lines: Array = []
+	for class_id in report["classes"]:
+		var c: Dictionary = report["classes"][class_id]
+		var skills: Array = c["skills"].keys()
+		skills.sort_custom(func(a, b): return float(c["skills"][a]["damage_share"]) + float(c["skills"][a]["heal_share"]) > float(c["skills"][b]["damage_share"]) + float(c["skills"][b]["heal_share"]))
+		var parts: Array = []
+		for id in skills.slice(0, 6):
+			var s: Dictionary = c["skills"][id]
+			parts.append("%s %d%%dmg %d%%heal (%d/%d won)" % [id, roundi(100.0 * float(s["damage_share"])), roundi(100.0 * float(s["heal_share"])), s["wins"], s["runs"]])
+		lines.append("%s skills: %s" % [class_id, ", ".join(parts)])
+		for key in ["tricks", "behaviours"]:
+			if c[key].is_empty():
+				continue
+			parts = []
+			for id in c[key]:
+				var t: Dictionary = c[key][id]
+				parts.append("%s %d/%d won, %d%% of team" % [id, t["wins"], t["runs"], roundi(100.0 * float(t["team_share"]))])
+			lines.append("%s %s: %s" % [class_id, key, ", ".join(parts)])
+	for f in report["flags"]:
+		lines.append("FLAG %s %s %s: %s" % [f["class"], f["kind"], f["piece"], f["why"]])
+	return lines
