@@ -5,7 +5,9 @@ extends RefCounted
 ## Numbers are tuned at the demo team's level (FirstPlayable.TEAM_LEVEL) and
 ## scale with the team like trash does.
 
-const IDS: Array[String] = ["dancer", "gentleman_traitor", "ace_of_spies", "phantom_network"]
+const IDS: Array[String] = ["dancer", "gentleman_traitor", "ace_of_spies", "phantom_network", "syndicate_head"]
+## The Syndicate's head, at the end of operation 3: beating him wins the run.
+const FINAL := "syndicate_head"
 const DROPS_PER_KILL := 2
 ## Boss health multipliers, so boss fights last 45-90 seconds of watching at
 ## the default speed (spec 002). Measured before: Dancer 14 s, Traitor 23 s,
@@ -15,7 +17,10 @@ const DROPS_PER_KILL := 2
 ## Since ticket 002/02 Heat rises every operation (+15% health each), so the
 ## Embassy boss meets Heat 1 and the Mountain bosses Heat 2: their numbers are
 ## the old ones divided by 1.15 and 1.3, giving the same lengths in a run.
-const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.35, "ace_of_spies": 2.7, "phantom_network": 1.77}
+## Ticket 002/05 moved the Phantom Network to the Embassy (Heat 1), so its
+## 1.77 became 1.77 x 1.3 / 1.15 = 2.0. The Syndicate's head meets Heat 2.
+const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.35, "ace_of_spies": 2.7, "phantom_network": 2.0,
+	"syndicate_head": 2.3}
 ## Boss damage multiplier. A fight four times longer has to be sustainable:
 ## steady boss damage must stay under what the healer can keep up with, so the
 ## mechanics (Charm, Toast, burning ground, decoys, enrage) are what kill.
@@ -25,7 +30,8 @@ static var boss_damage := 0.8
 
 static func names() -> Dictionary:
 	return {"dancer": "The Dancer", "gentleman_traitor": "The Gentleman Traitor",
-		"ace_of_spies": "Ace of Spies", "phantom_network": "The Phantom Network"}
+		"ace_of_spies": "Ace of Spies", "phantom_network": "The Phantom Network",
+		"syndicate_head": "The Admiral"}
 
 
 ## A full boss fight with the demo team. The boss's adds come first in the
@@ -55,6 +61,8 @@ static func enemies_of(boss_id: String, level: int = FirstPlayable.TEAM_LEVEL) -
 			enemies = [_ace_of_spies()]
 		"phantom_network":
 			enemies = [_phantom_network()]
+		"syndicate_head":
+			enemies = [_syndicate_head()]
 	for e in enemies:
 		e["max_health"] = float(e["max_health"]) * scale
 		if bool(e.get("boss", false)):
@@ -177,6 +185,33 @@ static func _phantom_network() -> Dictionary:
 		]}
 
 
+## The Syndicate's head, inspired by Wilhelm Canaris, the admiral who ran
+## German military intelligence while working against his own side. Three
+## phases: a Kill Order cast on the strongest damage dealer that an
+## interrupt stops; then his guard (adds to switch to); then the Double Game,
+## a damage buff a purge can strip. Enrages after three minutes.
+static func _syndicate_head() -> Dictionary:
+	var kill_order := {"id": "kill_order", "name": "Kill Order", "amount": 1100.0, "cast": 3.0, "cooldown": 16.0,
+		"reach": 40.0, "pick": "strongest", "physical": false}
+	var guard := {"id": "board_guard", "name": "Admiral's Guard", "max_health": 1400.0, "armor": 200.0,
+		"abilities": [{"id": "baton", "name": "Baton", "amount": 110.0}]}
+	var gavel := {"id": "gavel", "name": "Gavel", "amount": 250.0}
+	return {"id": "syndicate_head", "name": "The Admiral", "team": "enemies", "boss": true,
+		"max_health": 9000.0, "armor": 250.0, "x": 0.0, "y": 0.0, "enrage_after": 180.0,
+		"abilities": [kill_order.duplicate(true), gavel.duplicate(true)],
+		"phases": [
+			{"below": 0.66, "name": "The Admiral (his guard)", "abilities": [
+				{"id": "call_guard", "name": "Call the Guard", "effect": "summon", "cooldown": 20.0, "gcd": false,
+					"summons": [guard, guard.duplicate(true)]},
+				kill_order.duplicate(true), gavel.duplicate(true)]},
+			{"below": 0.33, "name": "The Admiral (the Double Game)", "abilities": [
+				{"id": "double_game", "name": "Double Game", "effect": "none", "target": "self", "cooldown": 15.0, "gcd": false,
+					"apply": {"id": "double_game", "name": "Double Game", "kind": "damage_done", "amount": 1.3,
+						"duration": 10.0, "dispellable": true}},
+				kill_order.merged({"cooldown": 12.0}, true), gavel.duplicate(true)]},
+		]}
+
+
 # --- Loot --------------------------------------------------------------------
 
 ## Each boss has six unique items; two drop per kill. "stats" are shares of
@@ -242,6 +277,21 @@ static func loot_table(boss_id: String) -> Array:
 					"mods": [{"ability": "shield_block", "field": "cooldown", "add": -3.0}], "bonus": "Shield Block's cooldown is 3 seconds shorter"},
 				{"name": "Operation Bodyguard Boots", "slot": "feet", "stats": {"might": 0.5, "stamina": 0.5},
 					"mods": [{"ability": "kick", "field": "cooldown", "add": -2.0}], "bonus": "Kick's cooldown is 2 seconds shorter"},
+			]
+		"syndicate_head":
+			return [
+				{"name": "Admiral's Braided Cap", "slot": "head", "stats": {"stamina": 0.5, "wits": 0.5},
+					"mods": [{"stat": "max_health", "mul": 1.04}], "bonus": "+4% maximum health"},
+				{"name": "Abwehr Signet", "slot": "gadget", "stats": {"precision": 0.5, "intellect": 0.5},
+					"mods": [{"stat": "power", "add": 14.0}], "bonus": "+14 power"},
+				{"name": "Naval Dirk", "slot": "weapon", "stats": {"might": 0.6, "precision": 0.4},
+					"mods": [{"stat": "crit", "add": 0.03}], "bonus": "+3% critical chance"},
+				{"name": "Double Game Greatcoat", "slot": "chest", "stats": {"armor": 0.5, "stamina": 0.5},
+					"mods": [{"stat": "armor", "mul": 1.06}], "bonus": "+6% armor"},
+				{"name": "Kill Order Gloves", "slot": "hands", "stats": {"might": 0.5, "precision": 0.5},
+					"mods": [{"stat": "threat_multiplier", "mul": 0.9}], "bonus": "Cause 10% less threat"},
+				{"name": "Deck Boots of the Tirpitz", "slot": "feet", "stats": {"stamina": 0.5, "intellect": 0.5},
+					"mods": [{"stat": "mana_regen", "mul": 1.1}], "bonus": "+10% mana regeneration"},
 			]
 	return []
 

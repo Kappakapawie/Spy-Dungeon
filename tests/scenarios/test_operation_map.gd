@@ -128,7 +128,7 @@ func test_beating_the_boss_ends_the_operation_and_raises_heat() -> void:
 	assert_eq(run.mission_name(), "The Embassy Ball")
 
 
-func test_the_mountain_base_boss_node_is_both_bosses() -> void:
+func test_the_mountain_base_boss_node_ends_at_the_syndicates_head() -> void:
 	var run := RunState.start("enforcer", "tank", 2)
 	run.operation = 3
 	run.begin_operation()
@@ -136,7 +136,7 @@ func test_the_mountain_base_boss_node_is_both_bosses() -> void:
 	assert_eq(run.fights_in_mission(), 2)
 	assert_eq(run.boss_id(), "ace_of_spies")
 	run.resolve_fight(_easy_fight(run))
-	assert_eq(run.boss_id(), "phantom_network")
+	assert_eq(run.boss_id(), Bosses.FINAL, "then the head of the Syndicate")
 
 
 func test_an_elite_is_one_harder_fight() -> void:
@@ -352,6 +352,7 @@ func test_a_safehouse_on_screen_opens_the_rule_editor() -> void:
 	Legacy.current_path = "user://test_map_screen_legacy.json"
 	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
 	screen.recruit("infiltrator")
+	screen.run = RunState.start("infiltrator", "dps", 4)  # a seed whose map has a Fence
 	screen.run.begin_operation()
 	screen.run.op_map.route.append(str(screen.run.op_map.rows[0][0]["id"]))
 	var safehouse := _first_of(screen.run, "safehouse")

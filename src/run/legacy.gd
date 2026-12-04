@@ -139,7 +139,9 @@ func record(run: RunState, real_minutes: float) -> void:
 		"codename": run.codename, "class": run.player.class_id, "level": run.player.level,
 		"operation": run.operation, "heat": run.heat, "missions": run.missions_won,
 		"fights": run.fights_won, "minutes": snappedf(real_minutes, 0.1),
-		"cause": str(run.death.get("cause", "")), "where": str(run.death.get("where", "")),
+		"cause": "Won: defeated the Syndicate's head" if run.phase == RunState.Phase.WON else str(run.death.get("cause", "")),
+		"where": str(run.victory.get("where", run.death.get("where", ""))),
+		"won": run.phase == RunState.Phase.WON,
 	})
 	while history.size() > MAX_HISTORY:
 		history.pop_front()

@@ -2,7 +2,8 @@ class_name Missions
 extends RefCounted
 ## The three lairs, one per operation (spec 002): each sets the scene and the
 ## enemies of its operation map's nodes and has the boss at the map's end.
-## The Mountain Base ends with a second boss, the final one.
+## The Embassy and the Mountain Base end with two bosses in a row; the
+## Mountain Base's second is the Syndicate's head, whose defeat wins the run.
 ## Every lair has its own bruiser, gunman and specialist; the specialist is
 ## the one to answer (an interruptible heal, a poison to purge), so packs list
 ## him first and the team kills him first.
@@ -29,10 +30,10 @@ static func lairs() -> Array:
 		{"id": "casino", "name": "The Monte Carlo Casino", "bosses": ["dancer"],
 			"bruiser": "Casino Heavy", "gunman": "Pit Boss", "specialist": "Card Sharp",
 			"specialist_kind": "healer"},
-		{"id": "embassy", "name": "The Embassy Ball", "bosses": ["gentleman_traitor"],
+		{"id": "embassy", "name": "The Embassy Ball", "bosses": ["gentleman_traitor", "phantom_network"],
 			"bruiser": "Embassy Guard", "gunman": "Attaché Sharpshooter", "specialist": "Poisoner",
 			"specialist_kind": "poisoner"},
-		{"id": "mountain", "name": "The Mountain Base", "bosses": ["ace_of_spies", "phantom_network"],
+		{"id": "mountain", "name": "The Mountain Base", "bosses": ["ace_of_spies", "syndicate_head"],
 			"bruiser": "Mountain Commando", "gunman": "Ridge Sniper", "specialist": "Radio Operator",
 			"specialist_kind": "healer"},
 	]

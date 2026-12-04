@@ -6,6 +6,10 @@ extends RefCounted
 enum Team { AGENTS, ENEMIES }
 enum ResourceKind { NONE, ADRENALINE, FOCUS, MANA }
 
+## Damage from the unit named in dossier_on is multiplied by this (the
+## "They have your dossier" twist).
+const DOSSIER_DAMAGE := 0.65
+
 const _TEAMS := {"agents": Team.AGENTS, "enemies": Team.ENEMIES}
 const _RESOURCES := {
 	"none": ResourceKind.NONE,
@@ -19,6 +23,8 @@ var display_name: String = ""
 var team: Team = Team.AGENTS
 var is_tank: bool = false
 var is_boss: bool = false
+## Takes less damage from this unit (see DOSSIER_DAMAGE); "" for nobody.
+var dossier_on: String = ""
 ## "tank", "healer" or "dps"; used by the view.
 var role: String = ""
 
@@ -88,6 +94,7 @@ static func from_dict(d: Dictionary) -> SimUnit:
 	u.team = _TEAMS[str(d.get("team", "agents"))]
 	u.is_tank = bool(d.get("tank", false))
 	u.is_boss = bool(d.get("boss", false))
+	u.dossier_on = str(d.get("dossier_on", ""))
 	u.role = str(d.get("role", "tank" if u.is_tank else ""))
 	u.max_health = float(d.get("max_health", 100.0))
 	u.health = float(d.get("health", u.max_health))

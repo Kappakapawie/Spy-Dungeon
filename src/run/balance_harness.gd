@@ -22,7 +22,7 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 	var trash_fights := 0
 	var boss_seconds := {}
 	var boss_fights := {}
-	while run.phase != RunState.Phase.DEAD and fights < max_fights:
+	while run.phase != RunState.Phase.DEAD and run.phase != RunState.Phase.WON and fights < max_fights:
 		if run.phase == RunState.Phase.BRIEFING:
 			run.begin_operation()
 			continue
@@ -52,7 +52,7 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		# Average real seconds of watching at the default speed.
 		"trash_watch_seconds": trash_seconds / maxi(trash_fights, 1),
 		"boss_watch_seconds": boss_average,
-		"dead": run.phase == RunState.Phase.DEAD, "fights": fights, "fights_won": run.fights_won,
+		"dead": run.phase == RunState.Phase.DEAD, "won": run.phase == RunState.Phase.WON, "fights": fights, "fights_won": run.fights_won,
 		"missions_won": run.missions_won, "operation": run.operation, "heat": run.heat,
 		"level": run.player.level, "game_seconds": run.game_seconds, "real_minutes": real_minutes,
 		"where": str(run.death.get("where", "")),

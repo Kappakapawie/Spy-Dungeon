@@ -417,6 +417,12 @@ func _default_target(u: SimUnit, ab: SimAbility) -> SimUnit:
 			return null
 		_:
 			if u.team == SimUnit.Team.ENEMIES:
+				if ab.effect == SimAbility.Effect.INTERRUPT:
+					# Enemy interrupts shoot down whatever cast is in reach.
+					for a in _alive(_other_team(u.team)):
+						if a.casting != null and u.distance_to(a) <= ab.reach:
+							return a
+					return null
 				if ab.pick == SimAbility.Pick.STRONGEST:
 					return _strongest_damage_dealer(u)
 				return u.current_target
@@ -798,6 +804,8 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 		return
 	if src != null:
 		amount *= src.damage_done_multiplier()
+		if dst.dossier_on != "" and src.id == dst.dossier_on:
+			amount *= SimUnit.DOSSIER_DAMAGE
 	amount *= dst.damage_taken_multiplier()
 	var absorbed := 0.0
 	for shield in dst.effects.duplicate():

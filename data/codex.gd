@@ -41,4 +41,7 @@ static func bosses() -> Array:
 		{"id": "phantom_network", "name": "The Phantom Network", "inspired_by": "Juan Pujol García, codename Garbo",
 			"history": "A Spanish double agent who fed Nazi Germany reports from a network of 27 invented agents, helping to mislead it about the D-Day landings.",
 			"mechanic": "Summons decoys and real agents, and enrages if the fight drags on."},
+		{"id": "syndicate_head", "name": "The Admiral, head of the Syndicate", "inspired_by": "Admiral Wilhelm Canaris",
+			"history": "Canaris ran Nazi Germany's military intelligence, the Abwehr, from 1935 while secretly working against the regime; he was executed in 1945.",
+			"mechanic": "Orders a kill on your strongest damage dealer (interrupt it), calls his guard, then plays the double game with a damage buff a purge can strip."},
 	]

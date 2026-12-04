@@ -8,11 +8,12 @@ extends RefCounted
 ## a fight node (Mission, Elite, the boss) is MISSION: next_fight_setup(), play
 ## it, resolve_fight() ... until the node's fights are done -> MAP again.
 ## Safehouse, Fence and Intel take effect at once and stay on the MAP.
-## Beating the boss ends the operation -> BRIEFING for the next one, or DEAD
-## when the player's agent dies.
+## Beating the boss ends the operation -> BRIEFING for the next one; beating
+## operation 3's boss, the Syndicate's head, is WON; the player's agent dying
+## is DEAD. Both end the run (ticket 002/05).
 
-## MAP is last so phases saved as numbers by older versions keep their meaning.
-enum Phase { BRIEFING, MISSION, DEAD, MAP }
+## New phases go last so phases saved as numbers by older versions keep their meaning.
+enum Phase { BRIEFING, MISSION, DEAD, MAP, WON }
 
 const PLAYER_ID := "player"
 const TRASH_XP := 100
@@ -27,7 +28,7 @@ const ELITE_XP := 1.5
 const TRASH_CREDITS := 15
 const ELITE_CREDITS := 35
 const BOSS_CREDITS := 100
-## Operations in a run before Heat keeps climbing (ticket 05 adds the win).
+## Operations in a run; beating the third one's last boss wins.
 const OPERATIONS := 3
 const SAVE_VERSION := 2
 const TEAM_ROLES: Array[String] = ["tank", "healer", "dps", "dps", "dps"]
@@ -76,11 +77,17 @@ var node_rules: Array = []
 var kills: int = 0
 var game_seconds: float = 0.0
 var fallen_teammates: Array = []
-## Set when the run ends: {cause, where, recap}
+## Set when the run ends: {cause, where, recap, rules, ...}
 var death: Dictionary = {}
+## Set when the run is won: {where, difference: [String], twists, ...}
+var victory: Dictionary = {}
+## Tests set the active twists directly; empty means the run's own draw.
+var twist_override: Array = []
 
 var _recruits: int = 0
 var _player_recap: Dictionary = {}
+var _last_rules: Array = []
+var _last_moments: Array = []
 
 
 static func start(class_id: String, role: String = "", run_seed: int = 1, legacy: Legacy = null) -> RunState:
@@ -133,6 +140,30 @@ func choices() -> Array:
 func estimated_minutes() -> float:
 	return (game_seconds / BalanceHarness.WATCH_SPEED + fights_won * BalanceHarness.SCREEN_SECONDS_PER_FIGHT
 		+ (missions_won + 1) * BalanceHarness.SCREEN_SECONDS_PER_MISSION) / 60.0
+
+
+## The twists in force this operation: one more each operation (spec 002).
+func twists() -> Array:
+	if not twist_override.is_empty():
+		return twist_override.filter(func(t): return Twists.POOL.has(str(t)))
+	return Twists.for_run(rng_seed, mini(operation, OPERATIONS), player.role)
+
+
+## The twist the next operation adds ("" after the last one).
+func next_twist() -> String:
+	if operation >= OPERATIONS:
+		return ""
+	var coming := Twists.for_run(rng_seed, operation + 1, player.role)
+	return str(coming[coming.size() - 1]) if coming.size() > operation else ""
+
+
+func has_twist(id: String) -> bool:
+	return twists().has(id)
+
+
+## Replaces the run's twists (tests).
+func set_twists(ids: Array) -> void:
+	twist_override = ids.duplicate()
 
 
 func fight_seed() -> int:
@@ -194,6 +225,7 @@ func enter_node(node_id: String) -> Dictionary:
 			for b in Missions.lair(lair_index)["bosses"]:
 				names.append(str(Bosses.names().get(b, b)))
 			result["bosses"] = names
+			result["next_twist"] = next_twist()
 	return result
 
 
@@ -306,8 +338,37 @@ func next_fight_setup() -> Dictionary:
 		for e in enemies:
 			threat[e["id"]] = {tank_id: 300.0}
 			targets[e["id"]] = tank_id
+	_apply_twists(units, enemies, threat, targets, tank_id)
 	units.append_array(enemies)
 	return {"units": units, "threat": threat, "targets": targets}
+
+
+## What this operation's twists change in a fight's setup.
+func _apply_twists(agents: Array, enemies: Array, threat: Dictionary, targets: Dictionary, tank_id: String) -> void:
+	var standing: Array = agents.filter(func(a): return not bool(a.get("downed", false)))
+	if has_twist("silencers") and node_type() != "boss":
+		for e in enemies:
+			(e["abilities"] as Array).append(Twists.silencer_ability())
+	if has_twist("dossier"):
+		for e in enemies:
+			if bool(e.get("boss", false)):
+				e["dossier_on"] = PLAYER_ID
+	if has_twist("ambush"):
+		var others: Array = standing.filter(func(a): return str(a["id"]) != tank_id)
+		if not others.is_empty():
+			var rng := RandomNumberGenerator.new()
+			rng.seed = absi(hash([fight_seed(), "ambush"]))
+			for e in enemies:
+				var victim := str(others[rng.randi_range(0, others.size() - 1)]["id"])
+				threat[e["id"]] = {victim: 100.0}
+				targets[e["id"]] = victim
+	if has_twist("healer_hunters") and node_type() == "elite":
+		var healers: Array = standing.filter(func(a): return str(a.get("role", "")) == "healer")
+		if not healers.is_empty():
+			var healer := str(healers[0]["id"])
+			for e in enemies:
+				threat[e["id"]] = {healer: 300.0}
+				targets[e["id"]] = healer
 
 
 ## Applies a finished fight. Returns a report for the screens:
@@ -318,13 +379,15 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 		"xp": 0, "levels": 0, "loot": [], "credits": 0, "revived": [], "fallen": [],
 		"node_complete": false, "operation_complete": false, "run_over": false, "node": node_type(),
 		"boss": boss_id(), "mission": mission_name(), "fight": fight_index + 1, "fights": fights_in_mission(),
-		"notable": false}
+		"notable": false, "won": false}
 	var was_boss := is_boss_fight()
 	var was_elite := node_type() == "elite"
 	game_seconds += enc.time()
 	report["rules"] = FightReport.rule_summary(enc, PLAYER_ID)
 	node_rules = FightReport.merge_rules(node_rules, report["rules"]) if not node_rules.is_empty() else (report["rules"] as Array).duplicate(true)
 	_keep_unspent(enc)
+	_last_rules = report["rules"]
+	_last_moments = report["summary"]["key_moments"]
 	var recap := FightReport.death_recap(enc, PLAYER_ID)
 	if not recap.is_empty():
 		_player_recap = recap
@@ -345,7 +408,8 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	var earned := BOSS_CREDITS if was_boss else (ELITE_CREDITS if was_elite else TRASH_CREDITS)
 	credits += earned
 	report["credits"] = earned
-	var revived := Rest.apply(enc.units)
+	# Lockdown: no rest between fights (only a Safehouse heals).
+	var revived: Array = [] if has_twist("lockdown") else Rest.apply(enc.units)
 	report["revived"] = revived
 	for u in enc.units:
 		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
@@ -398,6 +462,9 @@ func _is_notable(enc: Encounter, report: Dictionary, was_big: bool) -> bool:
 ## The boss is down: anyone still down is gone for good (decision 0004, now
 ## at the end of the operation), Heat rises and the next lair waits.
 func _end_operation(report: Dictionary) -> void:
+	if operation >= OPERATIONS:
+		_win(report)
+		return
 	if bool(team_state.get(PLAYER_ID, {}).get("downed", false)):
 		_die("Left behind when the operation ended")
 		report["run_over"] = true
@@ -415,6 +482,44 @@ func _end_operation(report: Dictionary) -> void:
 	team_state.clear()
 
 
+## The Syndicate's head is down: the run is won and over (the team carries
+## out anyone who is down).
+func _win(report: Dictionary) -> void:
+	phase = Phase.WON
+	report["won"] = true
+	report["run_over"] = true
+	report["operation_complete"] = true
+	victory = {"where": mission_name(), "operation": operation, "heat": heat, "level": player.level,
+		"twists": twists(), "difference": _difference()}
+
+
+## What made the difference in the final fights, in plain words.
+func _difference() -> Array:
+	var lines: Array = []
+	var best: Dictionary = {}
+	var best_score := 0.0
+	var saves := 0
+	for row in node_rules:
+		var score := float(row["damage"]) + float(row["healing"]) + 500.0 * int(row["saves"]) + 300.0 * int(row["interrupts"])
+		saves += int(row["saves"])
+		if score > best_score:
+			best = row
+			best_score = score
+	if not best.is_empty():
+		lines.append("Your best rule against the boss: " + str(best["text"]))
+	if saves > 0:
+		lines.append("Your rules made %d save%s in the final fights." % [saves, "" if saves == 1 else "s"])
+	for m in _last_moments.slice(0, 2):
+		lines.append(str(m))
+	var beaten: PackedStringArray = []
+	for id in twists():
+		beaten.append(str(Twists.POOL[id]["name"]))
+	if not beaten.is_empty():
+		lines.append("You beat the twists: " + ", ".join(beaten) + ".")
+	lines.append("Teammates lost on the way: %d." % fallen_teammates.size())
+	return lines
+
+
 func _die(cause: String) -> void:
 	phase = Phase.DEAD
 	var fight_number := mini(fight_index + 1, maxi(fights_in_mission(), 1))
@@ -422,7 +527,8 @@ func _die(cause: String) -> void:
 	if not current_node().is_empty():
 		where += ", %s, fight %d of %d" % [node_type().capitalize(), fight_number, maxi(fights_in_mission(), 1)]
 	death = {"cause": cause, "where": where,
-		"recap": _player_recap, "operation": operation, "heat": heat, "level": player.level}
+		"recap": _player_recap, "operation": operation, "heat": heat, "level": player.level,
+		"rules": _last_rules.duplicate(true)}
 
 
 # --- Team ---------------------------------------------------------------------
@@ -549,7 +655,7 @@ func to_dict() -> Dictionary:
 		"node_rules": node_rules.duplicate(true),
 		"fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
-		"death": death.duplicate(true), "recruits": _recruits,
+		"death": death.duplicate(true), "victory": victory.duplicate(true), "recruits": _recruits,
 	}
 
 
@@ -560,7 +666,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.player = AgentProgress.from_dict(d["player"])
 	r.teammates = (d["teammates"] as Array).duplicate(true)
 	r.team_state = (d["team_state"] as Dictionary).duplicate(true)
-	var phases: Array = [Phase.BRIEFING, Phase.MISSION, Phase.DEAD, Phase.MAP]
+	var phases: Array = [Phase.BRIEFING, Phase.MISSION, Phase.DEAD, Phase.MAP, Phase.WON]
 	r.phase = phases[clampi(int(d["phase"]), 0, phases.size() - 1)]
 	r.operation = int(d["operation"])
 	r.heat = int(d["heat"])
@@ -573,7 +679,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	var saved_map: Dictionary = d.get("map", {})
 	if int(d.get("version", 1)) < SAVE_VERSION or saved_map.is_empty():
 		# Saved before operation maps: pick up at the operation's briefing.
-		if r.phase != Phase.DEAD:
+		if r.phase != Phase.DEAD and r.phase != Phase.WON:
 			r.phase = Phase.BRIEFING
 			r.team_state.clear()
 	else:
@@ -584,5 +690,6 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.game_seconds = float(d["game_seconds"])
 	r.fallen_teammates = (d.get("fallen", []) as Array).duplicate()
 	r.death = (d.get("death", {}) as Dictionary).duplicate(true)
+	r.victory = (d.get("victory", {}) as Dictionary).duplicate(true)
 	r._recruits = int(d.get("recruits", 0))
 	return r

@@ -66,6 +66,8 @@ func _ready() -> void:
 		show_map()
 	elif run.phase == RunState.Phase.DEAD:
 		show_death()
+	elif run.phase == RunState.Phase.WON:
+		show_victory()
 	else:
 		show_briefing()
 
@@ -76,7 +78,7 @@ func _clear() -> void:
 
 
 func _save() -> void:
-	if run != null and run.phase != RunState.Phase.DEAD:
+	if run != null and run.phase != RunState.Phase.DEAD and run.phase != RunState.Phase.WON:
 		SaveGame.save(run)
 
 
@@ -121,7 +123,11 @@ func show_briefing() -> void:
 	column.add_child(_label("Operation %d of %d  ·  Heat %d  ·  %s" % [
 		run.operation, RunState.OPERATIONS, run.heat, run.mission_name()], 24, Color.WHITE))
 	var lair := Missions.lair((run.operation - 1) % Missions.lairs().size())
-	column.add_child(_label("Pick your route across the lair: missions, elites, safehouses, the fence and intel. A Syndicate lieutenant waits at the end; Intel can tell you who.", 20, Color.WHITE))
+	var waiting := "The head of the Syndicate himself waits at the end: beat him and the run is won." if run.operation >= RunState.OPERATIONS 		else "A Syndicate lieutenant waits at the end; Intel can tell you who."
+	column.add_child(_label("Pick your route across the lair: missions, elites, safehouses, the fence and intel. " + waiting, 20, Color.WHITE))
+	column.add_child(_label("Twists this operation", 26, ACCENT))
+	for id in run.twists():
+		column.add_child(_label("%s: %s" % [Twists.POOL[id]["name"], Twists.POOL[id]["description"]], 20, BAD if id == run.twists().back() else Color.WHITE))
 	var portrait := ComicPortrait.new(run.player.class_id, run.codename, MapArt.for_map(str(lair["id"])).accent)
 	portrait.position = Vector2(1520, 110)
 	_layer.add_child(portrait)
@@ -185,6 +191,10 @@ func show_map() -> void:
 	column.add_child(_label("Operation %d  ·  Heat %d  ·  %s  ·  %d credits" % [
 		run.operation, run.heat, run.mission_name(), run.credits], 36, ACCENT))
 	column.add_child(_label(_team_line(), 20, Color.WHITE))
+	var twist_names: PackedStringArray = []
+	for id in run.twists():
+		twist_names.append(str(Twists.POOL[id]["name"]))
+	column.add_child(_label("Twists: " + ", ".join(twist_names), 20, BAD))
 	if not run.node_rules.is_empty():
 		var rules := "Your rules last node:  " + "   ·   ".join(PackedStringArray(run.node_rules.map(func(r): return str(r["text"]))))
 		column.add_child(_label(rules, 18, Color(1, 1, 1, 0.8)))
@@ -315,6 +325,9 @@ func _show_intel(result: Dictionary) -> void:
 	var revealed: Array = result.get("revealed", [])
 	var nodes := revealed.filter(func(id): return id != "boss").size()
 	column.add_child(_label("Every node on the map is now marked (%d were hidden)." % nodes, 20, Color.WHITE))
+	var coming := str(result.get("next_twist", ""))
+	if coming != "":
+		column.add_child(_label("Next operation's twist: %s (%s)" % [Twists.POOL[coming]["name"], Twists.POOL[coming]["description"]], 20, ACCENT))
 	var back := Button.new()
 	back.text = "Back to the map"
 	back.custom_minimum_size = Vector2(260, 52)
@@ -390,6 +403,8 @@ func _show_card(report: Dictionary) -> void:
 func _after_report(report: Dictionary) -> void:
 	if run.phase == RunState.Phase.DEAD:
 		show_death()
+	elif run.phase == RunState.Phase.WON:
+		show_victory()
 	elif run.player.has_pending_choices():
 		_show_level_up(report)
 	else:
@@ -467,9 +482,41 @@ func show_death() -> void:
 		for line in lines.slice(maxi(0, lines.size() - 8)):
 			column.add_child(_label(str(line), 16, Color(1, 1, 1, 0.75)))
 		column.add_child(_label("What could have saved them: " + str(recap["hint"]), 20, ACCENT))
-	if not bool(run.death.get("recorded", false)):
+	var rules: Array = run.death.get("rules", [])
+	if not rules.is_empty():
+		column.add_child(_label("What made the difference: your rules in the last fight", 26, ACCENT))
+		for row in rules:
+			column.add_child(_label(str(row["text"]), 18, Color.WHITE if int(row["fired"]) > 0 else Color(1, 1, 1, 0.5)))
+	_legacy_choice(column)
+
+
+## The run is won: what made the difference, the twists beaten, then the
+## legacy pick (ticket 06 turns this into the unlock track).
+func show_victory() -> void:
+	_clear()
+	SaveGame.clear()
+	var column := _column(Vector2(260, 60), 1400)
+	column.add_child(_label("THE SYNDICATE HAS FALLEN", 52, ACCENT))
+	var portrait := ComicPortrait.new(run.player.class_id, run.codename, ACCENT, false)
+	portrait.position = Vector2(1540, 70)
+	_layer.add_child(portrait)
+	var kit := ClassKits.kit(run.player.class_id)
+	column.add_child(_label("Agent %s, %s level %d, brought down the head of the Syndicate at %s." % [
+		run.codename, str(kit["name"]), run.player.level, str(run.victory.get("where", ""))], 22, Color.WHITE))
+	column.add_child(_label("%d operations  ·  Heat %d  ·  %d fights won  ·  %d nodes cleared  ·  %d kills  ·  %s in the field" % [
+		run.operation, run.heat, run.fights_won, run.missions_won, run.kills,
+		FightLog.timestamp(roundi(run.game_seconds * Encounter.TICKS_PER_SECOND))], 20, Color.WHITE))
+	column.add_child(_label("What made the difference", 26, ACCENT))
+	for line in run.victory.get("difference", []):
+		column.add_child(_label("•  " + str(line), 20, Color.WHITE))
+	_legacy_choice(column)
+
+
+func _legacy_choice(column: VBoxContainer) -> void:
+	var finished := run.death if run.phase == RunState.Phase.DEAD else run.victory
+	if not bool(finished.get("recorded", false)):
 		legacy.record(run, run.estimated_minutes())
-		run.death["recorded"] = true
+		finished["recorded"] = true
 		legacy.save()
 	var offers := legacy.offers(run.heat, run.rng_seed)
 	if offers.is_empty():
