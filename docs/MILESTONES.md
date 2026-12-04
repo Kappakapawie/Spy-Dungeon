@@ -4,7 +4,7 @@
 - Goals: G1, G2, G3
 - Done when: in a Godot build on Windows, the creator recruits an agent (3 starting classes, the other 6 unlockable, so all 9 are in); a 5-agent team (1 tank, 1 healer, 3 DPS; the other 4 are AI agents) plays a run of three operations on branching maps live in a top-down view with a speed control, and can win it against the Syndicate's head; the agent levels up and picks talents and skills; world gear and per-boss loot drop; bosses have unique skills and tactics; agent death is permanent; behaviours and consumables are the build and rewards are choices; an unlock track shows the next unlock after every run; the comic-book look and 60/30/10 maps are in.
 - Status: active
-- Progress: spec 001 tickets 01-11 done (all nine classes, legacy and codex, the comic art pass). Fun pass, spec 002: tickets 01 (quick fights), 02 (operation map), 03 (reward choices), 04 (behaviours and consumables) and 05 (twists and winning) done, 198 tests pass, every run ends; next ticket 06 (unlock track) or 07 (guard rails). Ticket 12 (balance) waits until the game is fun (0036).
+- Progress: spec 001 tickets 01-11 done (all nine classes, legacy and codex, the comic art pass). Fun pass, spec 002: tickets 01 (quick fights), 02 (operation map), 03 (reward choices), 04 (behaviours and consumables), 05 (twists and winning) and 06 (unlock track) done, 207 tests pass, every run ends; next ticket 07 (guard rails). Ticket 12 (balance) waits until the game is fun (0036).
 
 ## M2: The mole
 - Goals: G1, G3
