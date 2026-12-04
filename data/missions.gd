@@ -11,10 +11,11 @@ extends RefCounted
 ## Enemy health grows by this much per Heat level.
 const HEAT_STEP := 0.15
 ## Enemy damage grows by this much per Heat level (health by HEAT_STEP),
-## so later operations kill: at 0.15 half the harness runs won and only 9 of
-## 18 lost anyone before operation 3; at 0.3, 7 won and 11 did (ticket 002/07).
+## so later operations kill. Ticket 002/07 set 0.3 (at 0.15 half the harness
+## runs won); ticket 003/03's combos made teams stronger (9 of 18 runs lost an
+## agent before operation 3 at 0.3), so 0.5: 12 of 18 do, 7 of 18 win.
 ## A static var so the balance harness can sweep it.
-static var heat_damage_step := 0.3
+static var heat_damage_step := 0.5
 ## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
 ## each): 1.2 cleared the first mission 6/6 and ran 24+ minutes, 1.5 cleared
 ## it 4/6 at 17 minutes, 1.8 and above never cleared it. 1.35 aims for most
