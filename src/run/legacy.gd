@@ -28,9 +28,12 @@ const TIER_BONUS := 0.1
 ## more, up to MAX_COST. Set from the harness (about 530 points a run with
 ## today's easy balance): about 1.2 unlocks a run over the first ten (1.0 after
 ## ticket 002/07's steeper Heat damage), about
-## 25 runs for the whole track. Revisit with balance (ticket 002/06).
-const FIRST_COST := 250
-const COST_STEP := 40
+## 25 runs for the whole track. Revisit with balance (ticket 002/06). The
+## Elite hunters' file (decision 0053) made runs end earlier (about 140 points
+## a run), so the first cost fell from 250 to 120 and the step from 40 to 12:
+## about 0.8 unlocks a run over the first ten, 25-30 runs for the track.
+const FIRST_COST := 120
+const COST_STEP := 12
 const MAX_COST := 600
 ## Health Potions in the "Medic's pouch" starting kit.
 const POUCH_POTIONS := 2

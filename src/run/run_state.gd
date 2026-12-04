@@ -77,6 +77,9 @@ var node_rules: Array = []
 var kills: int = 0
 var game_seconds: float = 0.0
 var fallen_teammates: Array = []
+## Damage each agent has dealt this run, by agent id. Elite hunters read the
+## file on the top one (spec 003's counter for a single carry, decision 0053).
+var damage_by_agent: Dictionary = {}
 ## Set when the run ends: {cause, where, recap, rules, ...}
 var death: Dictionary = {}
 ## Set when the run is won: {where, difference: [String], twists, ...}
@@ -373,6 +376,14 @@ func _apply_twists(agents: Array, enemies: Array, threat: Dictionary, targets: D
 		for e in enemies:
 			if bool(e.get("boss", false)):
 				e["dossier_on"] = PLAYER_ID
+	# Elite hunters come with a file on the team's top damage dealer so far:
+	# they take less damage from that agent, so the rest of the team has to
+	# carry the fight (decision 0053).
+	if node_type() == "elite":
+		var marked := hunters_file()
+		if marked != "":
+			for e in enemies:
+				e["dossier_on"] = marked
 	if has_twist("ambush"):
 		var others: Array = standing.filter(func(a): return str(a["id"]) != tank_id)
 		if not others.is_empty():
@@ -403,6 +414,10 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	var was_boss := is_boss_fight()
 	var was_elite := node_type() == "elite"
 	game_seconds += enc.time()
+	for e in enc.events_of_type("damage"):
+		var src := enc.unit(str(e["source"]))
+		if src != null and src.team == SimUnit.Team.AGENTS and not src.is_pet:
+			damage_by_agent[src.id] = float(damage_by_agent.get(src.id, 0.0)) + float(e["amount"])
 	report["rules"] = FightReport.rule_summary(enc, PLAYER_ID)
 	node_rules = FightReport.merge_rules(node_rules, report["rules"]) if not node_rules.is_empty() else (report["rules"] as Array).duplicate(true)
 	_keep_unspent(enc)
@@ -635,6 +650,31 @@ func teammate_progress(mate: Dictionary, level: int = -1) -> AgentProgress:
 
 
 ## The classes on the team, the player's first.
+## The agent Elite hunters have a file on: the one still in the team who has
+## dealt the most damage this run ("" before anyone has).
+func hunters_file() -> String:
+	var best := ""
+	var most := 0.0
+	var present := [PLAYER_ID]
+	for mate in teammates:
+		present.append(str(mate["id"]))
+	for id in damage_by_agent:
+		if present.has(str(id)) and float(damage_by_agent[id]) > most:
+			most = float(damage_by_agent[id])
+			best = str(id)
+	return best
+
+
+## A readable name for an agent id in this run.
+func agent_name(id: String) -> String:
+	if id == PLAYER_ID:
+		return codename
+	for mate in teammates:
+		if str(mate["id"]) == id:
+			return str(mate["name"])
+	return id
+
+
 func team_classes() -> Array:
 	var found: Array = [player.class_id]
 	for mate in teammates:
@@ -690,7 +730,7 @@ func to_dict() -> Dictionary:
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
 		"death": death.duplicate(true), "victory": victory.duplicate(true), "recruits": _recruits,
 		"tier": tier, "nodes_cleared": nodes_cleared, "elite_weight": elite_weight, "boss_weight": boss_weight,
-		"legacy_recorded": legacy_recorded,
+		"legacy_recorded": legacy_recorded, "damage_by_agent": damage_by_agent.duplicate(),
 	}
 
 
@@ -728,6 +768,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.victory = (d.get("victory", {}) as Dictionary).duplicate(true)
 	r.tier = int(d.get("tier", 0))
 	r.nodes_cleared = int(d.get("nodes_cleared", 0))
+	r.damage_by_agent = (d.get("damage_by_agent", {}) as Dictionary).duplicate()
 	r.elite_weight = int(d.get("elite_weight", 0))
 	r.boss_weight = int(d.get("boss_weight", 0))
 	r.legacy_recorded = bool(d.get("legacy_recorded", false))

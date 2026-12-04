@@ -87,6 +87,8 @@ func _text(n: Dictionary) -> String:
 	var detail := str(label[1])
 	if shown == "mission":
 		detail = detail % int(n["fights"])
+	elif shown == "elite" and run.hunters_file() != "":
+		detail += "\nthey've read the file on " + run.agent_name(run.hunters_file())
 	return "%s\n%s" % [label[0], detail]
 
 
