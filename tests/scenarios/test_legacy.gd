@@ -1,5 +1,6 @@
 extends GutTest
-## Legacy upgrades, unlocks, run history and the codex (ticket 09).
+## Legacy upgrades, unlocks, run history and the codex (ticket 09; the
+## unlock track itself is in test_unlock_track.gd).
 
 const TEST_PATH := "user://test_legacy.json"
 
@@ -16,47 +17,13 @@ func test_a_new_legacy_has_the_three_starting_classes() -> void:
 	assert_eq(l.unlocked, ClassKits.STARTING)
 
 
-func test_three_different_offers_the_same_for_the_same_seed() -> void:
+func test_only_classes_with_a_kit_can_be_unlocked() -> void:
 	var l := Legacy.new()
-	var a := _ids(l.offers(0, 7))
-	var b := _ids(l.offers(0, 7))
-	assert_eq(a.size(), 3)
-	assert_eq(a, b)
-	assert_ne(a[0], a[1])
-	assert_ne(a[1], a[2])
-	assert_ne(a[0], a[2])
-
-
-func test_extra_talent_points_need_heat() -> void:
-	var l := Legacy.new()
-	for s in 30:
-		assert_false(_ids(l.offers(0, s)).has("extra_talent"), "never offered at Heat 0")
-	var seen := false
-	for s in 30:
-		if _ids(l.offers(2, s)).has("extra_talent"):
-			seen = true
-	assert_true(seen, "offered once Heat has been reached")
-
-
-func test_stat_bonuses_stop_at_15_percent() -> void:
-	var l := Legacy.new()
-	for i in 5:
-		assert_true(l.take("health_bonus"))
-	assert_almost_eq(l.stat_bonus_total(), 0.15, 0.0001)
-	assert_false(l.take("health_bonus"), "health bonus maxed")
-	for s in 20:
-		for id in _ids(l.offers(3, s)):
-			assert_false(str(id).ends_with("_bonus"), "no more stat bonuses past the cap")
-
-
-func test_classes_without_a_kit_cannot_be_unlocked_yet() -> void:
-	var l := Legacy.new()
-	for u in l.pool():
-		var id := str(u["id"])
-		if id.begins_with("unlock_"):
-			assert_true(FileAccess.file_exists("res://data/classes/%s.json" % id.trim_prefix("unlock_")))
-	if not FileAccess.file_exists("res://data/classes/diplomat.json"):
-		assert_false(l.take("unlock_diplomat"))
+	assert_false(l.take("unlock_nobody"), "no kit, no unlock")
+	assert_true(l.take("unlock_diplomat"))
+	assert_false(l.take("unlock_diplomat"), "once only")
+	for class_id in Legacy.LOCKED_CLASSES:
+		assert_true(FileAccess.file_exists("res://data/classes/%s.json" % class_id))
 
 
 func test_a_new_agent_gets_its_legacy() -> void:

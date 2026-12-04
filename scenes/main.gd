@@ -21,6 +21,36 @@ func _ready() -> void:
 	continue_button.visible = SaveGame.has_save()
 	codex_button.pressed.connect(_open_page.bind("codex"))
 	history_button.pressed.connect(_open_page.bind("history"))
+	_show_unlock_track()
+
+
+## The next carrot (ticket 002/06): the next unlock, the points still needed,
+## and the challenge tier.
+func _show_unlock_track() -> void:
+	var legacy := Legacy.load_or_new()
+	var label := Label.new()
+	label.name = "UnlockTrack"
+	var next := legacy.next_unlock()
+	var text := "Every unlock on the track is yours." if next.is_empty() else 		"Next unlock: %s
+%s
+%d of %d legacy points: %d to go" % [str(next["name"]), str(next["description"]),
+			legacy.points, int(next["cost"]), legacy.points_needed()]
+	if legacy.tier > 0:
+		text += "
+Challenge tier %d open  ·  %d in the hall of fame" % [legacy.tier, legacy.hall_of_fame.size()]
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color("ffd23f"))
+	add_child(label)
+	# Centred near the top, clear of the title and the buttons.
+	label.anchor_left = 0.5
+	label.anchor_right = 0.5
+	label.offset_left = -600.0
+	label.offset_right = 600.0
+	label.offset_top = 80.0
+	label.offset_bottom = 260.0
 
 
 func _open_page(page: String) -> void:

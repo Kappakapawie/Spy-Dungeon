@@ -35,6 +35,8 @@ var rule_slots: int = DEFAULT_RULE_SLOTS
 var legacy_mods: Array = []
 ## Consumables carried, one id per use (see Behaviours.CONSUMABLES).
 var consumables: Array = []
+## How many consumables the agent can carry (legacy unlocks add slots).
+var consumable_slots: int = CONSUMABLE_SLOTS
 ## Conditions and tactics earned this run (see Behaviours).
 var behaviours: Array = []
 
@@ -194,7 +196,7 @@ func upgrade_score(item: Dictionary) -> float:
 
 ## Carries one more consumable. False if every slot is full.
 func add_consumable(consumable_id: String) -> bool:
-	if consumables.size() >= CONSUMABLE_SLOTS or not Behaviours.CONSUMABLES.has(consumable_id):
+	if consumables.size() >= consumable_slots or not Behaviours.CONSUMABLES.has(consumable_id):
 		return false
 	consumables.append(consumable_id)
 	return true
@@ -303,6 +305,7 @@ func to_dict() -> Dictionary:
 		"rules": rules.duplicate(true), "rule_slots": rule_slots, "seed": _rng_seed,
 		"legacy_mods": legacy_mods.duplicate(true),
 		"consumables": consumables.duplicate(), "behaviours": behaviours.duplicate(),
+		"consumable_slots": consumable_slots,
 	}
 
 
@@ -322,6 +325,7 @@ static func from_dict(d: Dictionary) -> AgentProgress:
 	p.legacy_mods = (d.get("legacy_mods", []) as Array).duplicate(true)
 	p.consumables = (d.get("consumables", []) as Array).duplicate()
 	p.behaviours = (d.get("behaviours", []) as Array).duplicate()
+	p.consumable_slots = int(d.get("consumable_slots", CONSUMABLE_SLOTS))
 	return p
 
 

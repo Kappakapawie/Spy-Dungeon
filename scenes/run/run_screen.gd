@@ -103,6 +103,24 @@ func show_recruit() -> void:
 			b.pressed.connect(recruit.bind(class_id, str(role)))
 			row.add_child(b)
 		column.add_child(row)
+	if legacy.tier > 0:
+		var tiers := HBoxContainer.new()
+		tiers.add_theme_constant_override("separation", 12)
+		tiers.add_child(_label("Challenge tier:", 20, Color.WHITE))
+		for t in legacy.tier + 1:
+			var b := Button.new()
+			b.name = "Tier%d" % t
+			b.text = "Tier %d" % t
+			b.toggle_mode = true
+			b.button_pressed = t == legacy.chosen_tier
+			b.custom_minimum_size = Vector2(120, 40)
+			b.pressed.connect(func() -> void:
+				legacy.chosen_tier = t
+				legacy.save()
+				show_recruit())
+			tiers.add_child(b)
+		column.add_child(tiers)
+	column.add_child(_label(_next_unlock_line(legacy), 18, ACCENT))
 	if auto_class != "":
 		_auto(recruit.bind(auto_class))
 
@@ -487,11 +505,11 @@ func show_death() -> void:
 		column.add_child(_label("What made the difference: your rules in the last fight", 26, ACCENT))
 		for row in rules:
 			column.add_child(_label(str(row["text"]), 18, Color.WHITE if int(row["fired"]) > 0 else Color(1, 1, 1, 0.5)))
-	_legacy_choice(column)
+	_legacy_result(column)
 
 
 ## The run is won: what made the difference, the twists beaten, then the
-## legacy pick (ticket 06 turns this into the unlock track).
+## unlock track.
 func show_victory() -> void:
 	_clear()
 	SaveGame.clear()
@@ -509,38 +527,37 @@ func show_victory() -> void:
 	column.add_child(_label("What made the difference", 26, ACCENT))
 	for line in run.victory.get("difference", []):
 		column.add_child(_label("•  " + str(line), 20, Color.WHITE))
-	_legacy_choice(column)
+	_legacy_result(column)
 
 
-func _legacy_choice(column: VBoxContainer) -> void:
-	var finished := run.death if run.phase == RunState.Phase.DEAD else run.victory
-	if not bool(finished.get("recorded", false)):
-		legacy.record(run, run.estimated_minutes())
-		finished["recorded"] = true
-		legacy.save()
-	var offers := legacy.offers(run.heat, run.rng_seed)
-	if offers.is_empty():
-		column.add_child(_back_button())
-		return
-	column.add_child(_label("Choose a legacy for the next agent", 26, ACCENT))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	for u in offers:
-		var b := Button.new()
-		b.text = "%s\n%s" % [str(u["name"]), str(u["description"])]
-		b.custom_minimum_size = Vector2(440, 110)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.pressed.connect(_on_legacy_picked.bind(str(u["id"])))
-		row.add_child(b)
-	column.add_child(row)
-	if auto_class != "":
-		_auto(_on_legacy_picked.bind(str(offers[0]["id"])))
-
-
-func _on_legacy_picked(upgrade_id: String) -> void:
-	legacy.take(upgrade_id)
+## The unlock track at the end of a run: points earned, anything unlocked,
+## the next unlock, and for a win the new tier, the win reward and the hall
+## of fame (ticket 002/06).
+func _legacy_result(column: VBoxContainer) -> void:
+	var result := legacy.finish_run(run, run.estimated_minutes())
 	legacy.save()
-	get_tree().change_scene_to_file(MAIN_SCENE)
+	column.add_child(_label("Legacy", 26, ACCENT))
+	if int(result["points"]) > 0 or not run.legacy_recorded:
+		column.add_child(_label("+%d legacy points  (%d nodes cleared, Elites and bosses worth more in later operations%s)" % [
+			int(result["points"]), run.nodes_cleared, ", plus the win bonus" if run.phase == RunState.Phase.WON else ""], 20, Color.WHITE))
+	for entry in result["unlocked"]:
+		column.add_child(_label("UNLOCKED: %s  ·  %s" % [str(entry["name"]), str(entry["description"])], 22, ACCENT))
+	if str(result["win_reward"]) != "":
+		var reward: Dictionary = Legacy.WIN_REWARDS[str(result["win_reward"])]
+		column.add_child(_label("WIN REWARD: %s  ·  %s" % [str(reward["name"]), str(reward["description"])], 22, ACCENT))
+	if run.phase == RunState.Phase.WON:
+		column.add_child(_label("Challenge tier %d is open: more Heat and one more twist from the start. You're in the hall of fame." % legacy.tier, 20, ACCENT))
+	column.add_child(_label(_next_unlock_line(legacy), 20, Color.WHITE))
+	column.add_child(_back_button())
+	if auto_class != "":
+		_auto(func() -> void: get_tree().change_scene_to_file(MAIN_SCENE))
+
+
+static func _next_unlock_line(l: Legacy) -> String:
+	var next := l.next_unlock()
+	if next.is_empty():
+		return "Every unlock on the track is yours."
+	return "Next unlock: %s  ·  %d of %d points (%d to go)" % [str(next["name"]), l.points, int(next["cost"]), l.points_needed()]
 
 
 func _back_button() -> Button:
@@ -591,21 +608,18 @@ func show_history() -> void:
 		column.add_child(_label("%s  ·  %s level %d  ·  Operation %d, Heat %d  ·  %d missions, %d fights  ·  %.0f min  ·  %s (%s)" % [
 			str(h["codename"]), str(kit.get("name", h["class"])), int(h["level"]), int(h["operation"]), int(h["heat"]),
 			int(h["missions"]), int(h["fights"]), float(h["minutes"]), str(h["cause"]), str(h["where"])], 18, Color.WHITE))
-	var bonuses: PackedStringArray = []
-	for u in legacy.pool() + _taken_unlocks():
-		var n := legacy.times_taken(str(u["id"]))
-		if n > 0:
-			bonuses.append("%s x%d" % [str(u["name"]), n])
-	if not bonuses.is_empty():
-		column.add_child(_label("Legacy so far: " + ", ".join(bonuses), 20, ACCENT))
-
-
-func _taken_unlocks() -> Array:
-	var found: Array = []
-	for class_id in legacy.unlocked:
-		if not ClassKits.STARTING.has(class_id):
-			found.append({"id": "unlock_" + class_id, "name": "Recruit: " + str(ClassKits.kit(class_id).get("name", class_id))})
-	return found
+	column.add_child(_label(_next_unlock_line(legacy), 20, ACCENT))
+	var owned: PackedStringArray = []
+	for entry in Legacy.track().slice(0, legacy.bought):
+		owned.append(str(entry["name"]))
+	if not owned.is_empty():
+		column.add_child(_label("Unlocked so far: " + ", ".join(owned), 18, Color.WHITE))
+	column.add_child(_label("Hall of fame", 28, ACCENT))
+	if legacy.hall_of_fame.is_empty():
+		column.add_child(_label("No agent has brought down the Syndicate yet.", 18, Color.WHITE))
+	for h in legacy.hall_of_fame:
+		column.add_child(_label("%s  ·  %s level %d  ·  challenge tier %d  ·  %.0f min" % [str(h["codename"]),
+			str(ClassKits.kit(str(h["class"])).get("name", h["class"])), int(h["level"]), int(h["tier"]), float(h["minutes"])], 18, ACCENT))
 
 
 # --- Helpers ------------------------------------------------------------------

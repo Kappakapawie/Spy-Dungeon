@@ -55,7 +55,7 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		"dead": run.phase == RunState.Phase.DEAD, "won": run.phase == RunState.Phase.WON, "fights": fights, "fights_won": run.fights_won,
 		"missions_won": run.missions_won, "operation": run.operation, "heat": run.heat,
 		"level": run.player.level, "game_seconds": run.game_seconds, "real_minutes": real_minutes,
-		"where": str(run.death.get("where", "")),
+		"where": str(run.death.get("where", "")), "legacy_points": run.legacy_points(),
 	}
 
 

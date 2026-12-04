@@ -128,7 +128,7 @@ static func behaviour_reason(p: AgentProgress, id: String) -> String:
 
 
 static func _consumable_offer(p: AgentProgress, rng: RandomNumberGenerator) -> Dictionary:
-	if p.consumables.size() >= AgentProgress.CONSUMABLE_SLOTS:
+	if p.consumables.size() >= p.consumable_slots:
 		return {}
 	var pool := Behaviours.consumables_for(p)
 	if pool.is_empty():

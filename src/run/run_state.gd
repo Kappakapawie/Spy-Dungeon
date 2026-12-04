@@ -83,6 +83,14 @@ var death: Dictionary = {}
 var victory: Dictionary = {}
 ## Tests set the active twists directly; empty means the run's own draw.
 var twist_override: Array = []
+## The challenge tier the run is played at: more Heat and twists (ticket 002/06).
+var tier: int = 0
+## What the run has earned toward the unlock track (see legacy_points()).
+var nodes_cleared: int = 0
+var elite_weight: int = 0
+var boss_weight: int = 0
+## Set once the legacy has counted this run.
+var legacy_recorded: bool = false
 
 var _recruits: int = 0
 var _player_recap: Dictionary = {}
@@ -96,6 +104,10 @@ static func start(class_id: String, role: String = "", run_seed: int = 1, legacy
 	r.player = AgentProgress.new(class_id, role, run_seed)
 	if legacy != null:
 		legacy.apply_to(r.player, run_seed)
+		r.tier = clampi(legacy.chosen_tier, 0, legacy.tier)
+		r.heat = r.tier
+		if legacy.win_rewards.has("war_chest"):
+			r.credits = Legacy.WAR_CHEST_CREDITS
 	r.codename = CODENAMES[absi(hash([run_seed, "player"])) % CODENAMES.size()]
 	r._fill_team()
 	return r
@@ -146,15 +158,15 @@ func estimated_minutes() -> float:
 func twists() -> Array:
 	if not twist_override.is_empty():
 		return twist_override.filter(func(t): return Twists.POOL.has(str(t)))
-	return Twists.for_run(rng_seed, mini(operation, OPERATIONS), player.role)
+	return Twists.for_run(rng_seed, mini(operation, OPERATIONS) + tier, player.role)
 
 
 ## The twist the next operation adds ("" after the last one).
 func next_twist() -> String:
 	if operation >= OPERATIONS:
 		return ""
-	var coming := Twists.for_run(rng_seed, operation + 1, player.role)
-	return str(coming[coming.size() - 1]) if coming.size() > operation else ""
+	var coming := Twists.for_run(rng_seed, operation + 1 + tier, player.role)
+	return str(coming[coming.size() - 1]) if coming.size() > operation + tier else ""
 
 
 func has_twist(id: String) -> bool:
@@ -164,6 +176,14 @@ func has_twist(id: String) -> bool:
 ## Replaces the run's twists (tests).
 func set_twists(ids: Array) -> void:
 	twist_override = ids.duplicate()
+
+
+## Legacy points earned so far, after Slay the Spire's score: each fight
+## node cleared, Elites and bosses worth more in later operations, a large
+## bonus for the win, and more at higher challenge tiers.
+func legacy_points() -> int:
+	var raw := nodes_cleared * Legacy.POINTS_PER_NODE + elite_weight * Legacy.POINTS_PER_ELITE 		+ boss_weight * Legacy.POINTS_PER_BOSS + (Legacy.WIN_BONUS if phase == Phase.WON else 0)
+	return roundi(raw * (1.0 + Legacy.TIER_BONUS * tier))
 
 
 func fight_seed() -> int:
@@ -415,9 +435,14 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
 			team_state[u.id] = {"health_fraction": u.health_fraction(), "resource": u.resource, "downed": u.downed}
 	fight_index += 1
+	if was_boss:
+		boss_weight += operation
 	if fight_index >= fights_in_mission():
 		report["node_complete"] = true
 		missions_won += 1
+		nodes_cleared += 1
+		if was_elite:
+			elite_weight += operation
 		if was_boss:
 			_end_operation(report)
 		else:
@@ -656,6 +681,8 @@ func to_dict() -> Dictionary:
 		"fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
 		"death": death.duplicate(true), "victory": victory.duplicate(true), "recruits": _recruits,
+		"tier": tier, "nodes_cleared": nodes_cleared, "elite_weight": elite_weight, "boss_weight": boss_weight,
+		"legacy_recorded": legacy_recorded,
 	}
 
 
@@ -691,5 +718,10 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.fallen_teammates = (d.get("fallen", []) as Array).duplicate()
 	r.death = (d.get("death", {}) as Dictionary).duplicate(true)
 	r.victory = (d.get("victory", {}) as Dictionary).duplicate(true)
+	r.tier = int(d.get("tier", 0))
+	r.nodes_cleared = int(d.get("nodes_cleared", 0))
+	r.elite_weight = int(d.get("elite_weight", 0))
+	r.boss_weight = int(d.get("boss_weight", 0))
+	r.legacy_recorded = bool(d.get("legacy_recorded", false))
 	r._recruits = int(d.get("recruits", 0))
 	return r

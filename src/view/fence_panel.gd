@@ -30,7 +30,7 @@ func refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
 	_box.add_child(_label("The Fence  ·  %d credits  ·  consumables %d/%d" % [run.credits,
-		run.player.consumables.size(), AgentProgress.CONSUMABLE_SLOTS], 36, ACCENT))
+		run.player.consumables.size(), run.player.consumable_slots], 36, ACCENT))
 	_box.add_child(_label("For sale", 24, ACCENT))
 	if run.fence_stock.is_empty():
 		_box.add_child(_label("Sold out.", 18, Color.WHITE))
@@ -40,7 +40,7 @@ func refresh() -> void:
 		buy.text = "Buy  %d" % Fence.price(item)
 		buy.custom_minimum_size = Vector2(160, 36)
 		buy.disabled = run.credits < Fence.price(item) or (Fence.is_consumable(item)
-			and run.player.consumables.size() >= AgentProgress.CONSUMABLE_SLOTS)
+			and run.player.consumables.size() >= run.player.consumable_slots)
 		buy.pressed.connect(func() -> void:
 			run.buy(str(item["id"]))
 			refresh())

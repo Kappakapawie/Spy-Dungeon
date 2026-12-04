@@ -113,7 +113,7 @@ func _supplies_text() -> String:
 			seen.append(id)
 			parts.append("%s ×%d" % [Behaviours.use_name(progress.class_id, str(id)), progress.consumables.count(id)])
 	var tactics := progress.behaviours.filter(func(b): return Behaviours.is_tactic(str(b)))
-	var text := "Consumables (%d/%d): %s" % [progress.consumables.size(), AgentProgress.CONSUMABLE_SLOTS,
+	var text := "Consumables (%d/%d): %s" % [progress.consumables.size(), progress.consumable_slots,
 		", ".join(parts) if not parts.is_empty() else "none"]
 	if not tactics.is_empty():
 		text += "   ·   Tactics: " + ", ".join(PackedStringArray(tactics.map(func(t): return Behaviours.use_name(progress.class_id, str(t)))))

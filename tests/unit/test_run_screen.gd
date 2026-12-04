@@ -107,19 +107,20 @@ func test_an_unlocked_class_can_be_recruited() -> void:
 	assert_eq(screen.run.player.class_id, "diplomat")
 
 
-func test_a_death_offers_three_legacy_upgrades_and_records_the_run() -> void:
+func test_a_death_pays_legacy_points_and_records_the_run() -> void:
 	var screen: RunScreen = add_child_autofree(load("res://scenes/run/run_screen.tscn").instantiate())
 	screen.recruit("enforcer")
+	screen.run.nodes_cleared = 2
 	screen.run.phase = RunState.Phase.DEAD
 	screen.run.death = {"cause": "The team was wiped out", "where": "The Monte Carlo Casino, fight 2 of 5"}
 	screen.show_death()
 	await wait_frames(2)
-	var offers := screen.legacy.offers(screen.run.heat, screen.run.rng_seed)
-	assert_eq(offers.size(), 3)
 	var text := _texts(screen)
-	for u in offers:
-		assert_string_contains(text, str(u["name"]))
-	assert_eq(Legacy.load_or_new().history.size(), 1, "the run went into the history")
+	assert_string_contains(text, "+%d legacy points" % (2 * Legacy.POINTS_PER_NODE))
+	assert_string_contains(text, "Next unlock")
+	var saved := Legacy.load_or_new()
+	assert_eq(saved.history.size(), 1, "the run went into the history")
+	assert_eq(saved.points, 2 * Legacy.POINTS_PER_NODE)
 
 
 func test_the_history_page_lists_past_agents() -> void:
