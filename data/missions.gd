@@ -8,8 +8,13 @@ extends RefCounted
 ## the one to answer (an interruptible heal, a poison to purge), so packs list
 ## him first and the team kills him first.
 
-## Enemy health and damage grow by this much per Heat level.
+## Enemy health grows by this much per Heat level.
 const HEAT_STEP := 0.15
+## Enemy damage grows by this much per Heat level (health by HEAT_STEP),
+## so later operations kill: at 0.15 half the harness runs won and only 9 of
+## 18 lost anyone before operation 3; at 0.3, 7 won and 11 did (ticket 002/07).
+## A static var so the balance harness can sweep it.
+static var heat_damage_step := 0.3
 ## Trash damage multiplier. Tuned with the whole-run probe (6 autopilot runs
 ## each): 1.2 cleared the first mission 6/6 and ran 24+ minutes, 1.5 cleared
 ## it 4/6 at 17 minutes, 1.8 and above never cleared it. 1.35 aims for most
@@ -67,25 +72,26 @@ static func boss(index: int, slot: int, level: int, heat: int) -> Array:
 
 static func _heated(found: Array, heat: int) -> Array:
 	var heat_scale := 1.0 + HEAT_STEP * heat
+	var damage_scale := 1.0 + heat_damage_step * heat
 	for e in found:
 		e["max_health"] = float(e["max_health"]) * heat_scale
-		_heat_abilities(e.get("abilities", []), heat_scale)
+		_heat_abilities(e.get("abilities", []), heat_scale, damage_scale)
 		for phase in e.get("phases", []):
-			_heat_abilities(phase["abilities"], heat_scale)
+			_heat_abilities(phase["abilities"], heat_scale, damage_scale)
 	return found
 
 
-static func _heat_abilities(abilities: Array, heat_scale: float) -> void:
+static func _heat_abilities(abilities: Array, heat_scale: float, damage_scale: float) -> void:
 	for ability in abilities:
 		if ability.get("effect", "damage") == "damage":
-			ability["amount"] = float(ability["amount"]) * heat_scale
+			ability["amount"] = float(ability["amount"]) * damage_scale
 		if ability.has("apply") and ability["apply"].get("kind", "") == "dot":
-			ability["apply"]["amount"] = float(ability["apply"]["amount"]) * heat_scale
+			ability["apply"]["amount"] = float(ability["apply"]["amount"]) * damage_scale
 		if ability.has("zone"):
-			ability["zone"]["dps"] = float(ability["zone"]["dps"]) * heat_scale
+			ability["zone"]["dps"] = float(ability["zone"]["dps"]) * damage_scale
 		for summon in ability.get("summons", []):
 			summon["max_health"] = float(summon["max_health"]) * heat_scale
-			_heat_abilities(summon.get("abilities", []), heat_scale)
+			_heat_abilities(summon.get("abilities", []), heat_scale, damage_scale)
 
 
 ## Four pack shapes per mission; the specialist (when present) leads.

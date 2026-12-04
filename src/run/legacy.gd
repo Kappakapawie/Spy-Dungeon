@@ -26,7 +26,8 @@ const WIN_BONUS := 100
 const TIER_BONUS := 0.1
 ## Track costs: the first unlock costs FIRST_COST, each next one COST_STEP
 ## more, up to MAX_COST. Set from the harness (about 530 points a run with
-## today's easy balance): about 1.2 unlocks a run over the first ten, about
+## today's easy balance): about 1.2 unlocks a run over the first ten (1.0 after
+## ticket 002/07's steeper Heat damage), about
 ## 25 runs for the whole track. Revisit with balance (ticket 002/06).
 const FIRST_COST := 250
 const COST_STEP := 40
