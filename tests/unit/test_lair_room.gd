@@ -104,3 +104,99 @@ func test_every_lair_builds_a_room_and_unknown_maps_get_a_plain_one() -> void:
 		var room := _room(id)
 		assert_not_null(room.camera, id)
 		assert_gt(room.world.get_child_count(), 3, id + ": floor, walls, light and props")
+
+
+# --- Ticket 04: the puppets act out the fight ---------------------------------
+
+func _fight_room() -> Array:
+	var room := _room()
+	var enc := Encounter.new(FirstPlayable.setup(), 1)
+	var positions := {}
+	for u in enc.units:
+		positions[u.id] = u.position
+	room.sync(enc, positions, {}, FirstPlayable.PLAYER_ID)
+	return [room, enc]
+
+
+func _pair(enc: Encounter) -> Array:
+	var agent: SimUnit = enc.units[0]
+	var enemy: SimUnit = null
+	for u in enc.units:
+		if u.team == SimUnit.Team.ENEMIES:
+			enemy = u
+	return [agent, enemy]
+
+
+func test_every_unit_is_a_puppet() -> void:
+	var r := _fight_room()
+	for u in (r[1] as Encounter).units:
+		assert_not_null((r[0] as LairRoom).rig(u.id), u.id + " is a puppet")
+
+
+func test_up_close_they_punch_and_from_range_they_shoot() -> void:
+	var r := _fight_room()
+	var room: LairRoom = r[0]
+	var p := _pair(r[1])
+	var a: SimUnit = p[0]
+	var b: SimUnit = p[1]
+	a.position = b.position + Vector2(-2.0, 0.0)
+	room.animate({"type": "damage", "source": a.id, "target": b.id, "ability": "attack", "amount": 10.0}, [], r[1])
+	assert_eq(room.rig(a.id).action, "punch")
+	assert_eq(room.rig(a.id).facing, 1, "facing the enemy")
+	assert_eq(room.rig(b.id).action, "hurt", "the enemy flinches")
+	room.advance(2.0)
+	a.position = b.position + Vector2(20.0, 0.0)
+	room.animate({"type": "ability_used", "source": a.id, "target": b.id, "ability": "no_such_ability"}, [], r[1])
+	assert_eq(room.rig(a.id).action, "shoot")
+	assert_eq(room.rig(a.id).facing, -1)
+
+
+func test_a_big_hit_knocks_the_target_back_but_not_in_the_fight() -> void:
+	var r := _fight_room()
+	var room: LairRoom = r[0]
+	var p := _pair(r[1])
+	var a: SimUnit = p[0]
+	var b: SimUnit = p[1]
+	var where := b.position
+	var big := {"kind": "big_hit", "target": b.id, "source": a.id}
+	room.animate({"type": "damage", "source": a.id, "target": b.id, "ability": "x", "amount": 900.0}, [big], r[1])
+	assert_eq(room.rig(b.id).action, "knockback")
+	var away := Vector2(room.knock_offset(b.id).x, room.knock_offset(b.id).z)
+	assert_gt(away.dot(b.position - a.position), 0.0, "thrown away from the hitter")
+	assert_eq(b.position, where, "the fight's position doesn't move")
+	room.advance(5.0)
+	assert_eq(room.knock_offset(b.id), Vector3.ZERO, "and shuffles back")
+
+
+func test_a_knockout_stays_down_and_a_revive_gets_up() -> void:
+	var r := _fight_room()
+	var room: LairRoom = r[0]
+	var a: SimUnit = _pair(r[1])[0]
+	room.animate({"type": "downed", "source": "", "target": a.id}, [], r[1])
+	assert_eq(room.rig(a.id).action, "knockout")
+	room.advance(3.0)
+	assert_eq(room.rig(a.id).state, "down")
+	room.animate({"type": "damage", "source": "", "target": a.id, "ability": "x", "amount": 5.0}, [], r[1])
+	assert_eq(room.rig(a.id).state, "down", "no flinching on the floor")
+	room.animate({"type": "revived", "source": "", "target": a.id}, [], r[1])
+	room.advance(3.0)
+	assert_eq(room.rig(a.id).state, "idle", "back up")
+
+
+func test_a_boss_dies_hammily() -> void:
+	var room := _room()
+	var enc := Encounter.new(Bosses.fight("dancer", 5), 1)
+	var positions := {}
+	for u in enc.units:
+		positions[u.id] = u.position
+	room.sync(enc, positions, {}, "")
+	room.animate({"type": "defeated", "source": "", "target": "dancer"}, [], enc)
+	assert_eq(room.rig("dancer").action, "boss_death")
+
+
+func test_the_creators_drawings_go_in_a_folder_named_after_the_character() -> void:
+	var u := SimUnit.new()
+	u.display_name = "Casino Heavy"
+	assert_eq(LairRoom.art_folder(u), "casino_heavy")
+	u.display_name = "The Dancer"
+	assert_eq(LairRoom.art_folder(u), "dancer")

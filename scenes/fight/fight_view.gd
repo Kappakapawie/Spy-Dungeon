@@ -32,6 +32,8 @@ const MISREGISTER_KICK := 5.0
 const BEAT_EASE := 0.2
 const BEAT_FLASH_SECONDS := 0.18
 const LETTERBOX := 70.0
+## Puppets speed up with the fight up to this much, so 4x stays readable.
+const ANIMATION_SPEED_MAX := 2.5
 const MISREGISTER_DECAY := 14.0
 
 const INK := Color("0b0b0e")
@@ -235,11 +237,20 @@ func _process(delta: float) -> void:
 	_captions = alive_captions
 	_update_camera(delta, false)
 	_room.sync(encounter, _sim_positions(), _flashes, player_id)
+	_room.advance(_animation_time(delta))
 	for unit_id in _flashes.keys():
 		_flashes[unit_id] = float(_flashes[unit_id]) - delta
 		if float(_flashes[unit_id]) <= 0.0:
 			_flashes.erase(unit_id)
 	_overlay.queue_redraw()
+
+
+## How far the puppets move this frame: with the fight's speed (but never
+## frantic), in slow motion during a beat, frozen on pause and held frames.
+func _animation_time(delta: float) -> float:
+	if speed <= 0.0 or _hold > 0.0:
+		return 0.0
+	return delta * clampf(speed, 1.0, ANIMATION_SPEED_MAX) * (CinematicDirector.SLOW if _beat_left > 0.0 else 1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -289,6 +300,7 @@ func _consume_events() -> void:
 		# The reading says what happened; the director and key moments decide
 		# how it shows.
 		var made := _director.reading.feed(e)
+		_room.animate(e, made, encounter)
 		var beat := _director.take(made)
 		if not beat.is_empty():
 			_start_beat(beat)

@@ -52,4 +52,6 @@ How to hand over drawings so they drop straight into the game (spec 004, decisio
 
 ## Handing over
 
+**See it move first.** HQ has an *Animation template* button: every animation the game plays, side by side on the little stand-in man. *Show joints* marks where each layer turns; *Show layers* tints each layer. Your character folders show up in its picker, so you can watch your drawing animate (or see what's still missing) before it goes into a fight.
+
 Drop the files into the folder and tell me. I run a check that lists anything missing, misnamed, the wrong size, not overlapping its parent, or not standing on the bottom edge, and fix what I can myself. Until your drawing arrives, the game uses a plain-shape stand-in with the same parts, so nothing waits on you and you can hand over a character one layer at a time.

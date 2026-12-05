@@ -2,7 +2,8 @@ class_name CutoutCheck
 extends RefCounted
 ## Checks a character folder of the creator's cutout layers before it goes
 ## into the game (spec 004, ticket 02; the rules are in docs/art/HANDOFF.md)
-## and finds each part's pivot: the middle of where it overlaps its parent,
+## and finds each part's pivot: the middle of where it overlaps its parent
+## at the end nearest the parent (the top of an arm, the bottom of a head),
 ## the way a paper puppet is pinned. Every layer is a full canvas of the same
 ## size, drawn in place, facing right, feet on the bottom edge.
 
@@ -21,6 +22,9 @@ const MIN_HEIGHT := 512
 const SOLID := 0.5
 ## Sample every this many pixels when looking for overlaps.
 const STEP := 2
+## A pivot is looked for in this share of a part's length, at its parent's end,
+## so an arm drawn over the body still turns at the shoulder.
+const PIVOT_BAND := 0.3
 
 
 ## {problems: [String], pivots: {part: Vector2 in canvas pixels}}.
@@ -61,7 +65,7 @@ static func check(dir: String) -> Dictionary:
 		var parent := str(PARTS.get(part, OPTIONAL.get(part, "")))
 		if parent == "" or not images.has(parent) or (images[parent] as Image).get_size() != canvas:
 			continue
-		var pivot := overlap_centre(img, images[parent])
+		var pivot := pivot_of(img, images[parent], part.begins_with("head"))
 		if pivot.x < 0.0:
 			problems.append("%s.png doesn't overlap %s.png; let it tuck under its parent like a paper puppet" % [part, parent])
 		else:
@@ -71,9 +75,22 @@ static func check(dir: String) -> Dictionary:
 	return {"problems": problems, "pivots": pivots}
 
 
-## The middle of where two layers are both drawn, or (-1, -1) if they never meet.
-static func overlap_centre(a: Image, b: Image) -> Vector2:
+## Where a part turns on its parent: the middle of their overlap at the
+## part's top (limbs and props hang from their parent) or, for a head, at
+## its bottom (the neck). (-1, -1) if they never meet.
+static func pivot_of(part: Image, parent: Image, is_head := false) -> Vector2:
+	var used := part.get_used_rect()
+	var band := maxi(1, int(used.size.y * PIVOT_BAND))
+	var area := Rect2i(used.position.x, used.end.y - band if is_head else used.position.y, used.size.x, band)
+	return overlap_centre(part, parent, area)
+
+
+## The middle of where two layers are both drawn (within an area, if given),
+## or (-1, -1) if they never meet.
+static func overlap_centre(a: Image, b: Image, within := Rect2i()) -> Vector2:
 	var area := a.get_used_rect().intersection(b.get_used_rect())
+	if within.has_area():
+		area = area.intersection(within)
 	var sum := Vector2.ZERO
 	var count := 0
 	for y in range(area.position.y, area.end.y, STEP):

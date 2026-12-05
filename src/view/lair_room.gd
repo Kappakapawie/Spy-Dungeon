@@ -2,13 +2,15 @@ class_name LairRoom
 extends SubViewportContainer
 ## The 2.5D lair (spec 004, decision 0058): a 3D room with floor, walls,
 ## props and light, seen from an angled camera that zooms, Evil Genius-style.
-## Characters are flat cut-outs standing in it, always facing the camera, so
-## nearer ones are drawn in front. Until the creator's art arrives they are
-## plain-shape stand-ins drawn from each unit's look.
+## Characters are cutout puppets (CutoutRig) standing in it as flat cut-outs
+## that always face the camera, so nearer ones are drawn in front. Until the
+## creator's drawings arrive in art/cutouts/characters/ they are the little
+## plain-shape stand-in men.
 ##
 ## The fight view stays the seam: it hands the room the fight each frame
-## (sync), says what to frame (frame), and asks where things are on screen
-## (screen_point) to draw its labels and captions on top. The room reads the
+## (sync), each event and its moments to act out (animate), animation time
+## (advance), says what to frame (frame), and asks where things are on
+## screen (screen_point) to draw its labels and captions on top. The room reads the
 ## encounter only; it never changes it.
 
 ## The room's floor in sim units (x across, y into the room).
@@ -38,8 +40,13 @@ const ENEMY_HEIGHT := 3.0
 const BOSS_HEIGHT := 1.15
 const WALL_HEIGHT := 5.0
 const PROP_HEIGHT := 1.2
-## Stand-in images.
-const STAND_IN := Vector2i(128, 256)
+## A puppet moving more than this (sim units) between frames is walking.
+const WALK_STEP := 0.01
+## How far a big hit knocks a puppet back, and a knockout slides it, in sim
+## units; it shuffles back at this speed. Looks only: the sim position stays.
+const KNOCKBACK := 1.4
+const KNOCKOUT_SLIDE := 1.0
+const KNOCK_RETURN := 1.5
 const INK := Color("0b0b0e")
 const PAPER := Color("f4ecd8")
 
@@ -57,7 +64,10 @@ var _rings: Dictionary = {}  # unit id -> MeshInstance3D
 var _ring_colors: Dictionary = {}  # unit id -> Color
 var _heights: Dictionary = {}  # unit id -> float
 var _zones: Array[MeshInstance3D] = []
-static var _textures: Dictionary = {}
+var _rigs: Dictionary = {}  # unit id -> CutoutRig
+var _last_sim: Dictionary = {}  # unit id -> Vector2
+var _knock: Dictionary = {}  # unit id -> Vector3
+var _knock_home: Dictionary = {}  # unit id -> bool: shuffles back
 
 
 func _init() -> void:
@@ -89,6 +99,10 @@ func build(art: MapArt) -> void:
 	for child in world.get_children():
 		child.free()
 	_billboards.clear()
+	_rigs.clear()
+	_knock.clear()
+	_knock_home.clear()
+	_last_sim.clear()
 	_rings.clear()
 	_zones.clear()
 	var env := WorldEnvironment.new()
@@ -164,24 +178,144 @@ func height_of(u: SimUnit) -> float:
 	return base * _look_for(u).scale * (BOSS_HEIGHT if u.is_boss else 1.0)
 
 
-## Places every unit of the fight at its (interpolated) sim position.
+## Places every unit of the fight at its (interpolated) sim position and sets
+## each puppet's looping state: walking, winding up a cast, dizzy, down.
 ## flashes: unit id -> seconds of hit flash left.
 func sync(enc: Encounter, positions: Dictionary, flashes: Dictionary, player_id: String) -> void:
 	for u in enc.units:
 		var b: Sprite3D = _billboards.get(u.id)
 		if b == null:
 			b = _add_unit(u, player_id)
-		var at := floor_point(positions.get(u.id, u.position))
-		b.position = at
+		var sim: Vector2 = positions.get(u.id, u.position)
+		var at := floor_point(sim)
+		var rig: CutoutRig = _rigs[u.id]
 		var alive := u.is_alive()
-		b.texture = _stand_in(u, not alive)
-		b.offset = Vector2(0.0, b.texture.get_height() / 2.0)
-		b.pixel_size = height_of(u) / float(STAND_IN.y)
+		if not alive and rig.state != "down" and not CutoutRig.FALLS.has(rig.action):
+			rig.play("boss_death" if u.is_boss else "knockout")
+		elif alive and rig.state == "down" and rig.action != "get_up":
+			rig.play("get_up")
+		if alive and rig.state != "down":
+			var moved := sim.distance_to(_last_sim.get(u.id, sim)) > WALK_STEP
+			if u.is_disabled():
+				rig.state = "dizzy"
+			elif u.casting != null:
+				rig.state = "wind_up"
+			else:
+				rig.state = "walk" if moved else "idle"
+			if u.current_target != null and absf(u.current_target.position.x - sim.x) > 0.3:
+				rig.facing = 1 if u.current_target.position.x > sim.x else -1
+		_last_sim[u.id] = sim
+		b.position = at + (_knock.get(u.id, Vector3.ZERO) as Vector3)
 		b.modulate = Color.WHITE.lerp(Color(1.8, 1.8, 1.8), 0.8) if flashes.has(u.id) else Color.WHITE
+		rig.modulate = Color.WHITE if alive else Color(0.55, 0.55, 0.6)
 		var ring: MeshInstance3D = _rings[u.id]
 		ring.position = at + Vector3(0.0, 0.02, 0.0)
 		ring.visible = alive
 	_sync_zones(enc)
+
+
+## Plays the over-the-top reactions to one fight event and the moments the
+## fight reading made of it: attacks (a punch up close, a shot from range),
+## support casts, flinches, knockbacks on big hits, slapstick knockouts and
+## hammy boss deaths, getting back up. Looks only: the fight never waits.
+func animate(e: Dictionary, made: Array, enc: Encounter) -> void:
+	var src := enc.unit(str(e.get("source", "")))
+	var dst := enc.unit(str(e.get("target", "")))
+	match str(e.get("type", "")):
+		"ability_used":
+			if src == null or not _rigs.has(src.id):
+				return
+			var ab := _ability(src, str(e.get("ability", "")))
+			if ab != null and ab.cast_time > 0.0:
+				return  # the wind-up loops while it casts; the release plays on its hit
+			if dst == null or dst == src or dst.team == src.team:
+				_rigs[src.id].play("support")
+			else:
+				_attack(src, dst)
+		"damage":
+			if dst == null or not _rigs.has(dst.id):
+				return
+			if src != null and src != dst and _rigs.has(src.id):
+				var ab := _ability(src, str(e.get("ability", "")))
+				if str(e.get("ability", "")) == "attack" or (ab != null and ab.cast_time > 0.0):
+					_attack(src, dst)
+			var big := made.any(func(m): return str(m["kind"]) == "big_hit" and str(m["target"]) == dst.id)
+			if big:
+				_rigs[dst.id].play("knockback")
+				_knock_back(dst, src, KNOCKBACK)
+			elif _rigs[dst.id].action == "" or _rigs[dst.id].action == "idle":
+				_rigs[dst.id].play("hurt")
+		"heal":
+			if src != null and dst != null and src != dst and _rigs.has(src.id):
+				var ab := _ability(src, str(e.get("ability", "")))
+				if ab != null and ab.cast_time > 0.0:
+					_rigs[src.id].play("support")
+		"downed", "defeated":
+			if dst != null and _rigs.has(dst.id):
+				_rigs[dst.id].play("boss_death" if dst.is_boss else "knockout")
+				_knock_back(dst, src, KNOCKOUT_SLIDE)
+				_knock_home.erase(dst.id)
+		"revived":
+			if dst != null and _rigs.has(dst.id):
+				_rigs[dst.id].play("get_up")
+				_knock_home[dst.id] = true
+
+
+## Moves the puppets on: dt is animation time (the view slows it in beats and
+## stops it on pause). Knocked-back puppets shuffle back to where they stand.
+func advance(dt: float) -> void:
+	for id in _rigs:
+		(_rigs[id] as CutoutRig).advance(dt)
+	for id in _knock.keys():
+		if _knock_home.get(id, true):
+			_knock[id] = (_knock[id] as Vector3).move_toward(Vector3.ZERO, dt * KNOCK_RETURN)
+			if (_knock[id] as Vector3).is_zero_approx():
+				_knock.erase(id)
+
+
+## A unit's puppet, or null.
+func rig(id: String) -> CutoutRig:
+	return _rigs.get(id)
+
+
+## How far a unit's puppet has been knocked from where it stands.
+func knock_offset(id: String) -> Vector3:
+	return _knock.get(id, Vector3.ZERO)
+
+
+func _attack(src: SimUnit, dst: SimUnit) -> void:
+	var rig: CutoutRig = _rigs[src.id]
+	if rig.action == "punch" or rig.action == "shoot":
+		return
+	if absf(dst.position.x - src.position.x) > 0.3:
+		rig.facing = 1 if dst.position.x > src.position.x else -1
+	rig.play("shoot" if src.distance_to(dst) > Encounter.MELEE_RANGE + 0.5 else "punch")
+
+
+func _knock_back(dst: SimUnit, src: SimUnit, distance_: float) -> void:
+	var away := Vector2.LEFT * float(_rigs[dst.id].facing)
+	if src != null and src != dst and src.position.distance_to(dst.position) > 0.01:
+		away = (dst.position - src.position).normalized()
+	_knock[dst.id] = knock_offset(dst.id) + floor_point(away * distance_)
+	if not _knock_home.has(dst.id):
+		_knock_home[dst.id] = true
+
+
+func _ability(u: SimUnit, id: String) -> SimAbility:
+	for ab in u.abilities:
+		if ab.id == id:
+			return ab
+	return null
+
+
+## The folder the creator's drawings for a unit go in: its name in snake
+## case without "The" ("Casino Heavy" -> casino_heavy, "The Dancer" -> dancer).
+static func art_folder(u: SimUnit) -> String:
+	var name := u.display_name.to_lower().trim_prefix("the ")
+	var out := ""
+	for c in name:
+		out += c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else "_"
+	return out.strip_edges().trim_suffix("_")
 
 
 ## A unit's cut-out, or null.
@@ -228,6 +362,20 @@ func _add_unit(u: SimUnit, player_id: String) -> Sprite3D:
 	world.add_child(b)
 	_billboards[u.id] = b
 	var color := _team_color(u)
+	# The puppet plays in its own small canvas, shown on the cut-out.
+	var stage := SubViewport.new()
+	stage.size = CutoutRig.CANVAS
+	stage.transparent_bg = true
+	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	world.add_child(stage)
+	var rig := CutoutRig.new()
+	var drawn := CutoutRig.folder_parts(CutoutCheck.ROOT + "/" + art_folder(u))
+	rig.build(drawn if not drawn.is_empty() else CutoutRig.stand_in_parts(color, _look_for(u)))
+	stage.add_child(rig)
+	_rigs[u.id] = rig
+	b.texture = stage.get_texture()
+	b.pixel_size = height_of(u) / CutoutRig.FIGURE_HEIGHT
+	b.offset = Vector2(0.0, CutoutRig.CANVAS.y / 2.0 - (CutoutRig.CANVAS.y - CutoutRig.FEET.y))
 	_ring_colors[u.id] = color
 	var radius := 0.55 * _look_for(u).scale
 	var ring := MeshInstance3D.new()
@@ -251,50 +399,6 @@ func _add_unit(u: SimUnit, player_id: String) -> Sprite3D:
 		ring.add_child(halo)
 	_rings[u.id] = ring
 	return b
-
-
-## A plain-shape stand-in: legs, body, arms and head in the team colour with
-## an ink outline, the look's shape as a badge on the chest. Lying down when
-## out of the fight.
-func _stand_in(u: SimUnit, down: bool) -> Texture2D:
-	var look := _look_for(u)
-	var color := _team_color(u)
-	if down:
-		color = color.darkened(0.6)
-	var key := "%s|%s|%s" % [look.key, color.to_html(), down]
-	if _textures.has(key):
-		return _textures[key]
-	var img := Image.create(STAND_IN.x, STAND_IN.y, false, Image.FORMAT_RGBA8)
-	for pass_ in 2:
-		var grow := 5 if pass_ == 0 else 0
-		var c := INK if pass_ == 0 else color
-		_rect(img, Rect2i(34, 168, 26, 82), grow, c)  # legs
-		_rect(img, Rect2i(68, 168, 26, 82), grow, c)
-		_rect(img, Rect2i(10, 84, 22, 80), grow, c.darkened(0.15) if pass_ else c)  # arms
-		_rect(img, Rect2i(96, 84, 22, 80), grow, c.darkened(0.15) if pass_ else c)
-		_rect(img, Rect2i(28, 76, 72, 100), grow, c)  # body
-		_circle(img, Vector2(64, 42), 34 + grow, c)  # head
-	var badge := look.outline(18.0)
-	for y in range(94, 150):
-		for x in range(36, 92):
-			if Geometry2D.is_point_in_polygon(Vector2(x, y) - Vector2(64, 120), badge):
-				img.set_pixel(x, y, color.lightened(0.45))
-	if down:
-		img.rotate_90(CLOCKWISE)
-	var tex := ImageTexture.create_from_image(img)
-	_textures[key] = tex
-	return tex
-
-
-func _rect(img: Image, r: Rect2i, grow: int, c: Color) -> void:
-	img.fill_rect(r.grow(grow).intersection(Rect2i(Vector2i.ZERO, img.get_size())), c)
-
-
-func _circle(img: Image, centre: Vector2, radius: float, c: Color) -> void:
-	for y in range(int(centre.y - radius), int(centre.y + radius) + 1):
-		for x in range(int(centre.x - radius), int(centre.x + radius) + 1):
-			if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and Vector2(x, y).distance_to(centre) <= radius:
-				img.set_pixel(x, y, c)
 
 
 func _sync_zones(enc: Encounter) -> void:

@@ -3,6 +3,7 @@ extends Control
 
 const RUN_SCENE := "res://scenes/run/run_screen.tscn"
 const FIGHT_SCENE := "res://scenes/fight/fight_view.tscn"
+const TEMPLATE_SCENE := "res://scenes/art/animation_template.tscn"
 
 @onready var title_label: Label = $TitleLabel
 @onready var fight_button: Button = $FightButton
@@ -22,6 +23,24 @@ func _ready() -> void:
 	codex_button.pressed.connect(_open_page.bind("codex"))
 	history_button.pressed.connect(_open_page.bind("history"))
 	_show_unlock_track()
+	_add_template_button()
+
+
+## The animation template (spec 004): what every puppet layer has to do.
+func _add_template_button() -> void:
+	var b := Button.new()
+	b.name = "TemplateButton"
+	b.text = "Animation template"
+	b.anchor_left = 1.0
+	b.anchor_right = 1.0
+	b.anchor_top = 1.0
+	b.anchor_bottom = 1.0
+	b.offset_left = -300.0
+	b.offset_right = -30.0
+	b.offset_top = -90.0
+	b.offset_bottom = -40.0
+	b.pressed.connect(func(): get_tree().change_scene_to_file(TEMPLATE_SCENE))
+	add_child(b)
 
 
 ## The next carrot (ticket 002/06): the next unlock, the points still needed,
