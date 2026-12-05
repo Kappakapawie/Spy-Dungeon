@@ -12,7 +12,7 @@ const TAKEN := Color("7fd17f")
 
 var progress: AgentProgress
 
-var _title: Label
+var _header: ScreenHeader
 var _trees_row: HBoxContainer
 var _offer_box: VBoxContainer
 var _skill_bar: SkillBar
@@ -29,10 +29,8 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 14)
 	add_child(column)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 30)
-	_title.add_theme_color_override("font_color", ACCENT)
-	column.add_child(_title)
+	_header = ScreenHeader.new("", "", 1700.0)
+	column.add_child(_header)
 	_trees_row = HBoxContainer.new()
 	_trees_row.add_theme_constant_override("separation", 16)
 	column.add_child(_trees_row)
@@ -52,13 +50,25 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var kit := ClassKits.kit(progress.class_id)
-	_title.text = "%s reaches level %d  ·  %d talent point%s to spend" % [
-		str(kit.get("name", "")), progress.level, progress.talent_points, "" if progress.talent_points == 1 else "s"]
+	var h := header()
+	_header.show_text(str(h["title"]), str(h["why"]))
 	_rebuild_trees(kit)
 	_rebuild_offer(kit)
 	_skill_bar.queue_redraw()
 	_continue.disabled = progress.has_pending_choices()
 	_continue.text = "Continue" if not _continue.disabled else "Make your choices to continue"
+
+
+## What this screen is and why it came up (spec 005): {title, why}.
+func header() -> Dictionary:
+	var kit := ClassKits.kit(progress.class_id)
+	var title := "Level %d: pick a talent" % progress.level
+	if not progress.current_offer().is_empty():
+		title += " and a skill"
+	var points := progress.talent_points
+	return {"title": title, "why": "Your %s reached level %d: %d talent point%s to spend%s." % [
+		str(kit.get("name", "")), progress.level, points, "" if points == 1 else "s",
+		", and a new skill to learn" if not progress.current_offer().is_empty() else ""]}
 
 
 func _rebuild_trees(kit: Dictionary) -> void:

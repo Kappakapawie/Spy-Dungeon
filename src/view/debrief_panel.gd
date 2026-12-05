@@ -5,23 +5,46 @@ extends PanelContainer
 
 signal finished
 
+## Why the debrief came up (spec 005): after a boss, at a Safehouse, to write a
+## rule for something new, or after a test fight.
+enum Context { FIGHT, BOSS, SAFEHOUSE, RULES }
+
 const ACCENT := Color("ffd23f")
-const BETTER := Color("7fd17f")
-const WORSE := Color("ff6b5b")
 
 
 var progress: AgentProgress
 var loot: Array
+var context: Context = Context.FIGHT
+## Added to the header's why (who came back at a Safehouse).
+var note := ""
 
-var _loot_box: VBoxContainer
+var _loot_box: HFlowContainer
 var _rules_box: VBoxContainer
 var _add_rule: Button
 var _supplies: Label
 
 
-func _init(agent_progress: AgentProgress, new_loot: Array) -> void:
+func _init(agent_progress: AgentProgress, new_loot: Array, why: Context = Context.FIGHT) -> void:
 	progress = agent_progress
 	loot = new_loot
+	context = why
+
+
+## What this screen is and why it came up (spec 005): {title, why}.
+func header() -> Dictionary:
+	var h: Dictionary
+	match context:
+		Context.BOSS:
+			h = {"title": "Boss down: loot", "why": "The operation's boss is beaten. Wear what dropped, then set your skills and rules for the next one."}
+		Context.SAFEHOUSE:
+			h = {"title": "Safehouse: rest and rethink", "why": "The team is fully rested. Change your gear, skills and rules before you go on."}
+		Context.RULES:
+			h = {"title": "Your plan: set your rules", "why": "You took something new: give it a rule, or it won't get used."}
+		_:
+			h = {"title": "Fight won: loot", "why": "Wear what dropped, then set your skills and rules."}
+	if note != "":
+		h["why"] = str(h["why"]) + " " + note
+	return h
 
 
 func _ready() -> void:
@@ -30,8 +53,11 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	add_child(column)
-	column.add_child(_heading("Debrief: loot"))
-	_loot_box = VBoxContainer.new()
+	var h := header()
+	column.add_child(ScreenHeader.new(str(h["title"]), str(h["why"])))
+	column.add_child(_heading("Loot"))
+	_loot_box = HFlowContainer.new()
+	_loot_box.add_theme_constant_override("h_separation", 16)
 	column.add_child(_loot_box)
 	# The skill bar (spec 005): what the rules below can use.
 	var bar := SkillBar.new(progress, true)
@@ -83,25 +109,17 @@ func _rebuild_loot() -> void:
 		none.text = "Nothing new to wear." if not loot.is_empty() else "No loot from this fight."
 		_loot_box.add_child(none)
 		return
+	# Cards: the details and the comparison are in the tooltip.
 	for item in unclaimed:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var name_label := Label.new()
-		name_label.text = Items.describe(item)
-		name_label.add_theme_color_override("font_color", Items.RARITY_COLORS[item["rarity"]])
-		name_label.custom_minimum_size = Vector2(1050, 0)
-		row.add_child(name_label)
-		var delta := progress.upgrade_score(item)
-		var verdict := Label.new()
-		verdict.text = ("Upgrade +%d" % roundi(delta)) if delta > 0.0 else ("Worse %d" % roundi(delta))
-		verdict.add_theme_color_override("font_color", BETTER if delta > 0.0 else WORSE)
-		verdict.custom_minimum_size = Vector2(150, 0)
-		row.add_child(verdict)
+		var card_column := VBoxContainer.new()
+		var card := ItemCard.new(item, progress)
+		card.pressed.connect(_on_equip.bind(str(item["id"])))
+		card_column.add_child(card)
 		var wear := Button.new()
-		wear.text = "Equip"
+		wear.text = "Wear"
 		wear.pressed.connect(_on_equip.bind(str(item["id"])))
-		row.add_child(wear)
-		_loot_box.add_child(row)
+		card_column.add_child(wear)
+		_loot_box.add_child(card_column)
 
 
 ## The conditions this agent's rules can use: the basics plus earned ones.

@@ -131,6 +131,40 @@ static func describe(item: Dictionary) -> String:
 	return "%s %s · %s · %s" % [RARITY_NAMES[item["rarity"]], str(item["name"]), SLOT_NAMES[item["slot"]], ", ".join(parts)]
 
 
+## An item against what's worn in its slot (spec 005): {slot, empty (nothing
+## worn), lines: [{stat, value, change}] in the order the stats read, with
+## stats only the worn item had as losses, trick, worn_trick}. weapon_damage
+## counts as a stat.
+static func compare(item: Dictionary, worn: Dictionary) -> Dictionary:
+	var mine := _stat_map(item)
+	var theirs := _stat_map(worn)
+	var lines: Array = []
+	for stat in mine:
+		lines.append({"stat": stat, "value": int(mine[stat]), "change": int(mine[stat]) - int(theirs.get(stat, 0))})
+	for stat in theirs:
+		if not mine.has(stat):
+			lines.append({"stat": stat, "value": 0, "change": -int(theirs[stat])})
+	return {
+		"slot": str(item.get("slot", "")),
+		"empty": worn.is_empty(),
+		"lines": lines,
+		"trick": str(item.get("trick", {}).get("text", "")),
+		"worn_trick": str(worn.get("trick", {}).get("text", "")),
+	}
+
+
+static func _stat_map(item: Dictionary) -> Dictionary:
+	var stats: Dictionary = item.get("stats", {}).duplicate()
+	if item.has("weapon_damage"):
+		stats["weapon_damage"] = int(item["weapon_damage"])
+	return stats
+
+
+## A stat's name for the screen: "Armor", "Weapon damage".
+static func stat_name(stat: String) -> String:
+	return "Weapon damage" if stat == "weapon_damage" else stat.capitalize()
+
+
 static func _roll_rarity(rng: RandomNumberGenerator) -> String:
 	var total := 0
 	for w in RARITY_WEIGHTS:

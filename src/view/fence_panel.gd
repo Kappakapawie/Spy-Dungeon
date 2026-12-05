@@ -6,11 +6,10 @@ extends PanelContainer
 signal finished
 
 const ACCENT := Color("ffd23f")
-const BETTER := Color("7fd17f")
-const WORSE := Color("ff6b5b")
 
 var run: RunState
 var _box: VBoxContainer
+var _header: ScreenHeader
 
 
 func _init(the_run: RunState) -> void:
@@ -20,20 +19,32 @@ func _init(the_run: RunState) -> void:
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(1500, 0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	add_child(column)
+	_header = ScreenHeader.new("", "")
+	column.add_child(_header)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 10)
-	add_child(_box)
+	column.add_child(_box)
 	refresh()
+
+
+## What this screen is and why it came up (spec 005): {title, why}.
+func header() -> Dictionary:
+	return {"title": "The Fence: spend your credits", "why": "%d credits from your fights. Buy gear, sell what you don't wear, carry %d/%d consumables." % [
+		run.credits, run.player.consumables.size(), run.player.consumable_slots]}
 
 
 func refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
-	_box.add_child(_label("The Fence  ·  %d credits  ·  consumables %d/%d" % [run.credits,
-		run.player.consumables.size(), run.player.consumable_slots], 36, ACCENT))
+	var h := header()
+	_header.show_text(str(h["title"]), str(h["why"]))
 	_box.add_child(_label("For sale", 24, ACCENT))
 	if run.fence_stock.is_empty():
 		_box.add_child(_label("Sold out.", 18, Color.WHITE))
+	var stock := _flow()
 	for item in run.fence_stock:
 		var row := _item_row(item)
 		var buy := Button.new()
@@ -45,10 +56,11 @@ func refresh() -> void:
 			run.buy(str(item["id"]))
 			refresh())
 		row.add_child(buy)
-		_box.add_child(row)
+		stock.add_child(row)
 	_box.add_child(_label("Your bag", 24, ACCENT))
 	if run.player.bag.is_empty():
 		_box.add_child(_label("Nothing spare.", 18, Color.WHITE))
+	var bag := _flow()
 	for item in run.player.bag:
 		var row := _item_row(item)
 		var wear := Button.new()
@@ -65,7 +77,7 @@ func refresh() -> void:
 			run.sell(str(item["id"]))
 			refresh())
 		row.add_child(sell)
-		_box.add_child(row)
+		bag.add_child(row)
 	var done := Button.new()
 	done.text = "Back to the map"
 	done.custom_minimum_size = Vector2(240, 44)
@@ -73,24 +85,35 @@ func refresh() -> void:
 	_box.add_child(done)
 
 
-func _item_row(item: Dictionary) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+func _flow() -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 16)
+	flow.add_theme_constant_override("v_separation", 12)
+	_box.add_child(flow)
+	return flow
+
+
+## An item as a card with its buttons underneath; consumables stay a line.
+func _item_row(item: Dictionary) -> BoxContainer:
 	if Fence.is_consumable(item):
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
 		var c := _label(Fence.describe(item), 18, Color.WHITE)
-		c.custom_minimum_size = Vector2(1050, 0)
-		row.add_child(c)
-		return row
-	var score := run.player.upgrade_score(item)
-	var verdict := "upgrade" if score > 0.0 else "not better"
-	if item.has("trick"):
-		var why := Tricks.reason(item["trick"], run.player)
-		if why != "":
-			verdict += "; trick " + why
-	var l := _label("%s  (%s)" % [Items.describe(item), verdict], 18, BETTER if score > 0.0 else WORSE)
-	l.custom_minimum_size = Vector2(1050, 0)
-	row.add_child(l)
-	return row
+		c.custom_minimum_size = Vector2(620, 0)
+		line.add_child(c)
+		return line
+	# The card, then the buttons the caller adds underneath.
+	var card_column := VBoxContainer.new()
+	card_column.add_child(ItemCard.new(item, run.player, _trick_reason(item)))
+	return card_column
+
+
+## Why an item's trick suits the agent, or "".
+func _trick_reason(item: Dictionary) -> String:
+	if not item.has("trick"):
+		return ""
+	var why := Tricks.reason(item["trick"], run.player)
+	return "" if why == "" else "Trick " + why
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

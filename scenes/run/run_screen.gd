@@ -233,7 +233,7 @@ func show_map() -> void:
 
 func _show_reward() -> void:
 	_clear()
-	var panel := RewardPanel.new(run.reward_offers, run.node_type() == "elite")
+	var panel := RewardPanel.new(run.reward_offers, run.node_type() == "elite", run.player)
 	panel.position = Vector2(210, 200)
 	panel.picked.connect(_on_reward_picked)
 	_layer.add_child(panel)
@@ -255,7 +255,7 @@ func _on_reward_picked(index: int) -> void:
 ## The rule editor between nodes (story 29): rules, consumables and tactics.
 func show_rules() -> void:
 	_clear()
-	var panel := DebriefPanel.new(run.player, [])
+	var panel := DebriefPanel.new(run.player, [], DebriefPanel.Context.RULES)
 	panel.name = "DebriefPanel"
 	panel.position = Vector2(210, 60)
 	panel.finished.connect(func() -> void:
@@ -305,11 +305,9 @@ func _show_safehouse(result: Dictionary) -> void:
 	_clear()
 	var column := _column(Vector2(210, 30), 1500)
 	var revived: Array = result.get("revived", [])
-	var line := "Safehouse: the team is fully rested."
+	var panel := DebriefPanel.new(run.player, mission_loot, DebriefPanel.Context.SAFEHOUSE)
 	if not revived.is_empty():
-		line += " Back on their feet: " + ", ".join(PackedStringArray(revived)) + "."
-	column.add_child(_label(line, 28, ACCENT))
-	var panel := DebriefPanel.new(run.player, mission_loot)
+		panel.note = "Back on their feet: " + ", ".join(PackedStringArray(revived)) + "."
 	panel.name = "DebriefPanel"
 	panel.finished.connect(func() -> void:
 		mission_loot.clear()
@@ -457,7 +455,7 @@ func _continue_mission(report: Dictionary) -> void:
 
 func _show_debrief() -> void:
 	_clear()
-	var panel := DebriefPanel.new(run.player, mission_loot)
+	var panel := DebriefPanel.new(run.player, mission_loot, DebriefPanel.Context.BOSS)
 	panel.position = Vector2(210, 60)
 	panel.finished.connect(_on_debrief_done)
 	_layer.add_child(panel)
