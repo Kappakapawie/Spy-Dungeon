@@ -187,3 +187,9 @@ A dressed lair opens with a 1.6 s burst-in, like Evil Genius' henchmen caught at
 
 ## 0062: The lair has walls
 In the creator's playtest, characters walked out of the room. Fights drift: agents take their spots on one side of their target and enemies follow, so over a long fight the crowd crosses the floor, and in 8 of 86 harness fights someone left the room (once 200 units out). The fight now keeps every unit inside an arena one unit inside the room's walls, and knocked-back puppets stop at the wall too. It only changes fights that reached a wall.
+
+## 0063: The team rolls need or greed on gear
+In the creator's playtest a piece useless to the player was a dead drop and the team never visibly geared up. Like WoW's group loot, gear now drops after Missions, Elites and bosses, everybody who can use it rolls need or greed (need beats greed, 1-100, seeded from the run), and the roll decides, with every roll shown with its reason; the player picks need, greed or pass. The reward offer keeps skills, behaviours, consumables and credits, and Fence purchases stay the player's. The harness plays the rolls and reports the player's share; if the early-loss rail moves, counters answer it, never nerfs.
+
+## 0064: The fight shows the player's own agent at work
+The creator "didn't really know what was going on" in fights. The player's slotted skills show as an action bar that lights up, cools down and names the rule that fired each skill; every follow-up the player chains (cashing in an opening, a combo) gets a quick full-speed callout every time; ordinary cinematic beats go only to the player's moments, while special beats (a combo kill on the player's setup, a clutch save) still go to anyone. Callouts play at full speed so watching time stays inside G2's rails.

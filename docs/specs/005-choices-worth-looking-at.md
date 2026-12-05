@@ -1,5 +1,5 @@
 Status: ready-for-agent
-Approval: waiting for the creator
+Approval: approved by the creator, 2026-12-05
 Blocked by: None
 
 # 005: Choices worth looking at

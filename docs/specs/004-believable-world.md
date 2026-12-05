@@ -108,11 +108,11 @@ A good test checks behaviour a player or the creator would notice, through the m
 
 ## Out of Scope
 
-- The run recorder and replays. That's spec 005, which comes next: Claude finds problems in auto runs and replays the exact fight for the creator.
+- The run recorder and replays. That's spec 006, after spec 005 (choices worth looking at): Claude finds problems in auto runs and replays the exact fight for the creator.
 - Any change to the simulation, balance or abilities.
 - Sound and music.
 - New lairs beyond the three in `data/missions.gd`.
-- The Windows build and the playtest. They come after this spec and spec 005.
+- The Windows build and the playtest. They come after this spec and specs 005 and 006.
 - Animating the menus, run map and after-action screens in 2.5D. They keep the comic look and may get the creator's portraits.
 
 ## Further Notes
