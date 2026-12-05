@@ -13,7 +13,8 @@ extends SubViewportContainer
 ## screen (screen_point) to draw its labels and captions on top. The room reads the
 ## encounter only; it never changes it.
 
-## The room's floor in sim units (x across, y into the room).
+## The room's floor in sim units (x across, y into the room): the fight's arena
+## (Encounter.ARENA) with the walls a unit outside it.
 const ROOM := Rect2(-66.0, -34.0, 104.0, 68.0)
 ## How far the camera looks down, in degrees: between top-down and side-on.
 const PITCH := 55.0
@@ -284,7 +285,9 @@ func sync(enc: Encounter, positions: Dictionary, flashes: Dictionary, player_id:
 			if u.current_target != null and absf(u.current_target.position.x - sim.x) > 0.3:
 				rig.facing = 1 if u.current_target.position.x > sim.x else -1
 		_last_sim[u.id] = sim
-		b.position = at + (_knock.get(u.id, Vector3.ZERO) as Vector3)
+		# A knocked-back puppet stops at the wall too.
+		var shown := sim + Vector2(knock_offset(u.id).x, knock_offset(u.id).z)
+		b.position = floor_point(Encounter.inside_arena(shown))
 		b.modulate = Color.WHITE.lerp(Color(1.8, 1.8, 1.8), 0.8) if flashes.has(u.id) else Color.WHITE
 		rig.modulate = Color.WHITE if alive else Color(0.55, 0.55, 0.6)
 		var ring: MeshInstance3D = _rings[u.id]

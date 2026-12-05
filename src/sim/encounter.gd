@@ -14,6 +14,11 @@ const TICK := 0.1
 const TICKS_PER_SECOND := 10
 const GCD_TICKS := 15
 const MELEE_RANGE := 5.0
+## The lair's walls: nobody leaves this floor. Fights drift (agents take their
+## spots on one side of their target and enemies follow), so without walls the
+## crowd walked out of the room in about one fight in ten. The view builds its
+## room just outside it.
+const ARENA := Rect2(-65.0, -33.0, 102.0, 66.0)
 const MELEE_SWITCH := 1.1
 const RANGED_SWITCH := 1.3
 const MANA_REGEN_DELAY_TICKS := 50
@@ -138,7 +143,14 @@ func step() -> void:
 			else:
 				_act_enemy(u)
 		_check_outcome()
+	for u in units:
+		u.position = inside_arena(u.position)
 	tick += 1
+
+
+## A point kept inside the walls.
+static func inside_arena(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, ARENA.position.x, ARENA.end.x - 0.01), clampf(p.y, ARENA.position.y, ARENA.end.y - 0.01))
 
 
 func step_seconds(seconds: float) -> void:
