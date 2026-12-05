@@ -28,7 +28,10 @@ const ORDER := {"arm_back": -3, "leg_back": -2, "torso": 0, "leg_front": 1, "hea
 ## Parts draw at absolute z from here up, so the back arm and leg stay above
 ## whatever the puppet stands on.
 const Z_BASE := 10
-const STATES := ["idle", "walk", "wind_up", "dizzy", "down"]
+const STATES := ["idle", "walk", "wind_up", "dizzy", "down", "read", "phone", "deal", "rehearse"]
+## Henchmen's jobs when the agents burst in (the story bible's job poses),
+## and what each holds: [arm, kind].
+const JOBS := {"read": ["arm_front", "paper"], "phone": ["arm_back", "phone"], "deal": ["arm_front", "cards"], "rehearse": ["", ""]}
 ## Actions after which the puppet stays down.
 const FALLS := ["knockout", "boss_death"]
 
@@ -58,6 +61,35 @@ const ANIMS := {
 	"down": {"length": 1.0, "loop": true, "key": 0.0, "keys": [
 		[0.0, {"root_rot": -90.0, "root_offset": Vector2(-46, 0), "arm_front": -20.0, "leg_front": 15.0, "face": "ko"}],
 		[1.0, {"root_rot": -90.0, "root_offset": Vector2(-46, 0), "arm_front": -20.0, "leg_front": 15.0, "face": "ko"}]]},
+	"read": {"length": 1.6, "loop": true, "key": 0.8, "keys": [
+		[0.0, {"arm_front": -75.0, "arm_back": -65.0, "head": 14.0}],
+		[0.7, {"arm_front": -78.0, "arm_back": -62.0, "head": 18.0, "root_scale": Vector2(1.02, 0.98)}],
+		[0.8, {"arm_front": -88.0, "arm_back": -62.0, "head": 8.0}],
+		[0.9, {"arm_front": -78.0, "arm_back": -62.0, "head": 18.0}],
+		[1.6, {"arm_front": -75.0, "arm_back": -65.0, "head": 14.0}]]},
+	"phone": {"length": 1.4, "loop": true, "key": 0.35, "keys": [
+		[0.0, {"arm_back": -165.0, "arm_front": -40.0, "head": -6.0}],
+		[0.35, {"arm_back": -165.0, "arm_front": -120.0, "head": -14.0, "root_offset": Vector2(0, -8), "face": "angry"}],
+		[0.7, {"arm_back": -165.0, "arm_front": -30.0, "head": 4.0}],
+		[1.05, {"arm_back": -165.0, "arm_front": -110.0, "head": -12.0, "root_offset": Vector2(0, -6), "face": "angry"}],
+		[1.4, {"arm_back": -165.0, "arm_front": -40.0, "head": -6.0}]]},
+	"deal": {"length": 0.6, "loop": true, "key": 0.2, "keys": [
+		[0.0, {"arm_front": -60.0, "arm_back": -55.0, "head": 6.0}],
+		[0.2, {"arm_front": -100.0, "arm_back": -55.0, "head": 4.0, "root_rot": 3.0}],
+		[0.35, {"arm_front": -60.0, "arm_back": -55.0, "head": 6.0}],
+		[0.6, {"arm_front": -60.0, "arm_back": -55.0, "head": 6.0}]]},
+	"rehearse": {"length": 1.2, "loop": true, "key": 0.3, "keys": [
+		[0.0, {"root_rot": -8.0, "arm_front": -160.0, "arm_back": -30.0, "leg_front": -10.0}],
+		[0.3, {"root_rot": 0.0, "root_offset": Vector2(0, -10), "arm_front": -90.0, "arm_back": -90.0, "leg_front": -60.0}],
+		[0.6, {"root_rot": 8.0, "arm_front": -30.0, "arm_back": -160.0, "leg_back": 10.0}],
+		[0.9, {"root_rot": 0.0, "root_offset": Vector2(0, -10), "arm_front": -90.0, "arm_back": -90.0, "leg_front": -60.0}],
+		[1.2, {"root_rot": -8.0, "arm_front": -160.0, "arm_back": -30.0, "leg_front": -10.0}]]},
+	"startle": {"length": 0.5, "loop": false, "key": 0.12, "keys": [
+		[0.0, {"root_scale": Vector2(1.15, 0.85)}],
+		[0.12, {"root_offset": Vector2(0, -60), "arm_front": -150.0, "arm_back": -140.0, "leg_front": 25.0, "leg_back": -25.0,
+			"head": -10.0, "root_scale": Vector2(0.85, 1.2), "face": "hurt"}],
+		[0.3, {"root_scale": Vector2(1.2, 0.82), "arm_front": -40.0, "arm_back": -40.0}],
+		[0.5, {}]]},
 	"punch": {"length": 0.45, "loop": false, "key": 0.2, "keys": [
 		[0.0, {}],
 		[0.12, {"arm_front": 70.0, "root_rot": -10.0, "root_offset": Vector2(-6, 0), "root_scale": Vector2(0.9, 1.1)}],
@@ -126,6 +158,7 @@ var _state_t := 0.0
 var _faces: Dictionary = {}  # "" / "hurt" / "ko" -> head texture
 var _scale := 1.0
 var _flash: Polygon2D
+var _held: Dictionary = {}  # job pose -> Node2D held in a hand
 static var _stand_ins: Dictionary = {}
 
 
@@ -224,7 +257,7 @@ func build(layers: Dictionary) -> void:
 			parts[parent].add_child(s)
 		parts[part] = s
 	_faces[""] = parts["head"].texture
-	for face in ["hurt", "ko"]:
+	for face in ["hurt", "ko", "angry"]:
 		if layers.has("head_" + face):
 			_faces[face] = ImageTexture.create_from_image(layers["head_" + face])
 	# A muzzle flash at the front hand.
@@ -243,6 +276,18 @@ func build(layers: Dictionary) -> void:
 	_flash.z_index = Z_BASE + 5
 	_flash.visible = false
 	arm_node.add_child(_flash)
+	_held.clear()
+	for job in JOBS:
+		var arm_name := str(JOBS[job][0])
+		if arm_name == "":
+			continue
+		var held_arm: Image = layers[arm_name]
+		var held_hand := Vector2(held_arm.get_used_rect().get_center().x, held_arm.get_used_rect().end.y)
+		var item := _item(str(JOBS[job][1]))
+		item.position = held_hand - pivots[arm_name]
+		item.visible = false
+		parts[arm_name].add_child(item)
+		_held[job] = item
 	advance(0.0)
 
 
@@ -290,6 +335,41 @@ func _apply(pose: Dictionary) -> void:
 		parts["head"].texture = _faces.get(face, _faces[""])
 	if _flash != null:
 		_flash.visible = bool(pose["flash"])
+	var anim := current_anim()
+	for job in _held:
+		(_held[job] as Node2D).visible = job == anim
+
+
+## What a henchman holds at their job, drawn in ink and paper at the hand.
+func _item(kind: String) -> Node2D:
+	var root := Node2D.new()
+	root.name = "Held_" + kind
+	root.z_as_relative = false
+	root.z_index = Z_BASE + 6
+	var shapes: Array = []
+	match kind:
+		"paper":  # a folded newspaper with a crossword
+			shapes = [[Rect2(-34, -30, 68, 46), PAPER], [Rect2(-26, -22, 22, 22), INK], [Rect2(4, -22, 22, 4), INK], [Rect2(4, -12, 18, 4), INK]]
+		"phone":  # the house phone's receiver
+			shapes = [[Rect2(-10, -34, 20, 68), INK.lightened(0.15)], [Rect2(-16, -40, 32, 14), INK.lightened(0.15)], [Rect2(-16, 26, 32, 14), INK.lightened(0.15)]]
+		"cards":  # a fan of cards
+			shapes = [[Rect2(-20, -30, 26, 36), PAPER], [Rect2(-6, -34, 26, 36), PAPER], [Rect2(8, -30, 26, 36), PAPER]]
+	for sh in shapes:
+		var r: Rect2 = sh[0]
+		r = Rect2(r.position / _scale, r.size / _scale)
+		var ink := Polygon2D.new()
+		ink.polygon = _rect_points(r.grow(3.0 / _scale))
+		ink.color = INK
+		root.add_child(ink)
+		var fill := Polygon2D.new()
+		fill.polygon = _rect_points(r)
+		fill.color = sh[1]
+		root.add_child(fill)
+	return root
+
+
+static func _rect_points(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 
 
 ## Stand-in layers for the little men: legs, arms, body with the look's shape
@@ -319,7 +399,7 @@ static func stand_in_parts(color: Color, look: UnitLook) -> Dictionary:
 		for x in range(38, 90):
 			if Geometry2D.is_point_in_polygon(Vector2(x, y) - Vector2(64, 120), badge):
 				torso.set_pixel(x, y, color.lightened(0.45))
-	for face in ["", "hurt", "ko"]:
+	for face in ["", "hurt", "ko", "angry"]:
 		var head := Image.create(STAND_IN.x, STAND_IN.y, false, Image.FORMAT_RGBA8)
 		_circle(head, Vector2(64, 46), 39, INK)
 		_circle(head, Vector2(64, 46), 34, color)
@@ -329,6 +409,9 @@ static func stand_in_parts(color: Color, look: UnitLook) -> Dictionary:
 					var dir := 1.0 if eye.x < 70 else -1.0
 					_line(head, eye + Vector2(-5 * dir, -5), eye + Vector2(4 * dir, 0), INK)
 					_line(head, eye + Vector2(4 * dir, 0), eye + Vector2(-5 * dir, 5), INK)
+			"angry":  # brows down: \ /
+				_line(head, Vector2(56, 30), Vector2(68, 36), INK)
+				_line(head, Vector2(88, 30), Vector2(76, 36), INK)
 			"ko":  # X eyes
 				for eye in [Vector2(62, 40), Vector2(82, 40)]:
 					_line(head, eye + Vector2(-5, -5), eye + Vector2(5, 5), INK)

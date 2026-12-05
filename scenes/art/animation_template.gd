@@ -15,7 +15,7 @@ const CELL := Vector2(305, 270)
 const PUPPET_SCALE := 0.55
 ## One-shot animations wait this long before playing again.
 const REPLAY_PAUSE := 0.8
-const LOOPS := ["idle", "walk", "wind_up", "dizzy", "down"]
+const LOOPS := ["idle", "walk", "wind_up", "dizzy", "down", "read", "phone", "deal", "rehearse"]
 const LAYER_TINTS := {"torso": Color("ff8a8a"), "head": Color("ffe08a"), "arm_front": Color("8affa0"),
 	"arm_back": Color("8ad8ff"), "leg_front": Color("c88aff"), "leg_back": Color("ff8ae0"), "prop": Color.WHITE}
 const PAPER := Color("f4ecd8")
@@ -44,7 +44,7 @@ func _ready() -> void:
 	title.position = Vector2(30, 14)
 	add_child(title)
 	var help := Label.new()
-	help.text = "Every animation a character plays. Layers: torso, head, arm_front, arm_back, leg_front, leg_back (optional: head_hurt, head_ko, prop, elbows and knees). Draw them as in docs/art/HANDOFF.md, drop them in art/cutouts/characters/<name>/ and pick the name above."
+	help.text = "Every animation a character plays. Layers: torso, head, arm_front, arm_back, leg_front, leg_back (optional: head_angry, head_hurt, head_ko, prop, elbows and knees). Draw them as in docs/art/HANDOFF.md, drop them in art/cutouts/characters/<name>/ and pick the name above."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.position = Vector2(30, 66)
 	help.size = Vector2(1860, 50)

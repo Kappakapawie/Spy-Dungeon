@@ -101,3 +101,25 @@ func test_the_creators_layers_swap_in_and_play_the_same_animations() -> void:
 	rig.advance(CutoutRig.key_time("shoot"))
 	assert_lt(rig.parts["arm_front"].rotation_degrees, -80.0, "the creator's arm aims the same way")
 	assert_eq(CutoutRig.folder_parts("user://no_such_folder"), {}, "no art yet: no parts")
+
+
+## Ticket 06: henchmen at their jobs when the agents burst in, holding what
+## the job needs, then a startled jump.
+func test_job_poses_loop_and_hold_the_job() -> void:
+	var rig := _rig()
+	for job in CutoutRig.JOBS:
+		rig.state = job
+		rig.advance(0.01)
+		assert_eq(rig.current_anim(), job)
+		var held := rig.find_children("Held_*", "", true, false)
+		var showing := held.filter(func(n): return (n as Node2D).visible)
+		assert_eq(showing.size(), 1 if str(CutoutRig.JOBS[job][1]) != "" else 0, job + " holds its thing")
+	rig.state = "idle"
+	rig.advance(0.01)
+	assert_true(rig.find_children("Held_*", "", true, false).all(func(n): return not (n as Node2D).visible), "and puts it away")
+
+
+func test_a_startled_henchman_jumps() -> void:
+	var jump := CutoutRig.pose_at("startle", CutoutRig.key_time("startle"))
+	assert_lt((jump["root_offset"] as Vector2).y, -40.0, "off the floor")
+	assert_lt(float(jump["arm_front"]), -120.0, "arms up")
