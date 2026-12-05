@@ -69,3 +69,27 @@ func test_a_beat_shows_no_text_popup() -> void:
 	view._consume_events()
 	assert_false(view.has_caption("DOWN!"), "the beat replaces the caption")
 	assert_eq(view.held_seconds(), 0.0, "and the held frame")
+
+
+## Spec 004, ticket 03: the fight plays in the 2.5D room and still produces
+## the same beats and best moments as reading its events whole.
+func test_a_real_fight_in_the_room_plays_the_same_beats() -> void:
+	var view: FightView = load("res://scenes/fight/fight_view.tscn").instantiate()
+	view.boss_id = "dancer"
+	add_child_autofree(view)
+	view.speed = 4.0
+	for i in 2000:
+		if view.encounter.outcome != Encounter.Outcome.ONGOING:
+			break
+		view._process(0.25)
+	assert_ne(view.encounter.outcome, Encounter.Outcome.ONGOING, "the fight ends")
+	for u in view.encounter.units:
+		assert_not_null(view._room.billboard(u.id), u.id + " stood in the room")
+	var whole: Array = BalanceHarness.watch_fight(view.encounter)["reading"].moments
+	assert_eq(view._director.reading.moments.size(), whole.size(), "the same moments")
+	var expected := CinematicDirector.from_encounter(view.encounter)
+	for e in view.encounter.events:
+		expected.feed(e)
+	assert_eq(view._director.beats.map(func(b): return [b["kind"], b["tick"]]),
+		expected.beats.map(func(b): return [b["kind"], b["tick"]]), "the same beats")
+	assert_false(FightReport.best_moments(view.encounter).is_empty(), "and best moments")

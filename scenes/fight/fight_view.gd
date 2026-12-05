@@ -2,9 +2,11 @@ class_name FightView
 extends Control
 ## Emitted in run mode when the fight is over, a moment after the banner.
 signal fight_finished(enc: Encounter)
-## Watches one encounter play out, top-down. Draws only what the simulation
-## says; it holds no game rules.
+## Watches one encounter play out in a 2.5D lair (LairRoom, decision 0058).
+## Draws only what the simulation says; it holds no game rules.
 ##
+## The room is a 3D scene behind everything; labels, captions and the HUD are
+## drawn on the Overlay at the room's screen points. Mouse wheel or +/- zoom.
 ## Looks come from editable resources: the map's palette and floor from
 ## res://art/maps/ (MapArt), each unit's silhouette or sprite from
 ## res://art/looks/ (UnitLook), and the comic ink shader on the ComicInk node.
@@ -14,13 +16,6 @@ signal fight_finished(enc: Encounter)
 ## (start the player's agent at level N with its choices open), --debrief
 ## (open the debrief with sample loot), --boss=<id from Bosses.IDS>.
 
-## The camera keeps the fight in this screen area and zooms to fit it.
-const VIEW_AREA := Rect2(40.0, 80.0, 1380.0, 680.0)
-const MIN_ZOOM := 14.0
-const MAX_ZOOM := 34.0
-const CAMERA_SMOOTHING := 3.0
-## The lair floor in world units; big enough for kiting in boss fights.
-const ROOM := Rect2(-66.0, -34.0, 104.0, 68.0)
 const SPEEDS: Array[float] = [0.0, 1.0, 2.0, 4.0]
 const SPEED_LABELS: Array[String] = ["Pause", "1×", "2×", "4×"]
 const CAPTION_SECONDS := 1.6
@@ -36,7 +31,6 @@ const MISREGISTER_KICK := 5.0
 ## lasts this long, the camera pushes in this much on the target.
 const BEAT_EASE := 0.2
 const BEAT_FLASH_SECONDS := 0.18
-const BEAT_PUSH := 1.4
 const LETTERBOX := 70.0
 const MISREGISTER_DECAY := 14.0
 
@@ -82,8 +76,6 @@ var map_id := ""
 ## The map's look; set before adding the view to override the map's file.
 var map_art: MapArt
 var speed := 2.0
-var _zoom := 18.0
-var _camera_center := Vector2(-15.0, 0.0)
 
 var _accumulator := 0.0
 var _previous_positions: Dictionary = {}
@@ -99,6 +91,7 @@ var _misregister := 0.0
 ## Cinematic beats (spec 003, ticket 09): the director picks them, the view
 ## slows the fight, draws letterbox bars, pushes in and shows the agents.
 var _director: CinematicDirector
+var _room: LairRoom
 var _beat: Dictionary = {}
 var _beat_left := 0.0
 var _beat_flash := 0.0
@@ -120,6 +113,13 @@ func _ready() -> void:
 	_parse_args()
 	if map_art == null:
 		map_art = MapArt.for_map(_pick_map())
+	_room = LairRoom.new()
+	_room.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_room)
+	move_child(_room, 0)
+	if size == Vector2.ZERO:
+		_room.size = get_viewport_rect().size
+	_room.build(map_art)
 	_ink.material = (_ink.material as ShaderMaterial).duplicate()
 	_ink.material.set_shader_parameter("halftone", map_art.halftone)
 	_ink.material.set_shader_parameter("ink_color", map_art.ink)
@@ -234,15 +234,21 @@ func _process(delta: float) -> void:
 			alive_captions.append(c)
 	_captions = alive_captions
 	_update_camera(delta, false)
+	_room.sync(encounter, _sim_positions(), _flashes, player_id)
 	for unit_id in _flashes.keys():
 		_flashes[unit_id] = float(_flashes[unit_id]) - delta
 		if float(_flashes[unit_id]) <= 0.0:
 			_flashes.erase(unit_id)
-	queue_redraw()
 	_overlay.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var wheel := event as InputEventMouseButton
+	if wheel != null and wheel.pressed:
+		if wheel.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_room.zoom_by(-1.0)
+		elif wheel.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_room.zoom_by(1.0)
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		match key.keycode:
@@ -256,6 +262,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_speed(4.0)
 			KEY_L:
 				_log_panel.visible = not _log_panel.visible
+			KEY_EQUAL, KEY_KP_ADD:
+				_room.zoom_by(-1.0)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_room.zoom_by(1.0)
 
 
 func _set_speed(value: float) -> void:
@@ -389,70 +399,54 @@ func _snapshot_positions() -> void:
 		_previous_positions[u.id] = u.position
 
 
-func _screen_position(u: SimUnit) -> Vector2:
-	var current := u.position
+## A unit's sim position, eased between ticks.
+func _sim_position(u: SimUnit) -> Vector2:
 	if encounter.outcome == Encounter.Outcome.ONGOING and _previous_positions.has(u.id):
 		var t := clampf(_accumulator / Encounter.TICK, 0.0, 1.0)
-		current = (_previous_positions[u.id] as Vector2).lerp(u.position, t)
-	return _to_screen(current)
+		return (_previous_positions[u.id] as Vector2).lerp(u.position, t)
+	return u.position
+
+
+func _sim_positions() -> Dictionary:
+	var out := {}
+	for u in encounter.units:
+		out[u.id] = _sim_position(u)
+	return out
+
+
+## Where a unit's feet are on screen.
+func _screen_position(u: SimUnit) -> Vector2:
+	return _room.screen_point(_sim_position(u))
+
+
+## Where the top of a unit's head is on screen.
+func _head_position(u: SimUnit) -> Vector2:
+	return _room.screen_point(_sim_position(u), _room.height_of(u))
 
 
 func _to_screen(world: Vector2) -> Vector2:
-	return VIEW_AREA.get_center() + (world - _camera_center) * _zoom
+	return _room.screen_point(world)
 
 
-## Frames everyone still in the fight, easing toward the new framing.
+## Frames everyone still in the fight, pushing in on a beat's target.
 func _update_camera(delta: float, snap: bool) -> void:
-	var points: Array[Vector2] = []
+	var points: Array = []
 	for u in encounter.units:
 		if u.is_alive() or u.team == SimUnit.Team.AGENTS:
 			points.append(u.position)
-	if points.is_empty():
-		return
-	var bounds := Rect2(points[0], Vector2.ZERO)
-	for p in points:
-		bounds = bounds.expand(p)
-	bounds = bounds.grow_individual(8.0, 7.0, 8.0, 7.0)
-	var zoom := clampf(minf(VIEW_AREA.size.x / bounds.size.x, VIEW_AREA.size.y / bounds.size.y), MIN_ZOOM, MAX_ZOOM)
-	var center := bounds.get_center()
 	var target := encounter.unit(str(_beat.get("target", ""))) if _beat_left > 0.0 else null
-	if target != null:
-		# Push in on the beat's target.
-		zoom = minf(zoom * BEAT_PUSH, MAX_ZOOM * BEAT_PUSH)
-		center = center.lerp(target.position, 0.6)
-	var weight := 1.0 if snap else clampf(delta * CAMERA_SMOOTHING * (2.0 if _beat_left > 0.0 else 1.0), 0.0, 1.0)
-	_zoom = lerpf(_zoom, zoom, weight)
-	_camera_center = _camera_center.lerp(center, weight)
+	_room.frame(points, target.position if target != null else null, delta, snap)
 
 
 # --- Drawing -----------------------------------------------------------------
-# The map is drawn here, under the ComicInk shader. Captions, team frames and
-# the clock are drawn on the Overlay, above it.
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), map_art.dominant.darkened(0.45))
-	_draw_room()
-	var danger := map_art.color_for("danger")
-	for z in encounter.zones:
-		var center := _to_screen(z["position"])
-		var r := float(z["radius"]) * _zoom
-		draw_circle(center, r, Color(danger, 0.3))
-		draw_arc(center, r, 0.0, TAU, 48, INK, 8.0)
-		draw_arc(center, r, 0.0, TAU, 48, danger, 4.0)
-		draw_arc(center, r * 0.6, 0.0, TAU, 32, Color(danger, 0.7), 3.0)
-	for u in encounter.units:
-		if u.team == SimUnit.Team.ENEMIES and u.is_alive() and u.current_target != null:
-			draw_dashed_line(_screen_position(u), _screen_position(u.current_target), Color(danger, 0.35), 2.0, 10.0)
-	# Downed units first, so the living stand on top of them.
-	for u in encounter.units:
-		if not u.is_alive():
-			_draw_unit(u)
-	for u in encounter.units:
-		if u.is_alive():
-			_draw_unit(u)
-
+# The room (LairRoom) is drawn under the ComicInk shader. Labels, captions,
+# team frames and the clock are drawn on the Overlay, above it.
 
 func _draw_overlay() -> void:
+	var danger := map_art.color_for("danger")
+	for u in encounter.units:
+		if u.team == SimUnit.Team.ENEMIES and u.is_alive() and u.current_target != null:
+			_overlay.draw_dashed_line(_screen_position(u), _screen_position(u.current_target), Color(danger, 0.35), 2.0, 10.0)
 	for u in encounter.units:
 		_draw_unit_labels(u)
 	var stacked: Dictionary = {}
@@ -520,182 +514,36 @@ func _draw_beat() -> void:
 			_overlay.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-18, -14), tip + Vector2(-18, 14)]), INK)
 
 
-func _draw_room() -> void:
-	var room := Rect2(_to_screen(ROOM.position), ROOM.size * _zoom)
-	var floor_color := map_art.color_for("floor")
-	var pattern := map_art.color_for("pattern")
-	# Drop shadow, then the floor.
-	draw_rect(Rect2(room.position + Vector2(14, 14), room.size), INK)
-	draw_rect(room, floor_color)
-	if map_art.floor_texture != null:
-		draw_texture_rect(map_art.floor_texture, room, true)
-	else:
-		match map_art.floor_pattern:
-			MapArt.Floor.CHECKER:
-				_draw_checker(room, pattern)
-			MapArt.Floor.PARQUET:
-				_draw_parquet(room, pattern)
-			MapArt.Floor.CONCRETE:
-				_draw_concrete(room, pattern)
-			_:
-				_draw_grid(room, pattern, 4)
-	for prop in map_art.props:
-		var r := Rect2(_to_screen(prop.position), prop.size * _zoom)
-		draw_rect(Rect2(r.position + Vector2(6, 6), r.size), Color(INK, 0.8))
-		draw_rect(r, map_art.color_for("prop"))
-		draw_rect(Rect2(r.position, Vector2(r.size.x, maxf(3.0, r.size.y * 0.18))), map_art.color_for("prop").lightened(0.18))
-		draw_rect(r, INK, false, 3.0)
-	var wall := map_art.color_for("wall")
-	draw_rect(room.grow(6.0), INK, false, 10.0)
-	draw_rect(room.grow(2.0), wall, false, 5.0)
-
-
-func _draw_grid(room: Rect2, color: Color, step: int) -> void:
-	for i in range(0, int(ROOM.size.x) + 1, step):
-		var x := room.position.x + i * _zoom
-		draw_line(Vector2(x, room.position.y), Vector2(x, room.end.y), color, 1.0)
-	for j in range(0, int(ROOM.size.y) + 1, step):
-		var y := room.position.y + j * _zoom
-		draw_line(Vector2(room.position.x, y), Vector2(room.end.x, y), color, 1.0)
-
-
-## Casino carpet: a two-tone check.
-func _draw_checker(room: Rect2, color: Color) -> void:
-	var cell := 2.0 * _zoom
-	var cols := int(ceil(room.size.x / cell))
-	var rows := int(ceil(room.size.y / cell))
-	for i in cols:
-		for j in rows:
-			if (i + j) % 2 == 0:
-				var r := Rect2(room.position + Vector2(i, j) * cell, Vector2(cell, cell)).intersection(room)
-				draw_rect(r, color)
-
-
-## Ballroom parquet: blocks of planks that turn every other block.
-func _draw_parquet(room: Rect2, color: Color) -> void:
-	var block := 4.0 * _zoom
-	var cols := int(ceil(room.size.x / block))
-	var rows := int(ceil(room.size.y / block))
-	for i in cols:
-		for j in rows:
-			var origin := room.position + Vector2(i, j) * block
-			for k in 4:
-				var offset := k * block / 4.0
-				var a: Vector2
-				var b: Vector2
-				if (i + j) % 2 == 0:
-					a = origin + Vector2(0, offset)
-					b = origin + Vector2(block, offset)
-				else:
-					a = origin + Vector2(offset, 0)
-					b = origin + Vector2(offset, block)
-				var clipped := _clip_line(room, a, b)
-				if not clipped.is_empty():
-					draw_line(clipped[0], clipped[1], color, 1.5)
-
-
-## Mountain base: concrete slabs with seams and a few cracks.
-func _draw_concrete(room: Rect2, color: Color) -> void:
-	_draw_grid(room, color, 6)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in 14:
-		var start := room.position + Vector2(rng.randf() * room.size.x, rng.randf() * room.size.y)
-		var end := start + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.6, 1.6) * _zoom
-		draw_line(start, end, color, 2.0)
-
-
-func _clip_line(room: Rect2, a: Vector2, b: Vector2) -> Array:
-	var lo := Vector2(maxf(minf(a.x, b.x), room.position.x), maxf(minf(a.y, b.y), room.position.y))
-	var hi := Vector2(minf(maxf(a.x, b.x), room.end.x), minf(maxf(a.y, b.y), room.end.y))
-	if lo.x > hi.x or lo.y > hi.y:
-		return []
-	return [lo, hi]
-
-
 func _look_for(u: SimUnit) -> UnitLook:
 	if u.class_id != "":
 		return UnitLook.for_key(u.class_id)
 	return UnitLook.for_key(UnitLook.key_for_enemy(u.id))
 
 
-func _color_for(u: SimUnit) -> Color:
-	if u.team == SimUnit.Team.AGENTS:
-		return map_art.color_for("agent")
-	if Bosses.IDS.has(u.id):
-		return map_art.color_for("boss")
-	return map_art.color_for("enemy")
-
-
-func _draw_unit(u: SimUnit) -> void:
-	var p := _screen_position(u)
-	var look := _look_for(u)
-	var is_enemy := u.team == SimUnit.Team.ENEMIES
-	var radius := _unit_radius(u)
-	var color := _color_for(u)
-	if not u.is_alive():
-		color = color.darkened(0.65)
-	if _flashes.has(u.id):
-		color = color.lerp(Color.WHITE, 0.7)
-	var outline := look.outline(radius)
-	var shifted := PackedVector2Array()
-	var thick := PackedVector2Array()
-	for point in outline:
-		shifted.append(p + point + Vector2(4, 5))
-		thick.append(p + point * ((radius + 2.5) / radius))
-	draw_colored_polygon(shifted, Color(INK, 0.75))
-	if u.id == player_id and u.is_alive():
-		var halo := PackedVector2Array()
-		for point in outline:
-			halo.append(p + point * ((radius + 10.0) / radius))
-		draw_colored_polygon(halo, PAPER)
-	draw_colored_polygon(thick, INK)
-	if look.texture != null and u.is_alive():
-		var tex_size := Vector2(radius, radius) * 2.6
-		draw_texture_rect(look.texture, Rect2(p - tex_size / 2.0, tex_size), false, Color.WHITE if not _flashes.has(u.id) else Color(2, 2, 2))
-	else:
-		var body := PackedVector2Array()
-		for point in outline:
-			body.append(p + point)
-		draw_colored_polygon(body, color)
-		# A highlight on the upper left: the comic "light from above".
-		var shine := PackedVector2Array()
-		for point in outline:
-			shine.append(p + point * 0.55 + Vector2(-radius * 0.22, -radius * 0.25))
-		draw_colored_polygon(shine, Color(color.lightened(0.35), 0.55))
-	if not u.is_alive():
-		draw_line(p + Vector2(-9, -9), p + Vector2(9, 9), INK, 5.0)
-		draw_line(p + Vector2(-9, 9), p + Vector2(9, -9), INK, 5.0)
-	if u.casting != null:
-		var cast_color := map_art.color_for("danger") if is_enemy else PAPER
-		draw_arc(p, radius + 12.0, 0.0, TAU, 32, INK, 7.0)
-		draw_arc(p, radius + 12.0, -PI / 2.0, -PI / 2.0 + TAU * _cast_progress(u), 32, cast_color, 4.0)
-	_draw_effect_markers(u, p, radius)
-
-
-func _unit_radius(u: SimUnit) -> float:
-	return (17.0 if u.team == SimUnit.Team.ENEMIES else 15.0) * _look_for(u).scale
-
-
-## Text and bars for one unit, on the Overlay so the ink shader keeps them crisp.
+## Text and bars for one unit, on the Overlay so the ink shader keeps them
+## crisp: the name under the feet, the health bar, a cast bar and markers
+## over the head.
 func _draw_unit_labels(u: SimUnit) -> void:
 	var p := _screen_position(u)
-	var look := _look_for(u)
-	var radius := _unit_radius(u)
+	var head := _head_position(u)
 	var o := _overlay
-	if look.glyph != "" and u.is_alive() and look.texture == null:
-		var gw := _font.get_string_size(look.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		o.draw_string(_font, p + Vector2(-gw / 2.0, 5.0), look.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
 	var name_size := 16
 	var name_width := _font.get_string_size(u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
-	var at := p + Vector2(-name_width / 2.0, radius + 26.0)
+	var at := p + Vector2(-name_width / 2.0, 24.0)
 	o.draw_string_outline(_font, at, u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, 6, INK)
 	o.draw_string(_font, at, u.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size,
 		PAPER if u.is_alive() else Color(PAPER, 0.5))
-	if u.is_alive():
-		var bar := Rect2(p + Vector2(-26, -radius - 18.0), Vector2(52, 7))
-		o.draw_rect(bar.grow(2.0), INK)
-		o.draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.health_fraction(), bar.size.y)), _health_color(u.health_fraction()))
+	if not u.is_alive():
+		return
+	var bar := Rect2(head + Vector2(-26, -16.0), Vector2(52, 7))
+	o.draw_rect(bar.grow(2.0), INK)
+	o.draw_rect(Rect2(bar.position, Vector2(bar.size.x * u.health_fraction(), bar.size.y)), _health_color(u.health_fraction()))
+	if u.casting != null:
+		var cast := Rect2(bar.position + Vector2(0, 11), Vector2(bar.size.x, 5))
+		o.draw_rect(cast.grow(2.0), INK)
+		o.draw_rect(Rect2(cast.position, Vector2(cast.size.x * _cast_progress(u), cast.size.y)),
+			map_art.color_for("danger") if u.team == SimUnit.Team.ENEMIES else PAPER)
+	_draw_effect_markers(u, bar)
 	var control := ""
 	for e in u.effects:
 		if e.kind == SimEffect.Kind.STUN:
@@ -704,13 +552,14 @@ func _draw_unit_labels(u: SimUnit) -> void:
 			control = "OUT COLD"
 	if control != "":
 		var w := _font.get_string_size(control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		o.draw_string_outline(_font, p + Vector2(-w / 2.0, -radius - 28.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, INK)
-		o.draw_string(_font, p + Vector2(-w / 2.0, -radius - 28.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PAPER)
+		o.draw_string_outline(_font, bar.position + Vector2(26 - w / 2.0, -10.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, INK)
+		o.draw_string(_font, bar.position + Vector2(26 - w / 2.0, -10.0), control, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, PAPER)
 
 
-## Small readable markers: a white ring for shields, an ink drip for poison or
-## bleeding. Crowd-control tags are drawn with the labels.
-func _draw_effect_markers(u: SimUnit, p: Vector2, radius: float) -> void:
+## Small readable markers by the health bar: a paper frame for shields,
+## openings to the left, an ink drip for poison or bleeding to the right.
+## Crowd-control tags are drawn with the labels.
+func _draw_effect_markers(u: SimUnit, bar: Rect2) -> void:
 	var has_shield := false
 	var has_dot := false
 	for e in u.effects:
@@ -720,14 +569,14 @@ func _draw_effect_markers(u: SimUnit, p: Vector2, radius: float) -> void:
 			SimEffect.Kind.DOT:
 				has_dot = true
 	if has_shield:
-		draw_arc(p, radius + 6.0, 0.0, TAU, 32, PAPER, 3.0)
+		_overlay.draw_rect(bar.grow(5.0), PAPER, false, 3.0)
 	var markers := opening_markers(u)
 	for i in markers.size():
-		_draw_opening_marker(str(markers[i]), p + Vector2(-radius - 4.0 - i * 18.0, -radius - 4.0), radius)
+		_draw_opening_marker(str(markers[i]), bar.position + Vector2(-14.0 - i * 18.0, 3.0), 0.0)
 	if has_dot:
-		var drip := p + Vector2(radius, -radius)
-		draw_circle(drip, 8.0, INK)
-		draw_circle(drip, 5.0, map_art.color_for("danger") if u.team == SimUnit.Team.AGENTS else PAPER)
+		var drip := bar.position + Vector2(bar.size.x + 14.0, 3.0)
+		_overlay.draw_circle(drip, 8.0, INK)
+		_overlay.draw_circle(drip, 5.0, map_art.color_for("danger") if u.team == SimUnit.Team.AGENTS else PAPER)
 
 
 ## The markers of the openings on a unit (spec 003), in Openings order.
@@ -746,29 +595,29 @@ func _draw_opening_marker(marker: String, at: Vector2, radius: float) -> void:
 	match marker:
 		"drip":
 			var drop := PackedVector2Array([at + Vector2(0, -9), at + Vector2(6, 2), at + Vector2(0, 8), at + Vector2(-6, 2)])
-			draw_colored_polygon(drop, INK)
-			draw_circle(at + Vector2(0, 2), 4.0, Color(0.35, 0.25, 0.05))
+			_overlay.draw_colored_polygon(drop, INK)
+			_overlay.draw_circle(at + Vector2(0, 2), 4.0, Color(0.35, 0.25, 0.05))
 		"flash":
 			var star := PackedVector2Array()
 			for k in 16:
 				var r := 10.0 if k % 2 == 0 else 4.0
 				star.append(at + Vector2.from_angle(TAU * k / 16.0) * r)
-			draw_colored_polygon(star, INK)
-			draw_circle(at, 3.5, PAPER)
+			_overlay.draw_colored_polygon(star, INK)
+			_overlay.draw_circle(at, 3.5, PAPER)
 		"tilt":
-			draw_line(at + Vector2(-8, 6), at + Vector2(6, -8), INK, 5.0)
-			draw_line(at + Vector2(-8, 6), at + Vector2(6, -8), accent, 2.5)
-			draw_line(at + Vector2(-2, 9), at + Vector2(10, -3), INK, 3.0)
+			_overlay.draw_line(at + Vector2(-8, 6), at + Vector2(6, -8), INK, 5.0)
+			_overlay.draw_line(at + Vector2(-8, 6), at + Vector2(6, -8), accent, 2.5)
+			_overlay.draw_line(at + Vector2(-2, 9), at + Vector2(10, -3), INK, 3.0)
 		"crosshair":
-			draw_arc(at, 8.0, 0.0, TAU, 20, INK, 4.0)
-			draw_arc(at, 8.0, 0.0, TAU, 20, accent, 2.0)
-			draw_line(at + Vector2(-11, 0), at + Vector2(11, 0), INK, 2.0)
-			draw_line(at + Vector2(0, -11), at + Vector2(0, 11), INK, 2.0)
+			_overlay.draw_arc(at, 8.0, 0.0, TAU, 20, INK, 4.0)
+			_overlay.draw_arc(at, 8.0, 0.0, TAU, 20, accent, 2.0)
+			_overlay.draw_line(at + Vector2(-11, 0), at + Vector2(11, 0), INK, 2.0)
+			_overlay.draw_line(at + Vector2(0, -11), at + Vector2(0, 11), INK, 2.0)
 		"zzz":
 			for k in 2:
 				var o := at + Vector2(k * 7.0, -k * 7.0)
 				var size := 6.0 - k * 1.5
-				draw_polyline(PackedVector2Array([o + Vector2(-size, -size), o + Vector2(size, -size),
+				_overlay.draw_polyline(PackedVector2Array([o + Vector2(-size, -size), o + Vector2(size, -size),
 					o + Vector2(-size, size), o + Vector2(size, size)]), INK, 2.5)
 
 
@@ -788,7 +637,7 @@ func _draw_caption(c: Dictionary, level: int) -> void:
 	var font_size := 34 if big else 19
 	var text := str(c["text"])
 	var text_size := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var anchor := _screen_position(u) + Vector2(0, -58.0 - age * 22.0 - level * 44.0)
+	var anchor := _head_position(u) + Vector2(0, -40.0 - age * 22.0 - level * 44.0)
 	var alpha := clampf((CAPTION_SECONDS - age) / 0.4, 0.0, 1.0)
 	var pop := 1.0 + 0.35 * clampf(1.0 - age / 0.12, 0.0, 1.0) if big else 1.0
 	var box := Rect2(anchor - Vector2(text_size.x / 2.0 + 12.0, text_size.y), text_size + Vector2(24, 12))
