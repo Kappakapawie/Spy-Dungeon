@@ -36,7 +36,7 @@ How to hand over drawings so they drop straight into the game (spec 004, decisio
 
 | File | What it adds |
 |---|---|
-| `head_angry.png`, `head_hurt.png`, `head_ko.png` | Faces swapped in for wind-ups, hits and knockouts (cross-eyed stars welcome) |
+| `head_angry.png`, `head_hurt.png`, `head_ko.png` | Faces swapped in for yelling, hits and knockouts (cross-eyed stars welcome) |
 | `prop.png` | The thing they hold (a pistol, a deck, a fan). Drawn in the front hand |
 | `arm_front_lower.png` (and `arm_back_`, `leg_front_`, `leg_back_`) | Split an arm or leg at the elbow or knee if you want it to bend. The upper part keeps the plain name |
 
@@ -48,7 +48,7 @@ How to hand over drawings so they drop straight into the game (spec 004, decisio
 
 ## Props
 
-**One folder per prop:** `art/cutouts/props/<id>/`. Draw props from the same side-on view as the characters (seen slightly from above is fine; they stand in a 3D room). Each brief names the layers a prop needs. Moving bits (a reel, a wheel, a spotlight) go on their own layers, same canvas, drawn in place.
+**One folder per prop:** `art/cutouts/props/<id>/`. Draw props from the same side-on view as the characters (seen slightly from above is fine; they stand in a 3D room). Each brief names the layers a prop needs. Moving bits (a reel, a wheel, a spotlight) go on their own layers, same canvas, drawn in place. Every PNG in a prop's folder stands in the room in place of its placeholder shapes, stacked back to front by file name (so `1_cabinet.png` sits behind `2_reels.png`), as tall as the prop it replaces.
 
 ## Handing over
 

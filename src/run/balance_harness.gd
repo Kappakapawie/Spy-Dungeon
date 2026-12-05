@@ -68,7 +68,8 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 			first_loss = op_before
 		fights += 1
 		Autopilot.choose(run.player, run.team_classes())
-	var real_minutes := (run.game_seconds / WATCH_SPEED + beat_extra + fights * SCREEN_SECONDS_PER_FIGHT
+	var real_minutes := (run.game_seconds / WATCH_SPEED + beat_extra
+		+ fights * (SCREEN_SECONDS_PER_FIGHT + CinematicDirector.BURST_IN_SECONDS)
 		+ (run.missions_won + 1) * SCREEN_SECONDS_PER_MISSION) / 60.0
 	var boss_average := {}
 	for id in boss_seconds:

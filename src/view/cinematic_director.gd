@@ -9,6 +9,14 @@ extends RefCounted
 ## Kill cams get trimmed and rationed by players (Fallout and Sniper Elite
 ## mods and options shorten them and add cooldowns), hence short beats.
 
+## The burst-in before a fight in a dressed lair: the henchmen at their jobs,
+## then a startled jump as the agents arrive (spec 004, ticket 06). The fight
+## clock hasn't started, so it counts as screen time between fights, not
+## fight watching time.
+const BURST_IN_SECONDS := 1.6
+## The startled jump takes the last part of it.
+const STARTLE_SECONDS := 0.5
+
 const ORDINARY_GAP := 8.0
 const SPECIAL_GAP := 3.0
 ## Real seconds a beat lasts.

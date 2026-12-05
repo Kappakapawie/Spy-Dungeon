@@ -93,3 +93,29 @@ func test_a_real_fight_in_the_room_plays_the_same_beats() -> void:
 	assert_eq(view._director.beats.map(func(b): return [b["kind"], b["tick"]]),
 		expected.beats.map(func(b): return [b["kind"], b["tick"]]), "the same beats")
 	assert_false(FightReport.best_moments(view.encounter).is_empty(), "and best moments")
+
+
+## Spec 004, ticket 06: a dressed lair opens on the henchmen at their jobs;
+## the fight clock waits, then they jump and someone shouts a line.
+func test_the_agents_burst_in_on_the_henchmen_at_work() -> void:
+	var view: FightView = load("res://scenes/fight/fight_view.tscn").instantiate()
+	view.boss_id = "dancer"
+	add_child_autofree(view)
+	view.speed = 1.0
+	assert_eq(view.burst_in_seconds(), CinematicDirector.BURST_IN_SECONDS)
+	var dancer: SimUnit = view.encounter.units.filter(func(u): return u.is_boss)[0]
+	view._process(0.5)
+	assert_eq(view.encounter.tick, 0, "the fight waits")
+	assert_eq(view._room.rig(dancer.id).current_anim(), "rehearse", "the Dancer rehearses")
+	while view.burst_in_seconds() > CinematicDirector.STARTLE_SECONDS - 0.1:
+		view._process(0.05)
+	assert_eq(view._room.rig(dancer.id).current_anim(), "startle", "then jumps")
+	assert_eq(str(view.bark()["unit"]), dancer.id, "and opens her show")
+	for i in 20:
+		view._process(0.05)
+	assert_gt(view.encounter.tick, 0, "and the fight starts")
+
+
+func test_the_placeholder_fight_has_no_burst_in() -> void:
+	var view = add_child_autofree(load("res://scenes/fight/fight_view.tscn").instantiate())
+	assert_eq(view.burst_in_seconds(), 0.0, "nobody there has a job yet")

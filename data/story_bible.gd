@@ -29,6 +29,16 @@ static func voice(name: String) -> Dictionary:
 	return all.get(name, {})
 
 
+## The pose a character strikes at their job when the agents burst in
+## ("read", "phone", "deal", "rehearse"), or "" if they have none yet.
+static func job_pose(name: String) -> String:
+	for l in lairs():
+		for j in l["jobs"]:
+			if str(j["who"]) == name:
+				return str(j.get("pose", ""))
+	return ""
+
+
 static func voices() -> Dictionary:
 	var out := {}
 	for l in lairs():
@@ -45,15 +55,15 @@ static func _casino() -> Dictionary:
 		"plan_in_room": "Behind the stage curtain, a rocket gantry wears a disco ball the size of a bus. A pneumatic tube marked UP runs from the counting room to the ceiling, sucking banknotes out of sight, and a chalkboard reads SEQUIN FUND: 41 MILLION OF 50.",
 		"history": "Built in 1931 by Count Orsini, who lost the whole casino to the Dancer in 1952 in a single hand of baccarat (she was dealing). In the twenty years since, nobody has won the jackpot, the carpet has never been cleaned, and the Count still works the coat check.",
 		"jobs": [
-			{"who": "Casino Heavy", "job": "Dragging a sore loser to the door by his collar, or guarding the vault while stuck on the same crossword clue for a week."},
-			{"who": "Pit Boss", "job": "Yelling at her accountants on the house phone with one foot on the hidden roulette button."},
-			{"who": "Card Sharp", "job": "Dealing to a table of tourists with eleven aces up his sleeves, and taping a Heavy's knuckles between hands."},
-			{"who": "The Dancer", "job": "Rehearsing on stage while the spotlight wanders off somewhere else."},
+			{"who": "Casino Heavy", "pose": "read", "job": "Dragging a sore loser to the door by his collar, or guarding the vault while stuck on the same crossword clue for a week."},
+			{"who": "Pit Boss", "pose": "phone", "job": "Yelling at her accountants on the house phone with one foot on the hidden roulette button."},
+			{"who": "Card Sharp", "pose": "deal", "job": "Dealing to a table of tourists with eleven aces up his sleeves, and taping a Heavy's knuckles between hands."},
+			{"who": "The Dancer", "pose": "rehearse", "job": "Rehearsing on stage while the spotlight wanders off somewhere else."},
 		],
 		"props": [
 			{"id": "lucky_lady", "name": "The Lucky Lady slot machine",
 				"story": "Her third reel jammed on a lemon years ago, so she can never pay out. Someone wrote OUT OF ORDER on her, someone crossed it out and wrote STILL OUT OF ORDER. Her coin tray is worn shiny by Mr. Pfennig, an old regular who has fed her every Friday for eleven years and swears she's due.",
-				"reactive": {"moment": "kill", "target": "Casino Heavy", "near": 3.0,
+				"reactive": {"moment": "kill", "target": "Casino Heavy", "near": 6.0,
 					"gag": "A Heavy knocked into her jolts the jammed reel loose: JACKPOT. Bells, lights and a fountain of coins spray across the floor. Then the reel clunks back onto the lemon and the STILL OUT OF ORDER sign drops off."}},
 			{"id": "roulette_wheel", "name": "The roulette wheel",
 				"story": "The wood is scuffed bare at 17, where the ball lands far too often. A thin wire runs under the carpet to a button under the croupier's shoe, and the Pit Boss has her own foot on a second one. Neither knows about the other, which is why it sometimes lands on 17 twice."},

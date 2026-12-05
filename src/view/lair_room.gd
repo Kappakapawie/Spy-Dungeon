@@ -49,6 +49,17 @@ const WALK_STEP := 0.01
 const KNOCKBACK := 1.4
 const KNOCKOUT_SLIDE := 1.0
 const KNOCK_RETURN := 1.5
+## A body flung into the lair's reactive prop flies this fast (units/s).
+const FLING_SPEED := 22.0
+## Coins from a jackpot, and how they fall.
+const JACKPOT_COINS := 36
+const GRAVITY := 22.0
+const JACKPOT_LIGHT := 1.8
+## The sign drops off this long after the jackpot.
+const SIGN_DROP := 1.6
+## The runaway spotlight wanders to someone new this often, at this speed.
+const SPOT_HOLD := 3.5
+const SPOT_SPEED := 5.0
 const INK := Color("0b0b0e")
 const PAPER := Color("f4ecd8")
 
@@ -70,6 +81,13 @@ var _rigs: Dictionary = {}  # unit id -> CutoutRig
 var _last_sim: Dictionary = {}  # unit id -> Vector2
 var _knock: Dictionary = {}  # unit id -> Vector3
 var _knock_home: Dictionary = {}  # unit id -> bool: shuffles back
+var _fling: Dictionary = {}  # unit id -> Vector3: where a flung body lands
+var _jobs: Dictionary = {}  # unit id -> job pose, until the agents burst in
+var _pieces: Dictionary = {}  # dressing id -> Node3D
+var _gag: Dictionary = {}  # {prop, t, coins: [{node, v}], light, sign}
+var _spot_aim := Vector3.ZERO
+var _spot_t := 0.0
+var _gag_rng := RandomNumberGenerator.new()
 
 
 func _init() -> void:
@@ -107,6 +125,11 @@ func build(art: MapArt) -> void:
 	_last_sim.clear()
 	_rings.clear()
 	_zones.clear()
+	_fling.clear()
+	_jobs.clear()
+	_gag = {}
+	_spot_t = 0.0
+	_gag_rng.seed = 7
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -122,9 +145,59 @@ func build(art: MapArt) -> void:
 	world.add_child(sun)
 	_build_floor()
 	_build_walls()
-	for r in art.props:
-		_box(Vector3(r.get_center().x, PROP_HEIGHT / 2.0, r.get_center().y), Vector3(r.size.x, PROP_HEIGHT, r.size.y),
-			art.color_for("prop"))
+	_pieces = LairDressing.build(world, art.map_id, art)
+	if _pieces.is_empty():
+		for r in art.props:
+			_box(Vector3(r.get_center().x, PROP_HEIGHT / 2.0, r.get_center().y), Vector3(r.size.x, PROP_HEIGHT, r.size.y),
+				art.color_for("prop"))
+	if _pieces.has("spotlight"):
+		_spot_aim = floor_point((LairDressing.piece(art.map_id, "spotlight")["at"] as Vector2) + Vector2(0, -7))
+		_aim_spot()
+
+
+## A piece of the lair's dressing by id, or null.
+func prop(id: String) -> Node3D:
+	return _pieces.get(id)
+
+
+## Puts a henchman at their job (a job pose from the story bible) until the
+## agents burst in.
+func set_job(id: String, pose: String) -> void:
+	_jobs[id] = pose
+	if _rigs.has(id):
+		(_rigs[id] as CutoutRig).state = pose
+
+
+## The agents burst in: everyone at a job jumps out of their skin.
+func startle() -> void:
+	for id in _jobs:
+		if _rigs.has(id):
+			var rig: CutoutRig = _rigs[id]
+			rig.state = "idle"
+			rig.play("startle")
+	_jobs.clear()
+
+
+## The lair's running joke: the fallen unit flies into the prop, and the prop
+## plays its gag when the body lands. Looks only.
+func play_gag(gag: LairGag, unit_id: String, enc: Encounter) -> void:
+	var node := prop(gag.prop)
+	if node == null:
+		return
+	var delay := 0.0
+	var u := enc.unit(unit_id)
+	if u != null and _rigs.has(unit_id):
+		var to := gag.at + (u.position - gag.at).normalized() * 1.3
+		_fling[unit_id] = floor_point(to - u.position)
+		_knock_home[unit_id] = false
+		delay = (to - u.position - Vector2(knock_offset(unit_id).x, knock_offset(unit_id).z)).length() / FLING_SPEED
+	_gag = {"prop": gag.prop, "t": -delay, "coins": [], "light": null, "sign": node.get_node_or_null("Sign")}
+
+
+## Seconds since the gag went off (negative while the body is in the air),
+## or -INF when no gag is playing.
+func gag_time() -> float:
+	return float(_gag["t"]) if not _gag.is_empty() else -INF
 
 
 ## Frames the given sim positions, pushing in on a beat's target if there is
@@ -198,7 +271,9 @@ func sync(enc: Encounter, positions: Dictionary, flashes: Dictionary, player_id:
 			rig.play("boss_death" if u.is_boss else "knockout")
 		elif alive and rig.state == "down" and rig.action != "get_up":
 			rig.play("get_up")
-		if alive and rig.state != "down":
+		if alive and _jobs.has(u.id):
+			rig.state = str(_jobs[u.id])
+		elif alive and rig.state != "down":
 			var moved := sim.distance_to(_last_sim.get(u.id, sim)) > WALK_STEP
 			if u.is_disabled():
 				rig.state = "dizzy"
@@ -270,6 +345,12 @@ func animate(e: Dictionary, made: Array, enc: Encounter) -> void:
 func advance(dt: float) -> void:
 	for id in _rigs:
 		(_rigs[id] as CutoutRig).advance(dt)
+	for id in _fling.keys():
+		_knock[id] = knock_offset(id).move_toward(_fling[id], dt * FLING_SPEED)
+		if (_knock[id] as Vector3).is_equal_approx(_fling[id]):
+			_fling.erase(id)
+	_advance_gag(dt)
+	_advance_spot(dt)
 	for id in _knock.keys():
 		if _knock_home.get(id, true):
 			_knock[id] = (_knock[id] as Vector3).move_toward(Vector3.ZERO, dt * KNOCK_RETURN)
@@ -285,6 +366,108 @@ func rig(id: String) -> CutoutRig:
 ## How far a unit's puppet has been knocked from where it stands.
 func knock_offset(id: String) -> Vector3:
 	return _knock.get(id, Vector3.ZERO)
+
+
+func _advance_gag(dt: float) -> void:
+	if _gag.is_empty():
+		return
+	var before := float(_gag["t"])
+	_gag["t"] = before + dt
+	var t := float(_gag["t"])
+	var node := prop(str(_gag["prop"]))
+	if before < 0.0 and t >= 0.0:
+		_jackpot(node)
+	if t < 0.0:
+		return
+	for c in _gag["coins"]:
+		var coin: MeshInstance3D = c["node"]
+		if coin.position.y <= 0.04 and (c["v"] as Vector3).y <= 0.0:
+			continue
+		c["v"] = (c["v"] as Vector3) + Vector3(0, -GRAVITY * dt, 0)
+		coin.position += (c["v"] as Vector3) * dt
+		coin.rotation.x += dt * 9.0
+		if coin.position.y <= 0.04:
+			coin.position.y = 0.04
+			coin.rotation = Vector3(0, coin.rotation.y, 0)
+			var v: Vector3 = c["v"]
+			c["v"] = Vector3(v.x * 0.4, -v.y * 0.3, v.z * 0.4) if absf(v.y) > 3.0 else Vector3.ZERO
+	var light: OmniLight3D = _gag["light"]
+	if light != null:
+		light.visible = t < JACKPOT_LIGHT
+		light.light_energy = 4.0 if int(t * 10.0) % 2 == 0 else 0.5
+	var reels := node.get_node_or_null("Reels") if node != null else null
+	if reels != null:
+		var spinning := t < JACKPOT_LIGHT
+		for k in reels.get_child_count():
+			var lemon := (reels.get_child(k) as MeshInstance3D).material_override as StandardMaterial3D
+			var colors := [Color("e74c3c"), Color("f4ecd8"), Color("9b59b6")]
+			lemon.albedo_color = colors[(int(t * 14.0) + k) % 3] if spinning else Color("f2e14b")
+	var sign_: Node3D = _gag["sign"]
+	if sign_ != null and t >= SIGN_DROP:
+		sign_.position.y = move_toward(sign_.position.y, 0.05, dt * 9.0)
+		sign_.rotation.x = move_toward(sign_.rotation.x, -PI / 2.0, dt * 8.0)
+		sign_.position.z = move_toward(sign_.position.z, 1.4, dt * 4.0)
+	var word: Label3D = _gag.get("word")
+	if word != null:
+		word.visible = t < JACKPOT_LIGHT + 0.6
+		var pop := 1.0 + 0.6 * clampf(1.0 - t / 0.15, 0.0, 1.0)
+		word.scale = Vector3.ONE * pop
+		word.position.y = 4.2 + t * 0.4
+
+
+## JACKPOT: bells, lights and a fountain of coins.
+func _jackpot(node: Node3D) -> void:
+	if node == null:
+		return
+	var light := OmniLight3D.new()
+	light.light_color = Color("ffd23f")
+	light.omni_range = 9.0
+	light.position = Vector3(0, 2.6, 1.0)
+	node.add_child(light)
+	_gag["light"] = light
+	var word := LairDressing.label(node, "JACKPOT!", Vector3(0, 4.2, 0.6), 260, _art.color_for("loot"), INK)
+	word.outline_size = 40
+	word.no_depth_test = true
+	word.render_priority = 10
+	word.outline_render_priority = 9
+	_gag["word"] = word
+	var coins: Array = []
+	for k in JACKPOT_COINS:
+		var coin := LairDressing.cylinder(world, node.position + Vector3(0, 1.0, 0.7), 0.17, 0.05, _art.color_for("loot"), true)
+		# Up and out to the sides, so the coins land around her, not on the camera.
+		var side := _gag_rng.randf_range(-7.0, 7.0)
+		coins.append({"node": coin, "v": Vector3(side, _gag_rng.randf_range(7.0, 13.0), _gag_rng.randf_range(-3.5, 1.5))})
+	_gag["coins"] = coins
+
+
+## The runaway spotlight: Lenny is asleep, so it wanders from one person to
+## the next, never the one it's meant to follow.
+func _advance_spot(dt: float) -> void:
+	if not _pieces.has("spotlight"):
+		return
+	_spot_t += dt
+	var targets: Array = []
+	for id in _last_sim:
+		if _rigs.has(id) and (_rigs[id] as CutoutRig).state != "down" and not _is_boss_rig(id):
+			targets.append(id)
+	if targets.is_empty():
+		return
+	targets.sort()
+	var who := str(targets[int(_spot_t / SPOT_HOLD) % targets.size()])
+	var goal := floor_point(_last_sim[who]) + knock_offset(who)
+	_spot_aim = _spot_aim.move_toward(goal, dt * SPOT_SPEED)
+	_aim_spot()
+
+
+func _is_boss_rig(id: String) -> bool:
+	var b: Sprite3D = _billboards.get(id)
+	return b != null and b.has_meta("boss")
+
+
+func _aim_spot() -> void:
+	var spot := _pieces["spotlight"].get_node_or_null("Spot") as SpotLight3D
+	if spot != null and spot.is_inside_tree() and not spot.global_position.is_equal_approx(_spot_aim):
+		spot.look_at(_spot_aim)
 
 
 func _attack(src: SimUnit, dst: SimUnit) -> void:
@@ -370,6 +553,8 @@ func _add_unit(u: SimUnit, player_id: String) -> Sprite3D:
 	b.shaded = false
 	world.add_child(b)
 	_billboards[u.id] = b
+	if u.is_boss:
+		b.set_meta("boss", true)
 	var color := _team_color(u)
 	# The puppet plays in its own small canvas, shown on the cut-out.
 	var stage := SubViewport.new()

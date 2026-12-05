@@ -21,6 +21,13 @@ const SPEED_LABELS: Array[String] = ["Pause", "1×", "2×", "4×"]
 const CAPTION_SECONDS := 1.6
 const FLASH_SECONDS := 0.15
 const MAX_CAPTIONS_PER_UNIT := 2
+## How long a voice line's balloon stays up (real seconds).
+const BARK_SECONDS := 2.8
+## While a gag plays the camera frames this far in front of the prop, so the
+## prop clears the team frames at the bottom of the screen.
+const GAG_FRONT := 6.0
+## The burst-in frames the henchmen with this much room around each of them.
+const BURST_IN_ROOM := Vector2(9.0, 5.0)
 
 ## Seconds between held frames, so crits don't stutter the fight; bigger
 ## moments (priority 3 and up) hold anyway.
@@ -96,6 +103,11 @@ var _misregister := 0.0
 var _director: CinematicDirector
 var _room: LairRoom
 var _effects := FightEffects.new()
+var _barks := Barks.new()
+var _bark: Dictionary = {}  # {unit, text, age}
+var _gag: LairGag
+## Seconds left of the burst-in (henchmen at their jobs) before the fight runs.
+var _burst_in := 0.0
 var _beat: Dictionary = {}
 var _beat_left := 0.0
 var _beat_flash := 0.0
@@ -123,7 +135,6 @@ func _ready() -> void:
 	move_child(_room, 0)
 	if size == Vector2.ZERO:
 		_room.size = get_viewport_rect().size
-	_room.build(map_art)
 	_ink.material = (_ink.material as ShaderMaterial).duplicate()
 	_ink.material.set_shader_parameter("halftone", map_art.halftone)
 	_ink.material.set_shader_parameter("ink_color", map_art.ink)
@@ -172,7 +183,17 @@ func start_fight() -> void:
 	_hold_priority = 0
 	_hold_cooldown = 0.0
 	_director = CinematicDirector.from_encounter(encounter)
+	_room.build(map_art)
 	_effects.clear()
+	_barks = Barks.new(rng_seed)
+	_bark = {}
+	_gag = LairGag.for_lair(map_art.map_id)
+	_burst_in = 0.0
+	for u in encounter.units:
+		var pose := StoryBible.job_pose(u.display_name.trim_prefix("Hunter ")) if u.team == SimUnit.Team.ENEMIES else ""
+		if pose != "":
+			_room.set_job(u.id, pose)
+			_burst_in = CinematicDirector.BURST_IN_SECONDS
 	_beat = {}
 	_beat_left = 0.0
 	_beat_flash = 0.0
@@ -216,7 +237,14 @@ func _process(delta: float) -> void:
 	_beat_left = maxf(0.0, _beat_left - delta)
 	_beat_flash = maxf(0.0, _beat_flash - delta)
 	_letterbox = move_toward(_letterbox, 1.0 if _beat_left > 0.0 else 0.0, delta / BEAT_EASE)
-	if _hold > 0.0:
+	if _burst_in > 0.0:
+		# The burst-in: the henchmen at their jobs, then the agents arrive.
+		var before := _burst_in
+		_burst_in = maxf(0.0, _burst_in - delta * (1.0 if speed > 0.0 else 0.0))
+		if before > CinematicDirector.STARTLE_SECONDS and _burst_in <= CinematicDirector.STARTLE_SECONDS:
+			_room.startle()
+			_say(_barks.opening(encounter))
+	elif _hold > 0.0:
 		# A held frame: the fight waits a beat so the moment lands.
 		_hold = maxf(0.0, _hold - delta)
 		if _hold == 0.0:
@@ -238,6 +266,10 @@ func _process(delta: float) -> void:
 		if float(c["age"]) < CAPTION_SECONDS:
 			alive_captions.append(c)
 	_captions = alive_captions
+	if not _bark.is_empty():
+		_bark["age"] = float(_bark["age"]) + delta
+		if float(_bark["age"]) >= BARK_SECONDS:
+			_bark = {}
 	_update_camera(delta, false)
 	_room.sync(encounter, _sim_positions(), _flashes, player_id)
 	var animation_time := _animation_time(delta)
@@ -307,6 +339,11 @@ func _consume_events() -> void:
 		var made := _director.reading.feed(e)
 		_room.animate(e, made, encounter)
 		_effects.add_event(e, made, encounter)
+		if _gag != null:
+			var fallen := _gag.feed(made, encounter)
+			if fallen != "":
+				_room.play_gag(_gag, fallen, encounter)
+		_say(_barks.feed(made, encounter))
 		var beat := _director.take(made)
 		if not beat.is_empty():
 			_start_beat(beat)
@@ -406,6 +443,22 @@ func _add_caption(text: String, unit_id: String, big: bool) -> void:
 	_captions.append({"text": text, "unit": unit_id, "age": 0.0, "big": big})
 
 
+## Puts up a voice line's balloon (one at a time; Barks keeps the breath).
+func _say(line: Dictionary) -> void:
+	if not line.is_empty():
+		_bark = {"unit": str(line["unit"]), "text": str(line["text"]), "age": 0.0}
+
+
+## The voice line showing now ({unit, text, age}), or {}.
+func bark() -> Dictionary:
+	return _bark
+
+
+## Seconds left of the burst-in before the fight starts.
+func burst_in_seconds() -> float:
+	return _burst_in
+
+
 func _show_banner(text: String) -> void:
 	_banner.text = text
 	_banner.visible = true
@@ -449,9 +502,21 @@ func _to_screen(world: Vector2) -> Vector2:
 ## Frames everyone still in the fight, pushing in on a beat's target.
 func _update_camera(delta: float, snap: bool) -> void:
 	var points: Array = []
+	# The burst-in opens on the henchmen at work, then takes the agents in.
+	var opening := _burst_in > CinematicDirector.STARTLE_SECONDS
 	for u in encounter.units:
-		if u.is_alive() or u.team == SimUnit.Team.AGENTS:
+		if opening and u.team == SimUnit.Team.AGENTS:
+			continue
+		if opening:
+			# Room around them, so a lone boss isn't framed nose to nose.
+			points.append_array([u.position - BURST_IN_ROOM, u.position + BURST_IN_ROOM])
+		elif u.is_alive() or u.team == SimUnit.Team.AGENTS:
 			points.append(u.position)
+	# The running joke takes the stage: the camera takes in the prop, with
+	# room in front so it clears the team frames.
+	if _gag != null and _room.gag_time() > -1.0 and _room.gag_time() < LairRoom.SIGN_DROP + 0.8:
+		points.append(_gag.at)
+		points.append(_gag.at + Vector2(0.0, GAG_FRONT))
 	var target := encounter.unit(str(_beat.get("target", ""))) if _beat_left > 0.0 else null
 	_room.frame(points, target.position if target != null else null, delta, snap)
 
@@ -480,6 +545,71 @@ func _draw_overlay() -> void:
 		_draw_team_frames()
 	_draw_clock()
 	_draw_beat()
+	_draw_burst_in()
+	_draw_bark()
+
+
+## The burst-in's narration box, the way a comic opens a scene.
+func _draw_burst_in() -> void:
+	if _burst_in <= 0.0:
+		return
+	var name := ""
+	for l in Missions.lairs():
+		if str(l["id"]) == map_art.map_id:
+			name = str(l["name"])
+	if name == "":
+		return
+	var text := "Meanwhile, at %s..." % name
+	var alpha := clampf(_burst_in / 0.3, 0.0, 1.0)
+	var text_size := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30)
+	var box := Rect2(Vector2((size.x - text_size.x - 32.0) / 2.0, 70), text_size + Vector2(32, 20))
+	_overlay.draw_rect(Rect2(box.position + Vector2(6, 6), box.size), Color(INK, alpha))
+	_overlay.draw_rect(box, Color(map_art.color_for("loot").lerp(PAPER, 0.55), alpha))
+	_overlay.draw_rect(box, Color(INK, alpha), false, 3.0)
+	_overlay.draw_string(_font, box.position + Vector2(16, 10 + text_size.y - 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(INK, alpha))
+	# Startled: a "!" over every henchman who was at a job.
+	if _burst_in <= CinematicDirector.STARTLE_SECONDS:
+		for u in encounter.units:
+			if u.team == SimUnit.Team.ENEMIES and StoryBible.job_pose(u.display_name.trim_prefix("Hunter ")) != "":
+				var at := _head_position(u) + Vector2(0, -36)
+				_overlay.draw_string(_font, at + Vector2(-10, 4), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, INK)
+				_overlay.draw_string(_font, at + Vector2(-13, 0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, map_art.color_for("danger"))
+
+
+## A voice line: a speech balloon with a tail to the speaker's head. Shown
+## over beats too (dialogue is part of the cinema).
+func _draw_bark() -> void:
+	if _bark.is_empty():
+		return
+	var u := encounter.unit(str(_bark["unit"]))
+	if u == null:
+		return
+	var age := float(_bark["age"])
+	var alpha := clampf((BARK_SECONDS - age) / 0.3, 0.0, 1.0)
+	var pop := 1.0 + 0.2 * clampf(1.0 - age / 0.1, 0.0, 1.0)
+	var text := str(_bark["text"])
+	var font_size := 22
+	var width := minf(_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, 380.0)
+	var lines := _font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width + 1.0, font_size)
+	var head := _head_position(u)
+	var box := Rect2(head + Vector2(30, -70 - lines.y), Vector2(width, lines.y) + Vector2(28, 18))
+	if box.end.x > size.x - 10.0:
+		box.position.x = head.x - 30.0 - box.size.x
+	box.position.y = maxf(box.position.y, 90.0)
+	_overlay.draw_set_transform(head, 0.0, Vector2(pop, pop))
+	box.position -= head
+	# The tail leaves the balloon's bottom edge above the speaker's head.
+	var base := Vector2(clampf(0.0, box.position.x + 24.0, box.end.x - 24.0), box.end.y - 2.0)
+	var tail := PackedVector2Array([base + Vector2(-12, 0), base + Vector2(12, 0), Vector2(0, -30)])
+	var ink := Color(INK, alpha)
+	_overlay.draw_colored_polygon(tail, ink)
+	_overlay.draw_rect(box.grow(3.0), ink)
+	_overlay.draw_rect(box, Color(Color.WHITE, alpha))
+	var inward := (box.get_center() - tail[2]).normalized() * 7.0
+	var inner := PackedVector2Array([tail[0] + Vector2(4, -4), tail[1] + Vector2(-4, -4), tail[2] + inward])
+	_overlay.draw_colored_polygon(inner, Color(Color.WHITE, alpha))
+	_overlay.draw_multiline_string(_font, box.position + Vector2(14, 9 + font_size - 4), text, HORIZONTAL_ALIGNMENT_LEFT, width + 1.0, font_size, -1, ink)
+	_overlay.draw_set_transform(Vector2.ZERO)
 
 
 ## The beat's look: an accent flash, letterbox bars and a comic panel with the
