@@ -276,14 +276,18 @@ func _consume_events() -> void:
 				_log.push_color(FightLog.color(e, encounter, player_id))
 				_log.add_text(text + "\n")
 				_log.pop()
-		var beat := _director.feed(e)
+		# The reading says what happened; the director and key moments decide
+		# how it shows.
+		var made := _director.reading.feed(e)
+		var beat := _director.take(made)
 		if not beat.is_empty():
 			_start_beat(beat)
-		var moment := KeyMoments.classify(e, encounter)
-		# A beat replaces the caption and held frame for its moment.
-		if not moment.is_empty() and _beat_left <= 0.0:
-			_add_caption(str(moment["text"]), str(e["target"]), true)
-			_hold_on(moment)
+		for m in made:
+			var moment := KeyMoments.of(m)
+			# A beat replaces the caption and held frame for its moment.
+			if not moment.is_empty() and _beat_left <= 0.0:
+				_add_caption(str(moment["text"]), str(m["target"]), true)
+				_hold_on(moment)
 		match str(e["type"]):
 			"rule_fired":
 				if str(e["source"]) == player_id and _should_caption_rule(int(e["rule"])):

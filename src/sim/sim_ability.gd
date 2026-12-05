@@ -37,6 +37,8 @@ var reach: float = 5.0
 var on_global_cooldown: bool = true
 var threat_multiplier: float = 1.0
 var physical: bool = true
+## A signature skill (spec 003): the class's big moment, for readers of the fight.
+var signature: bool = false
 ## Area: also hits every other enemy (or heals every ally) within this many
 ## metres of the target. 0 means single target.
 var radius: float = 0.0
@@ -81,6 +83,7 @@ static func from_dict(d: Dictionary) -> SimAbility:
 	a.id = str(d.get("id", ""))
 	a.display_name = str(d.get("name", a.id))
 	a.description = str(d.get("description", ""))
+	a.signature = bool(d.get("signature", false))
 	a.effect = _EFFECTS[str(d.get("effect", "damage"))]
 	a.target = _TARGETS[str(d.get("target", _default_target(a.effect)))]
 	a.pick = _PICKS[str(d.get("pick", "primary"))]

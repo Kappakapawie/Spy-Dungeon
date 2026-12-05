@@ -414,10 +414,10 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 	var was_boss := is_boss_fight()
 	var was_elite := node_type() == "elite"
 	game_seconds += enc.time()
-	for e in enc.events_of_type("damage"):
-		var src := enc.unit(str(e["source"]))
-		if src != null and src.team == SimUnit.Team.AGENTS and not src.is_pet:
-			damage_by_agent[src.id] = float(damage_by_agent.get(src.id, 0.0)) + float(e["amount"])
+	# Pets' damage counts for their owner (the fight reading's credit).
+	var dealt := FightReading.read(enc).damage_by_agent()
+	for id in dealt:
+		damage_by_agent[id] = float(damage_by_agent.get(id, 0.0)) + float(dealt[id])
 	report["rules"] = FightReport.rule_summary(enc, PLAYER_ID)
 	node_rules = FightReport.merge_rules(node_rules, report["rules"]) if not node_rules.is_empty() else (report["rules"] as Array).duplicate(true)
 	_keep_unspent(enc)

@@ -72,8 +72,9 @@ func test_saves_and_deaths_are_key_moments() -> void:
 	assert_gt(float(save["hold"]), 0.0)
 	var topped := KeyMoments.classify(_event("heal", {"target": tank.id, "amount": 500.0, "before": tank.max_health * 0.8}), enc)
 	assert_true(topped.is_empty(), "topping someone up is not a save")
+	var enemy := enc.units[enc.units.size() - 1]
 	for type in ["revived", "downed", "defeated"]:
-		var m := KeyMoments.classify(_event(type, {"target": tank.id}), enc)
+		var m := KeyMoments.classify(_event(type, {"target": enemy.id if type == "defeated" else tank.id}), enc)
 		assert_ne(str(m.get("text", "")), "", type + " gets a caption")
 		assert_gt(float(m["hold"]), 0.0, type + " gets a held frame")
 

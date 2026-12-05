@@ -45,9 +45,9 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		var setup := run.next_fight_setup()
 		var enc := Encounter.new(setup, run.fight_seed())
 		enc.run(300.0)
-		_tally_pieces(agents, setup, enc)
 		# Watching time includes the cinematic beats, which slow the fight.
 		var watch := watch_fight(enc)
+		_tally_pieces(agents, setup, watch["reading"])
 		var watched := float(watch["real_seconds"])
 		beat_seconds += float(watch["beat_seconds"])
 		beat_extra += watched - enc.time() / WATCH_SPEED
@@ -89,18 +89,19 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 
 
 ## One fight's watching time at the default speed with its cinematic beats:
-## {real_seconds, beat_seconds, share, beats}.
+## {real_seconds, beat_seconds, share, beats, reading (the fight read whole)}.
 static func watch_fight(enc: Encounter) -> Dictionary:
 	var director := CinematicDirector.from_encounter(enc)
 	for e in enc.events:
 		director.feed(e)
 	var watch := CinematicDirector.watch(director.beats, enc.time(), WATCH_SPEED)
 	watch["beats"] = director.beats.size()
+	watch["reading"] = director.reading
 	return watch
 
 
 ## Adds one fight's agents and their damage and healing by ability to the tally.
-static func _tally_pieces(agents: Dictionary, setup: Dictionary, enc: Encounter) -> void:
+static func _tally_pieces(agents: Dictionary, setup: Dictionary, reading: FightReading) -> void:
 	for unit in setup["units"]:
 		if str(unit.get("team", "")) != "agents":
 			continue
@@ -112,13 +113,13 @@ static func _tally_pieces(agents: Dictionary, setup: Dictionary, enc: Encounter)
 			for piece in pieces.get(key, []):
 				if not (agents[id][key] as Array).has(piece):
 					agents[id][key].append(piece)
-	for kind in ["damage", "heal"]:
-		for e in enc.events_of_type(kind):
-			var source := str(e.get("source", ""))
-			if agents.has(source):
-				var by: Dictionary = agents[source][kind]
-				var ability := str(e.get("ability", ""))
-				by[ability] = float(by.get(ability, 0.0)) + float(e["amount"])
+	# The reading credits pets' work to their owner.
+	for id in agents:
+		var done := reading.by_ability(str(id))
+		for kind in ["damage", "heal"]:
+			var by: Dictionary = agents[id][kind]
+			for ability in done[kind]:
+				by[ability] = float(by.get(ability, 0.0)) + float(done[kind][ability])
 
 
 ## One boss fight as a run would meet it: the team levelled with the
