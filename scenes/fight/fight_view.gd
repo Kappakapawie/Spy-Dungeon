@@ -32,6 +32,7 @@ const MISREGISTER_KICK := 5.0
 const BEAT_EASE := 0.2
 const BEAT_FLASH_SECONDS := 0.18
 const LETTERBOX := 70.0
+const HEAL_COLOR := Color("7be07b")
 ## Puppets speed up with the fight up to this much, so 4x stays readable.
 const ANIMATION_SPEED_MAX := 2.5
 const MISREGISTER_DECAY := 14.0
@@ -94,6 +95,7 @@ var _misregister := 0.0
 ## slows the fight, draws letterbox bars, pushes in and shows the agents.
 var _director: CinematicDirector
 var _room: LairRoom
+var _effects := FightEffects.new()
 var _beat: Dictionary = {}
 var _beat_left := 0.0
 var _beat_flash := 0.0
@@ -170,6 +172,7 @@ func start_fight() -> void:
 	_hold_priority = 0
 	_hold_cooldown = 0.0
 	_director = CinematicDirector.from_encounter(encounter)
+	_effects.clear()
 	_beat = {}
 	_beat_left = 0.0
 	_beat_flash = 0.0
@@ -237,7 +240,9 @@ func _process(delta: float) -> void:
 	_captions = alive_captions
 	_update_camera(delta, false)
 	_room.sync(encounter, _sim_positions(), _flashes, player_id)
-	_room.advance(_animation_time(delta))
+	var animation_time := _animation_time(delta)
+	_room.advance(animation_time)
+	_effects.advance(animation_time)
 	for unit_id in _flashes.keys():
 		_flashes[unit_id] = float(_flashes[unit_id]) - delta
 		if float(_flashes[unit_id]) <= 0.0:
@@ -301,6 +306,7 @@ func _consume_events() -> void:
 		# how it shows.
 		var made := _director.reading.feed(e)
 		_room.animate(e, made, encounter)
+		_effects.add_event(e, made, encounter)
 		var beat := _director.take(made)
 		if not beat.is_empty():
 			_start_beat(beat)
@@ -459,6 +465,7 @@ func _draw_overlay() -> void:
 	for u in encounter.units:
 		if u.team == SimUnit.Team.ENEMIES and u.is_alive() and u.current_target != null:
 			_overlay.draw_dashed_line(_screen_position(u), _screen_position(u.current_target), Color(danger, 0.35), 2.0, 10.0)
+	_draw_effects()
 	for u in encounter.units:
 		_draw_unit_labels(u)
 	var stacked: Dictionary = {}
@@ -468,7 +475,9 @@ func _draw_overlay() -> void:
 		var level := int(stacked.get(unit_id, 0))
 		stacked[unit_id] = level + 1
 		_draw_caption(c, level)
-	_draw_team_frames()
+	# A beat is cinema: the team frames step aside with the captions.
+	if _letterbox < 0.5:
+		_draw_team_frames()
 	_draw_clock()
 	_draw_beat()
 
@@ -530,6 +539,46 @@ func _look_for(u: SimUnit) -> UnitLook:
 	if u.class_id != "":
 		return UnitLook.for_key(u.class_id)
 	return UnitLook.for_key(UnitLook.key_for_enemy(u.id))
+
+
+## Comic hit effects at the room's screen points (FightEffects): an ink-and-
+## paper tracer for a shot, a paper impact star, rising green pluses for a
+## heal, a paper ring popping for a shield.
+func _draw_effects() -> void:
+	for f in _effects.live():
+		var to := encounter.unit(str(f["to"]))
+		if to == null:
+			continue
+		var t := float(f["t"])
+		var fade := 1.0 - t
+		var chest := _room.screen_point(_sim_position(to), _room.height_of(to) * 0.5)
+		match str(f["kind"]):
+			"tracer":
+				var from := encounter.unit(str(f["from"]))
+				if from != null:
+					var hand := _room.screen_point(_sim_position(from), _room.height_of(from) * 0.6)
+					_overlay.draw_line(hand, chest, Color(INK, fade), 6.0)
+					_overlay.draw_line(hand, chest, Color(LairRoom.PAPER.lerp(Color("fff3b0"), 0.6), fade), 3.0)
+			"impact":
+				var r := 26.0 * float(f["size"]) * (0.8 + t * 0.6)
+				var star := PackedVector2Array()
+				for k in 16:
+					star.append(chest + Vector2.from_angle(TAU * k / 16.0 + t) * (r if k % 2 == 0 else r * 0.45))
+				_overlay.draw_colored_polygon(star, Color(PAPER, fade))
+				star.append(star[0])
+				_overlay.draw_polyline(star, Color(INK, fade), 3.0)
+			"heal":
+				for k in 3:
+					var at := chest + Vector2((k - 1) * 18.0, -10.0 - t * 46.0 - k * 6.0)
+					for pass_ in 2:
+						var w := 9.0 if pass_ == 0 else 5.0
+						var c := Color(INK, fade) if pass_ == 0 else Color(HEAL_COLOR, fade)
+						_overlay.draw_line(at + Vector2(-8, 0), at + Vector2(8, 0), c, w)
+						_overlay.draw_line(at + Vector2(0, -8), at + Vector2(0, 8), c, w)
+			"shield":
+				var radius := 30.0 + t * 34.0
+				_overlay.draw_arc(chest, radius, 0.0, TAU, 40, Color(INK, fade), 7.0)
+				_overlay.draw_arc(chest, radius, 0.0, TAU, 40, Color(PAPER, fade), 3.5)
 
 
 ## Text and bars for one unit, on the Overlay so the ink shader keeps them

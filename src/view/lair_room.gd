@@ -34,6 +34,8 @@ const SMOOTHING := 3.0
 const FOCUS_RAISE := 0.06
 ## A cinematic beat moves the camera this much closer, toward its target.
 const BEAT_PUSH := 1.4
+## ...but never further than this, so a beat is a close-up.
+const PUSH_DISTANCE := 11.0
 ## A character's height in sim units before its look's scale.
 const AGENT_HEIGHT := 2.8
 const ENEMY_HEIGHT := 3.0
@@ -142,10 +144,12 @@ func frame(points: Array, push_target, delta: float, snap: bool) -> void:
 	var target_distance := clampf(maxf(wide, deep) * user_zoom, MIN_DISTANCE, MAX_DISTANCE)
 	var centre := bounds.get_center()
 	if push_target is Vector2:
-		target_distance = maxf(target_distance / BEAT_PUSH, MIN_DISTANCE / BEAT_PUSH)
-		centre = centre.lerp(push_target, 0.6)
+		target_distance = minf(target_distance / BEAT_PUSH, PUSH_DISTANCE)
+		centre = push_target
 	# Look at chest height, so the fight sits in the middle of the screen.
-	var focus := floor_point(centre, AGENT_HEIGHT * 0.5) + Vector3(0.0, 0.0, target_distance * FOCUS_RAISE)
+	# The team frames step aside during a beat, so a close-up needs no raise.
+	var raise := 0.0 if push_target is Vector2 else target_distance * FOCUS_RAISE
+	var focus := floor_point(centre, AGENT_HEIGHT * 0.5) + Vector3(0.0, 0.0, raise)
 	var weight := 1.0 if snap else clampf(delta * SMOOTHING * (2.0 if push_target is Vector2 else 1.0), 0.0, 1.0)
 	distance = lerpf(distance, target_distance, weight)
 	_focus = _focus.lerp(focus, weight)
@@ -318,6 +322,11 @@ static func art_folder(u: SimUnit) -> String:
 	return out.strip_edges().trim_suffix("_")
 
 
+## A burning-ground disc on the floor, by zone index.
+func zone(i: int) -> MeshInstance3D:
+	return _zones[i] if i < _zones.size() else null
+
+
 ## A unit's cut-out, or null.
 func billboard(id: String) -> Sprite3D:
 	return _billboards.get(id)
@@ -407,7 +416,15 @@ func _sync_zones(enc: Encounter) -> void:
 		var disc := CylinderMesh.new()
 		disc.height = 0.03
 		z.mesh = disc
-		z.material_override = _flat(Color(_art.color_for("danger"), 0.35))
+		z.material_override = _flat(Color(_art.color_for("danger"), 0.4))
+		# An ink rim, the comic outline of burning ground.
+		var rim := MeshInstance3D.new()
+		rim.name = "Rim"
+		rim.mesh = CylinderMesh.new()
+		(rim.mesh as CylinderMesh).height = 0.02
+		rim.material_override = _flat(INK)
+		rim.position.y = -0.01
+		z.add_child(rim)
 		world.add_child(z)
 		_zones.append(z)
 	for i in _zones.size():
@@ -417,6 +434,9 @@ func _sync_zones(enc: Encounter) -> void:
 			var radius := float(enc.zones[i]["radius"])
 			(z.mesh as CylinderMesh).top_radius = radius
 			(z.mesh as CylinderMesh).bottom_radius = radius
+			var rim := z.get_node("Rim") as MeshInstance3D
+			(rim.mesh as CylinderMesh).top_radius = radius + 0.25
+			(rim.mesh as CylinderMesh).bottom_radius = radius + 0.25
 			z.position = floor_point(enc.zones[i]["position"], 0.03)
 
 

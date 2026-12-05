@@ -164,7 +164,7 @@ func _update_zones() -> void:
 		if int(z["ticks_left"]) % TICKS_PER_SECOND == 0:
 			for u in _alive(z["harms"]):
 				if u.position.distance_to(z["position"]) <= float(z["radius"]):
-					_deal_damage(unit(str(z["source"])), u, float(z["dps"]), false, str(z["id"]), 1.0)
+					_deal_damage(unit(str(z["source"])), u, float(z["dps"]), false, str(z["id"]), 1.0, true)
 		if int(z["ticks_left"]) <= 0:
 			zones.erase(z)
 
@@ -260,9 +260,9 @@ func _tick_effects(u: SimUnit) -> void:
 		e.ticks_left -= 1
 		if e.ticks_left >= 0 and e.ticks_left % TICKS_PER_SECOND == 0:
 			if e.kind == SimEffect.Kind.DOT:
-				_deal_damage(unit(e.source_id), u, e.amount, false, e.id, 1.0)
+				_deal_damage(unit(e.source_id), u, e.amount, false, e.id, 1.0, true)
 			elif e.kind == SimEffect.Kind.HOT:
-				_heal(unit(e.source_id), u, e.amount, e.id)
+				_heal(unit(e.source_id), u, e.amount, e.id, true)
 		if e.ticks_left <= 0:
 			ended.append(e)
 	for e in ended:
@@ -1034,7 +1034,9 @@ func _area(center: SimUnit, radius: float, team: SimUnit.Team) -> Array[SimUnit]
 	return hit
 
 
-func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability_id: String, threat_multiplier: float) -> void:
+## periodic: a tick of damage over time or burning ground, flagged on the
+## event so the view doesn't draw every tick as a fresh hit.
+func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability_id: String, threat_multiplier: float, periodic := false) -> void:
 	if not dst.is_alive():
 		return
 	if src != null:
@@ -1063,7 +1065,10 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 		return
 	dst.health -= amount
 	var source_id := src.id if src != null else ""
-	_emit("damage", {"source": source_id, "target": dst.id, "ability": ability_id, "amount": amount, "crit": crit})
+	var hit := {"source": source_id, "target": dst.id, "ability": ability_id, "amount": amount, "crit": crit}
+	if periodic:
+		hit["periodic"] = true
+	_emit("damage", hit)
 	if src != null and src.team == SimUnit.Team.AGENTS and dst.team == SimUnit.Team.ENEMIES:
 		_add_threat(dst, src, amount * threat_multiplier * src.threat_multiplier)
 	if src != null and src.resource_kind == SimUnit.ResourceKind.ADRENALINE:
@@ -1093,14 +1098,17 @@ func _deal_damage(src: SimUnit, dst: SimUnit, amount: float, crit: bool, ability
 		_emit("downed" if dst.team == SimUnit.Team.AGENTS else "defeated", {"target": dst.id, "source": source_id})
 
 
-func _heal(src: SimUnit, target: SimUnit, amount: float, ability_id: String) -> void:
+func _heal(src: SimUnit, target: SimUnit, amount: float, ability_id: String, periodic := false) -> void:
 	if not target.is_alive():
 		return
 	var healed := minf(amount * target.healing_taken_multiplier(), target.max_health - target.health)
 	var before := target.health
 	target.health += healed
 	var source_id := src.id if src != null else ""
-	_emit("heal", {"source": source_id, "target": target.id, "ability": ability_id, "amount": healed, "before": before})
+	var heal := {"source": source_id, "target": target.id, "ability": ability_id, "amount": healed, "before": before}
+	if periodic:
+		heal["periodic"] = true
+	_emit("heal", heal)
 	if src != null:
 		_add_heal_threat(src, healed)
 

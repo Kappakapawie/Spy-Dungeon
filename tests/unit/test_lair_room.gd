@@ -200,3 +200,15 @@ func test_the_creators_drawings_go_in_a_folder_named_after_the_character() -> vo
 	assert_eq(LairRoom.art_folder(u), "casino_heavy")
 	u.display_name = "The Dancer"
 	assert_eq(LairRoom.art_folder(u), "dancer")
+
+
+func test_burning_ground_is_an_inked_disc_on_the_floor() -> void:
+	var r := _fight_room()
+	var room: LairRoom = r[0]
+	var enc: Encounter = r[1]
+	enc.zones.append({"id": "fire", "position": Vector2(3, 4), "radius": 4.0, "dps": 10.0, "ticks_left": 50, "harms": []})
+	room.sync(enc, {}, {}, "")
+	var zone := room.zone(0)
+	assert_true(zone.visible)
+	assert_almost_eq(zone.position, LairRoom.floor_point(Vector2(3, 4), 0.03), Vector3.ONE * 0.001)
+	assert_almost_eq((zone.get_node("Rim").mesh as CylinderMesh).top_radius, 4.25, 0.001, "an ink rim around it")
