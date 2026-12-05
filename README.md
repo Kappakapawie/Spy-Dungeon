@@ -19,7 +19,7 @@ planned.
   happen often and each one feels stronger than the last.
 
 **Indirect control.** You never steer your agent. You decide gear, behaviour,
-talents and skills, then you watch the mission from a top-down, MOBA-style view.
+talents and skills, then you watch the mission in a 2.5D villain's lair, Evil Genius-style.
 At set moments the game presents choices in those categories. You only make
 choices for your own agent.
 
