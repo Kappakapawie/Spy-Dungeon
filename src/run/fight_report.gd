@@ -20,7 +20,7 @@ static func summarize(enc: Encounter, player_id: String) -> Dictionary:
 		owners[str(e["target"])] = str(e["source"])
 	for u in enc.units:
 		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
-			agents[u.id] = {"name": u.display_name, "damage": 0.0, "healing": 0.0, "taken": 0.0,
+			agents[u.id] = {"name": u.display_name, "class": u.class_id, "damage": 0.0, "healing": 0.0, "taken": 0.0,
 				"interrupts": 0, "dispels": 0, "downed": false}
 	for e in enc.events:
 		var src := str(owners.get(str(e.get("source", "")), e.get("source", "")))
@@ -43,7 +43,87 @@ static func summarize(enc: Encounter, player_id: String) -> Dictionary:
 			"downed":
 				if agents.has(dst):
 					agents[dst]["downed"] = true
-	return {"agents": agents, "key_moments": key_moments(enc, player_id), "seconds": enc.time()}
+	return {"agents": agents, "key_moments": key_moments(enc, player_id), "seconds": enc.time(),
+		"best_moments": best_moments(enc)}
+
+
+## Each agent's best moment (spec 003, ticket 09), so support gets credit too:
+## {agent id: {kind, text, tick}}. Kinds, best first: a signature kill, a combo
+## (payoff) or the setup for one, a save, an interrupt, crowd control, a
+## signature hit, else the agent's biggest hit or heal.
+static func best_moments(enc: Encounter) -> Dictionary:
+	var owners := {}
+	for e in enc.events_of_type("summoned"):
+		owners[str(e["target"])] = str(e["source"])
+	var agents := {}
+	var signatures := {}
+	for u in enc.units:
+		if u.team == SimUnit.Team.AGENTS and not u.is_pet:
+			agents[u.id] = true
+			var skills: Dictionary = ClassKits.kit(u.class_id).get("skills", {}) if u.class_id != "" else {}
+			signatures[u.id] = skills.keys().filter(func(id): return bool(skills[id].get("signature", false)))
+	var best := {}
+	var kills := {}
+	for e in enc.events_of_type("defeated"):
+		kills[str(e["target"])] = int(e["tick"])
+	var killed := func(target: String, tick: int) -> bool:
+		return kills.has(target) and absi(int(kills[target]) - tick) <= CinematicDirector.SAME_MOMENT_TICKS
+	for e in enc.events:
+		var src := str(owners.get(str(e.get("source", "")), e.get("source", "")))
+		var dst := str(e.get("target", ""))
+		var tick := int(e["tick"])
+		var ability := _ability_name(enc, str(e.get("source", "")), str(e.get("ability", "")))
+		match str(e["type"]):
+			"combo":
+				var setup := str(e.get("setup", src))
+				var opening := Openings.name_of(str(e["opening"])) if Openings.exists(str(e["opening"])) else str(e["opening"])
+				var kill: bool = killed.call(dst, tick)
+				var tail := ", and it was a kill" if kill else ""
+				_credit(best, agents, src, "combo", 60 + (10 if kill else 0), tick,
+					"Cashed in %s on %s with %s%s." % [opening, _name(enc, dst), ability, tail])
+				if setup != src:
+					_credit(best, agents, setup, "setup", 58 + (10 if kill else 0), tick,
+						"Left %s on %s for %s's %s%s." % [opening, _name(enc, dst), _name(enc, src), ability, tail])
+			"damage":
+				if agents.has(src) and not agents.has(dst):
+					if (signatures.get(src, []) as Array).has(str(e.get("ability", ""))):
+						var kill: bool = killed.call(dst, tick)
+						_credit(best, agents, src, "signature", 75 if kill else 30, tick,
+							"%s hit %s for %d%s." % [ability, _name(enc, dst), roundi(float(e["amount"])), ", a kill" if kill else ""])
+					else:
+						_credit(best, agents, src, "hit", 1.0 + float(e["amount"]) / 100000.0, tick,
+							"Hit %s for %d with %s." % [_name(enc, dst), roundi(float(e["amount"])), ability])
+			"heal":
+				var target := enc.unit(dst)
+				if agents.has(src) and target != null and float(e["amount"]) > 0.0:
+					var before := float(e.get("before", target.max_health)) / maxf(target.max_health, 1.0)
+					if before < SAVE_BELOW and src != dst:
+						_credit(best, agents, src, "save", 50 + (1.0 - before) * 5.0, tick,
+							"Saved %s at %d%% health with %s." % [_name(enc, dst), roundi(before * 100.0), ability])
+					else:
+						_credit(best, agents, src, "heal", 1.0 + float(e["amount"]) / 100000.0, tick,
+							"Healed %s for %d with %s." % [_name(enc, dst), roundi(float(e["amount"])), ability])
+			"effect_applied":
+				if agents.has(src) and bool(e.get("absorb", false)) and agents.has(dst) and src != dst and float(e.get("health", 1.0)) < SAVE_BELOW:
+					_credit(best, agents, src, "save", 50 + (1.0 - float(e.get("health", 1.0))) * 5.0, tick,
+						"Shielded %s at %d%% health with %s." % [_name(enc, dst), roundi(float(e["health"]) * 100.0), str(e.get("name", ""))])
+				elif agents.has(src) and bool(e.get("disables", false)) and not agents.has(dst) and not Openings.exists(str(e.get("effect", ""))):
+					_credit(best, agents, src, "control", 35, tick, "Locked down %s with %s." % [_name(enc, dst), str(e.get("name", ""))])
+			"interrupted":
+				if agents.has(src):
+					_credit(best, agents, src, "interrupt", 40, tick,
+						"Stopped %s's %s." % [_name(enc, dst), _ability_name(enc, dst, str(e.get("ability", "")))])
+	for id in best:
+		best[id].erase("score")
+	return best
+
+
+static func _credit(best: Dictionary, agents: Dictionary, id: String, kind: String, score: float, tick: int, text: String) -> void:
+	if not agents.has(id):
+		return
+	if best.has(id) and float(best[id]["score"]) >= score:
+		return
+	best[id] = {"kind": kind, "score": score, "tick": tick, "text": text}
 
 
 ## Up to three moments, most important first, each one sentence.

@@ -21,8 +21,8 @@ func _runs() -> Dictionary:
 			_report["runs"], _report["average_minutes"], _report["longest_minutes"], _report["average_operation"],
 			_report["wins"], 100.0 * float(_report["win_rate"]), _report["deaths_by_operation"],
 			_report["early_losses"], _report["trash_watch_seconds"]])
-		gut.p("PIECES %.2f combos a fight; cinematic share %s" % [_report["combos_per_fight"],
-			"not measured until ticket 09" if float(_report["cinematic_share"]) < 0.0 else "%.0f%%" % (100.0 * float(_report["cinematic_share"]))])
+		gut.p("PIECES %.2f combos a fight; %.2f cinematic beats a fight, %.1f%% of watching time" % [_report["combos_per_fight"],
+			_report["beats_per_fight"], 100.0 * float(_report["cinematic_share"])])
 		for line in BalanceHarness.report_lines(_report["pieces"]):
 			gut.p("PIECE " + str(line))
 	return _report

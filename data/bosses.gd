@@ -21,7 +21,10 @@ const DROPS_PER_KILL := 2
 ## 1.77 became 1.77 x 1.3 / 1.15 = 2.0. The Syndicate's head meets Heat 2.
 ## Ticket 003/08 (Heat damage 80% a level) made the Traitor's Poisoned Toast
 ## drag his fight to 98 s as agents went down, so 2.35 became 2.05 (55 s).
-const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.05, "ace_of_spies": 2.7, "phantom_network": 2.0,
+## Ticket 003/09's cinematic beats slow fights down for 1-2 s at a time and
+## pushed Ace of Spies' fight to 93.5 s of watching (0/4 won), so 2.7 became
+## 2.3: 85.7 s, 1/4 won.
+const BOSS_HEALTH := {"dancer": 3.2, "gentleman_traitor": 2.05, "ace_of_spies": 2.3, "phantom_network": 2.0,
 	"syndicate_head": 2.3}
 ## Boss damage multiplier. A fight four times longer has to be sustainable:
 ## steady boss damage must stay under what the healer can keep up with, so the

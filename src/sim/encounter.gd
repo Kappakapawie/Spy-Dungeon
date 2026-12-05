@@ -287,7 +287,9 @@ func _apply_effect(target: SimUnit, effect: SimEffect) -> void:
 		target.casting = null
 		target.cast_target = null
 	_emit("effect_applied", {"source": effect.source_id, "target": target.id, "effect": effect.id,
-		"name": effect.display_name, "harmful": effect.harmful, "stacks": effect.stacks})
+		"name": effect.display_name, "harmful": effect.harmful, "stacks": effect.stacks,
+		"absorb": effect.kind == SimEffect.Kind.ABSORB, "disables": effect.disables(),
+		"health": target.health / maxf(target.max_health, 1.0)})
 
 
 func _remove_effect(u: SimUnit, effect: SimEffect) -> void:

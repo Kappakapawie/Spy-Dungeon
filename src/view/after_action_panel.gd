@@ -8,6 +8,8 @@ signal finished
 const ACCENT := Color("ffd23f")
 const GOOD := Color("7fd17f")
 const BAD := Color("ff6b5b")
+## Best-moment portraits are the briefing's comic panel at this size.
+const PORTRAIT_SCALE := 0.36
 
 var report: Dictionary
 var player_id: String
@@ -38,6 +40,15 @@ func _ready() -> void:
 		column.add_child(_label("A clean fight: nothing went wrong.", 18, Color.WHITE))
 	for m in moments:
 		column.add_child(_label("•  " + str(m), 18, Color.WHITE))
+
+	var best: Dictionary = summary.get("best_moments", {})
+	if not best.is_empty():
+		column.add_child(_label("Best moments", 22, ACCENT))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 18)
+		for id in best:
+			row.add_child(_best_moment_card(str(id), best[id], summary["agents"].get(id, {})))
+		column.add_child(row)
 
 	column.add_child(_label("Agents", 22, ACCENT))
 	var grid := GridContainer.new()
@@ -88,6 +99,23 @@ func _ready() -> void:
 	done.custom_minimum_size = Vector2(220, 46)
 	done.pressed.connect(func() -> void: finished.emit())
 	column.add_child(done)
+
+
+## A small comic panel of the agent and their best moment in words.
+func _best_moment_card(id: String, moment: Dictionary, agent: Dictionary) -> Control:
+	var card := VBoxContainer.new()
+	card.custom_minimum_size = Vector2(240, 0)
+	var frame := Control.new()
+	frame.custom_minimum_size = (ComicPortrait.PANEL_SIZE + Vector2(12, 12)) * PORTRAIT_SCALE
+	var portrait := ComicPortrait.new(str(agent.get("class", "")), str(agent.get("name", id)), ACCENT if id == player_id else Color.WHITE)
+	portrait.scale = Vector2(PORTRAIT_SCALE, PORTRAIT_SCALE)
+	frame.add_child(portrait)
+	card.add_child(frame)
+	var text := _label(str(moment["text"]), 16, ACCENT if id == player_id else Color.WHITE, false)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(240, 0)
+	card.add_child(text)
+	return card
 
 
 func _label(text: String, font_size: int, color: Color, wrap: bool = true) -> Label:

@@ -32,6 +32,12 @@ const MAX_CAPTIONS_PER_UNIT := 2
 const HOLD_COOLDOWN := 1.2
 ## How far the colours split on a big hit, and how fast that settles.
 const MISREGISTER_KICK := 5.0
+## Beats: letterbox bars ease in and out over this long, the accent flash
+## lasts this long, the camera pushes in this much on the target.
+const BEAT_EASE := 0.2
+const BEAT_FLASH_SECONDS := 0.18
+const BEAT_PUSH := 1.4
+const LETTERBOX := 70.0
 const MISREGISTER_DECAY := 14.0
 
 const INK := Color("0b0b0e")
@@ -90,6 +96,13 @@ var _hold := 0.0
 var _hold_priority := 0
 var _hold_cooldown := 0.0
 var _misregister := 0.0
+## Cinematic beats (spec 003, ticket 09): the director picks them, the view
+## slows the fight, draws letterbox bars, pushes in and shows the agents.
+var _director: CinematicDirector
+var _beat: Dictionary = {}
+var _beat_left := 0.0
+var _beat_flash := 0.0
+var _letterbox := 0.0
 @onready var _ink: ColorRect = $ComicInk
 @onready var _overlay: Control = $Overlay
 
@@ -127,6 +140,11 @@ func held_seconds() -> float:
 	return _hold
 
 
+## The beat playing now, or {}.
+func cinematic_beat() -> Dictionary:
+	return _beat if _beat_left > 0.0 else {}
+
+
 func has_caption(text: String) -> bool:
 	for c in _captions:
 		if str(c["text"]) == text:
@@ -149,6 +167,11 @@ func start_fight() -> void:
 	_hold = 0.0
 	_hold_priority = 0
 	_hold_cooldown = 0.0
+	_director = CinematicDirector.from_encounter(encounter)
+	_beat = {}
+	_beat_left = 0.0
+	_beat_flash = 0.0
+	_letterbox = 0.0
 	_log.clear()
 	_banner.visible = false
 	_restart.visible = false
@@ -185,13 +208,17 @@ func _parse_args() -> void:
 
 func _process(delta: float) -> void:
 	_hold_cooldown = maxf(0.0, _hold_cooldown - delta)
+	_beat_left = maxf(0.0, _beat_left - delta)
+	_beat_flash = maxf(0.0, _beat_flash - delta)
+	_letterbox = move_toward(_letterbox, 1.0 if _beat_left > 0.0 else 0.0, delta / BEAT_EASE)
 	if _hold > 0.0:
 		# A held frame: the fight waits a beat so the moment lands.
 		_hold = maxf(0.0, _hold - delta)
 		if _hold == 0.0:
 			_hold_priority = 0
 	elif encounter.outcome == Encounter.Outcome.ONGOING and speed > 0.0:
-		_accumulator += delta * speed
+		# A beat plays the fight in slow motion.
+		_accumulator += delta * speed * (CinematicDirector.SLOW if _beat_left > 0.0 else 1.0)
 		while _accumulator >= Encounter.TICK and encounter.outcome == Encounter.Outcome.ONGOING and _hold == 0.0:
 			_snapshot_positions()
 			encounter.step()
@@ -249,8 +276,12 @@ func _consume_events() -> void:
 				_log.push_color(FightLog.color(e, encounter, player_id))
 				_log.add_text(text + "\n")
 				_log.pop()
+		var beat := _director.feed(e)
+		if not beat.is_empty():
+			_start_beat(beat)
 		var moment := KeyMoments.classify(e, encounter)
-		if not moment.is_empty():
+		# A beat replaces the caption and held frame for its moment.
+		if not moment.is_empty() and _beat_left <= 0.0:
 			_add_caption(str(moment["text"]), str(e["target"]), true)
 			_hold_on(moment)
 		match str(e["type"]):
@@ -281,6 +312,19 @@ func _consume_events() -> void:
 				_show_banner("OUT OF TIME")
 				if run_mode:
 					_finish_run_fight()
+
+
+## Starts a cinematic beat: no text, the moment's captions and hold give way.
+func _start_beat(beat: Dictionary) -> void:
+	_beat = beat
+	_beat_left = float(beat["seconds"])
+	_beat_flash = BEAT_FLASH_SECONDS
+	_hold = 0.0
+	_hold_priority = 0
+	for i in range(_captions.size() - 1, -1, -1):
+		if bool(_captions[i]["big"]) and float(_captions[i]["age"]) < BEAT_EASE:
+			_captions.remove_at(i)
+	_misregister = MISREGISTER_KICK
 
 
 ## Holds the frame for a key moment, unless one was held a moment ago (big
@@ -366,9 +410,15 @@ func _update_camera(delta: float, snap: bool) -> void:
 		bounds = bounds.expand(p)
 	bounds = bounds.grow_individual(8.0, 7.0, 8.0, 7.0)
 	var zoom := clampf(minf(VIEW_AREA.size.x / bounds.size.x, VIEW_AREA.size.y / bounds.size.y), MIN_ZOOM, MAX_ZOOM)
-	var weight := 1.0 if snap else clampf(delta * CAMERA_SMOOTHING, 0.0, 1.0)
+	var center := bounds.get_center()
+	var target := encounter.unit(str(_beat.get("target", ""))) if _beat_left > 0.0 else null
+	if target != null:
+		# Push in on the beat's target.
+		zoom = minf(zoom * BEAT_PUSH, MAX_ZOOM * BEAT_PUSH)
+		center = center.lerp(target.position, 0.6)
+	var weight := 1.0 if snap else clampf(delta * CAMERA_SMOOTHING * (2.0 if _beat_left > 0.0 else 1.0), 0.0, 1.0)
 	_zoom = lerpf(_zoom, zoom, weight)
-	_camera_center = _camera_center.lerp(bounds.get_center(), weight)
+	_camera_center = _camera_center.lerp(center, weight)
 
 
 # --- Drawing -----------------------------------------------------------------
@@ -402,13 +452,68 @@ func _draw_overlay() -> void:
 	for u in encounter.units:
 		_draw_unit_labels(u)
 	var stacked: Dictionary = {}
-	for c in _captions:
+	# No text over a cinematic beat.
+	for c in (_captions if _letterbox <= 0.0 else []):
 		var unit_id := str(c["unit"])
 		var level := int(stacked.get(unit_id, 0))
 		stacked[unit_id] = level + 1
 		_draw_caption(c, level)
 	_draw_team_frames()
 	_draw_clock()
+	_draw_beat()
+
+
+## The beat's look: an accent flash, letterbox bars and a comic panel with the
+## agents involved (for a combo, the setup on the left and the payoff on the
+## right). No text.
+func _draw_beat() -> void:
+	var accent := map_art.color_for("agent")
+	if _beat_flash > 0.0:
+		_overlay.draw_rect(Rect2(Vector2.ZERO, size), Color(accent, 0.35 * _beat_flash / BEAT_FLASH_SECONDS))
+	if _letterbox <= 0.0:
+		return
+	var bar := LETTERBOX * ease(_letterbox, 0.5)
+	_overlay.draw_rect(Rect2(0, 0, size.x, bar), INK)
+	_overlay.draw_rect(Rect2(0, size.y - bar, size.x, bar), INK)
+	if _beat_left <= 0.0:
+		return
+	var agents: Array = (_beat.get("agents", []) as Array).duplicate()
+	if str(_beat.get("kind", "")) == "combo_kill":
+		agents.reverse()
+	var cell := 170.0
+	var panel := Rect2(size.x - 60.0 - cell * agents.size() - 20.0 * (agents.size() - 1), bar + 20.0,
+		cell * agents.size() + 20.0 * (agents.size() - 1), cell)
+	for i in agents.size():
+		var u := encounter.unit(str(agents[i]))
+		var box := Rect2(panel.position + Vector2(i * (cell + 20.0), 0.0), Vector2(cell, cell))
+		_overlay.draw_rect(Rect2(box.position + Vector2(6, 6), box.size), INK)
+		_overlay.draw_rect(box, PAPER)
+		for dot_y in range(int(box.position.y) + 8, int(box.end.y), 14):
+			for dot_x in range(int(box.position.x) + 8, int(box.end.x), 14):
+				_overlay.draw_circle(Vector2(dot_x, dot_y), 2.5, Color(accent, 0.35))
+		if u != null:
+			var look := _look_for(u)
+			var outline := look.outline(cell * 0.32)
+			var c := box.get_center() + Vector2(0, 6)
+			var ink := PackedVector2Array()
+			var body := PackedVector2Array()
+			for point in outline:
+				ink.append(c + point * 1.12)
+				body.append(c + point)
+			var shine := PackedVector2Array()
+			for point in outline:
+				shine.append(c + point * 0.55 + Vector2(-cell * 0.07, -cell * 0.08))
+			_overlay.draw_colored_polygon(ink, INK)
+			_overlay.draw_colored_polygon(body, accent)
+			_overlay.draw_colored_polygon(shine, Color(accent.lightened(0.4), 0.6))
+			if look.glyph != "":
+				var gw := _font.get_string_size(look.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+				_overlay.draw_string(_font, c + Vector2(-gw / 2.0, 13.0), look.glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, INK)
+		_overlay.draw_rect(box, INK, false, 5.0)
+		if i > 0:
+			# An ink arrow: the first agent hands off to the second.
+			var tip := Vector2(box.position.x - 2.0, box.get_center().y)
+			_overlay.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-18, -14), tip + Vector2(-18, 14)]), INK)
 
 
 func _draw_room() -> void:

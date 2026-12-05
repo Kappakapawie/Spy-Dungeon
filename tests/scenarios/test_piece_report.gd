@@ -63,4 +63,4 @@ func test_a_real_run_reports_pieces_combos_and_the_cinematic_slot() -> void:
 		total += float(skills[id]["damage_share"])
 	assert_almost_eq(total, 1.0, 0.001)
 	assert_true(r.has("combos_per_fight"))
-	assert_true(r.has("cinematic_share"), "filled once ticket 09's director exists")
+	assert_between(float(r["cinematic_share"]), 0.0, 0.5, "watching time in beats")

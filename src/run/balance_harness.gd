@@ -27,6 +27,9 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 	# The operation of the first agent lost for good (the player or a teammate).
 	var first_loss := 0
 	var combos := 0
+	var beat_seconds := 0.0
+	var beat_extra := 0.0
+	var beats := 0
 	# Per agent id: {class, tricks, behaviours, damage {ability: amount}, heal {ability: amount}}.
 	var agents := {}
 	while run.phase != RunState.Phase.DEAD and run.phase != RunState.Phase.WON and fights < max_fights:
@@ -43,7 +46,12 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		var enc := Encounter.new(setup, run.fight_seed())
 		enc.run(300.0)
 		_tally_pieces(agents, setup, enc)
-		var watched := enc.time() / WATCH_SPEED
+		# Watching time includes the cinematic beats, which slow the fight.
+		var watch := watch_fight(enc)
+		var watched := float(watch["real_seconds"])
+		beat_seconds += float(watch["beat_seconds"])
+		beat_extra += watched - enc.time() / WATCH_SPEED
+		beats += int(watch["beats"])
 		if elite:
 			elite_seconds += watched
 			elite_fights += 1
@@ -60,7 +68,7 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 			first_loss = op_before
 		fights += 1
 		Autopilot.choose(run.player, run.team_classes())
-	var real_minutes := (run.game_seconds / WATCH_SPEED + fights * SCREEN_SECONDS_PER_FIGHT
+	var real_minutes := (run.game_seconds / WATCH_SPEED + beat_extra + fights * SCREEN_SECONDS_PER_FIGHT
 		+ (run.missions_won + 1) * SCREEN_SECONDS_PER_MISSION) / 60.0
 	var boss_average := {}
 	for id in boss_seconds:
@@ -75,8 +83,20 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		"level": run.player.level, "game_seconds": run.game_seconds, "real_minutes": real_minutes,
 		"where": str(run.death.get("where", "")), "legacy_points": run.legacy_points(),
 		"first_loss_operation": first_loss, "combos": combos, "teammates_lost": run.fallen_teammates.size(),
-		"agents": agents,
+		"agents": agents, "beat_seconds": beat_seconds, "beats": beats,
+		"watch_seconds": run.game_seconds / WATCH_SPEED + beat_extra,
 	}
+
+
+## One fight's watching time at the default speed with its cinematic beats:
+## {real_seconds, beat_seconds, share, beats}.
+static func watch_fight(enc: Encounter) -> Dictionary:
+	var director := CinematicDirector.from_encounter(enc)
+	for e in enc.events:
+		director.feed(e)
+	var watch := CinematicDirector.watch(director.beats, enc.time(), WATCH_SPEED)
+	watch["beats"] = director.beats.size()
+	return watch
 
 
 ## Adds one fight's agents and their damage and healing by ability to the tally.
@@ -128,7 +148,7 @@ static func boss_fight(boss_id: String, run_seed: int, class_id: String = "infil
 	run.fight_index = boss_slot
 	var enc := Encounter.new(run.next_fight_setup(), run.fight_seed())
 	enc.run(400.0)
-	return {"seconds": enc.time() / WATCH_SPEED, "won": enc.outcome == Encounter.Outcome.VICTORY,
+	return {"seconds": float(watch_fight(enc)["real_seconds"]), "won": enc.outcome == Encounter.Outcome.VICTORY,
 		"downs": enc.events_of_type("downed").size(), "level": run.player.level}
 
 
@@ -154,6 +174,9 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 	var deaths := {}
 	var lines: Array = []
 	var piece_runs: Array = []
+	var beat_seconds := 0.0
+	var watch_seconds := 0.0
+	var beats := 0
 	var combos := 0
 	var fights := 0
 	for build in builds:
@@ -161,6 +184,9 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 			var r := simulate_run(str(build[0]), str(build[1]), int(s), max_fights)
 			runs += 1
 			piece_runs.append({"won": bool(r["won"]), "agents": r["agents"]})
+			beat_seconds += float(r["beat_seconds"])
+			watch_seconds += float(r["watch_seconds"])
+			beats += int(r["beats"])
 			combos += int(r["combos"])
 			fights += int(r["fights"])
 			trash_seconds += float(r["trash_watch_seconds"]) * int(r["trash_fights"])
@@ -184,9 +210,8 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 		"wins": wins, "win_rate": float(wins) / maxi(runs, 1), "deaths_by_operation": deaths,
 		"early_losses": early, "average_operation": float(operations) / maxi(runs, 1), "lines": lines,
 		"combos_per_fight": float(combos) / maxi(fights, 1), "pieces": piece_report(piece_runs),
-		# The share of watching time in cinematic beats: -1 until ticket 09's
-		# director exists to say which moments become beats.
-		"cinematic_share": -1.0}
+		# The share of watching time spent in cinematic beats (ticket 09).
+		"cinematic_share": beat_seconds / maxf(watch_seconds, 0.001), "beats_per_fight": float(beats) / maxi(fights, 1)}
 
 
 ## A piece is flagged when it shows up in at least this many runs and...
