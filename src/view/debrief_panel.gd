@@ -33,6 +33,10 @@ func _ready() -> void:
 	column.add_child(_heading("Debrief: loot"))
 	_loot_box = VBoxContainer.new()
 	column.add_child(_loot_box)
+	# The skill bar (spec 005): what the rules below can use.
+	var bar := SkillBar.new(progress, true)
+	bar.changed.connect(refresh)
+	column.add_child(bar)
 	column.add_child(_heading("Behaviour rules: checked top to bottom, the first that fits fires"))
 	_supplies = Label.new()
 	_supplies.add_theme_font_size_override("font_size", 18)

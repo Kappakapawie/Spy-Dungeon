@@ -170,6 +170,24 @@ func set_slotted(skill_id: String, on: bool) -> bool:
 	return true
 
 
+## Puts a known skill in a place on the bar (spec 005): on a full bar it
+## replaces the skill there; with room it goes in there and the rest move up;
+## a skill already slotted moves there. Index past the end means last.
+func slot_at(skill_id: String, index: int) -> bool:
+	if not known_skills().has(skill_id):
+		return false
+	index = clampi(index, 0, slotted.size())
+	if slotted.has(skill_id):
+		slotted.erase(skill_id)
+		slotted.insert(mini(index, slotted.size()), skill_id)
+		return true
+	if slotted.size() >= AgentBuilder.MAX_SLOTTED:
+		slotted[mini(index, slotted.size() - 1)] = skill_id
+		return true
+	slotted.insert(index, skill_id)
+	return true
+
+
 # --- Gear --------------------------------------------------------------------
 
 func pick_up(item: Dictionary) -> void:

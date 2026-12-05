@@ -2,7 +2,7 @@ class_name LevelUpPanel
 extends PanelContainer
 ## Shown between fights when the player's agent has choices to make: spend
 ## talent points in the three trees, pick one of two new skills, and choose
-## which (at most six) skills are slotted.
+## which (at most six) skills are on the skill bar.
 
 signal finished
 
@@ -15,7 +15,7 @@ var progress: AgentProgress
 var _title: Label
 var _trees_row: HBoxContainer
 var _offer_box: VBoxContainer
-var _slots_box: HFlowContainer
+var _skill_bar: SkillBar
 var _continue: Button
 
 
@@ -38,11 +38,10 @@ func _ready() -> void:
 	column.add_child(_trees_row)
 	_offer_box = VBoxContainer.new()
 	column.add_child(_offer_box)
-	var slots_label := Label.new()
-	slots_label.text = "Slotted skills (up to %d): click to slot or unslot" % AgentBuilder.MAX_SLOTTED
-	column.add_child(slots_label)
-	_slots_box = HFlowContainer.new()
-	column.add_child(_slots_box)
+	# The skill bar (spec 005): drag known skills on and off.
+	_skill_bar = SkillBar.new(progress, true)
+	_skill_bar.changed.connect(refresh)
+	column.add_child(_skill_bar)
 	_continue = Button.new()
 	_continue.text = "Continue"
 	_continue.custom_minimum_size = Vector2(200, 44)
@@ -57,7 +56,7 @@ func refresh() -> void:
 		str(kit.get("name", "")), progress.level, progress.talent_points, "" if progress.talent_points == 1 else "s"]
 	_rebuild_trees(kit)
 	_rebuild_offer(kit)
-	_rebuild_slots(kit)
+	_skill_bar.queue_redraw()
 	_continue.disabled = progress.has_pending_choices()
 	_continue.text = "Continue" if not _continue.disabled else "Make your choices to continue"
 
@@ -114,21 +113,6 @@ func _rebuild_offer(kit: Dictionary) -> void:
 	_offer_box.add_child(row)
 
 
-func _rebuild_slots(kit: Dictionary) -> void:
-	for child in _slots_box.get_children():
-		child.queue_free()
-	for skill_id in progress.known_skills():
-		var skill: Dictionary = kit["skills"][skill_id]
-		var b := Button.new()
-		b.toggle_mode = true
-		b.button_pressed = progress.slotted.has(skill_id)
-		b.text = str(skill.get("name", skill_id))
-		b.tooltip_text = str(skill.get("description", ""))
-		b.custom_minimum_size = Vector2(180, 40)
-		b.toggled.connect(_on_slot.bind(skill_id))
-		_slots_box.add_child(b)
-
-
 func _on_talent(talent_id: String) -> void:
 	progress.take_talent(talent_id)
 	refresh()
@@ -136,9 +120,4 @@ func _on_talent(talent_id: String) -> void:
 
 func _on_skill(skill_id: String) -> void:
 	progress.choose_skill(skill_id)
-	refresh()
-
-
-func _on_slot(on: bool, skill_id: String) -> void:
-	progress.set_slotted(skill_id, on)
 	refresh()

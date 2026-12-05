@@ -92,7 +92,7 @@ var _previous_positions: Dictionary = {}
 var _event_cursor := 0
 var _captions: Array[Dictionary] = []  # {text, unit, age, big}
 var _flashes: Dictionary = {}  # unit id -> seconds left
-var _captioned_always_rules: Dictionary = {}
+var _skill_bar: SkillBar
 var _font: Font
 var _hold := 0.0
 var _hold_priority := 0
@@ -155,6 +155,11 @@ func held_seconds() -> float:
 	return _hold
 
 
+## The player's action bar in the fight.
+func skill_bar() -> SkillBar:
+	return _skill_bar
+
+
 ## The beat playing now, or {}.
 func cinematic_beat() -> Dictionary:
 	return _beat if _beat_left > 0.0 else {}
@@ -178,11 +183,18 @@ func start_fight() -> void:
 	_event_cursor = 0
 	_captions.clear()
 	_flashes.clear()
-	_captioned_always_rules.clear()
 	_hold = 0.0
 	_hold_priority = 0
 	_hold_cooldown = 0.0
 	_director = CinematicDirector.from_encounter(encounter)
+	# The player's action bar sits at the bottom of the screen (spec 005).
+	if _skill_bar != null:
+		_skill_bar.queue_free()
+	_skill_bar = SkillBar.new(progress, false)
+	_skill_bar.watch(encounter.unit(player_id))
+	_skill_bar.position = Vector2((1920.0 - _skill_bar.size.x) * 0.5, 1080.0 - _skill_bar.size.y - 14.0)
+	add_child(_skill_bar)
+	move_child(_skill_bar, _log_panel.get_index())
 	_room.build(map_art)
 	_effects.clear()
 	_barks = Barks.new(rng_seed)
@@ -258,6 +270,9 @@ func _process(delta: float) -> void:
 			_accumulator -= Encounter.TICK
 			_consume_events()
 	_misregister = maxf(0.0, _misregister - delta * MISREGISTER_DECAY)
+	_skill_bar.advance(delta)
+	# A beat is cinema: the bar steps aside with the team frames.
+	_skill_bar.visible = _letterbox < 0.5
 	_ink.material.set_shader_parameter("misregister", _misregister)
 	for c in _captions:
 		c["age"] = float(c["age"]) + delta
@@ -353,11 +368,8 @@ func _consume_events() -> void:
 			if not moment.is_empty() and _beat_left <= 0.0:
 				_add_caption(str(moment["text"]), str(m["target"]), true)
 				_hold_on(moment)
+		_skill_bar.feed(e, player_id)
 		match str(e["type"]):
-			"rule_fired":
-				if str(e["source"]) == player_id and _should_caption_rule(int(e["rule"])):
-					var label := str(e.get("label", ""))
-					_add_caption("Rule %d: %s" % [int(e["rule"]) + 1, label], player_id, false)
 			"damage":
 				_flashes[str(e["target"])] = FLASH_SECONDS
 			"victory":
@@ -412,20 +424,6 @@ func _hold_on(moment: Dictionary) -> void:
 	_hold_priority = priority
 	_hold_cooldown = HOLD_COOLDOWN
 	_misregister = MISREGISTER_KICK * clampf(seconds / KeyMoments.DEATH_HOLD, 0.4, 1.0)
-
-
-## Conditional rules are the player's decisions, so they get a caption every
-## time. "Always" rules are the baseline rotation: captioned once only.
-func _should_caption_rule(index: int) -> bool:
-	var player := encounter.unit(player_id)
-	if player == null or index >= player.rules.size():
-		return false
-	if player.rules[index].condition != SimRule.Condition.ALWAYS:
-		return true
-	if _captioned_always_rules.has(index):
-		return false
-	_captioned_always_rules[index] = true
-	return true
 
 
 func _add_caption(text: String, unit_id: String, big: bool) -> void:
