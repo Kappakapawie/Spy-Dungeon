@@ -119,6 +119,8 @@ func learn_skill(skill_id: String) -> bool:
 	learned.append(skill_id)
 	for offer in skill_offers:
 		(offer as Array).erase(skill_id)
+	# An offer whose skills were all learned another way is no choice left.
+	skill_offers = skill_offers.filter(func(offer): return not (offer as Array).is_empty())
 	if slotted.size() < AgentBuilder.MAX_SLOTTED:
 		slotted.append(skill_id)
 	return true
