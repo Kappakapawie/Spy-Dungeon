@@ -1,4 +1,4 @@
-Status: in-progress
+Status: done
 Blocked by: None
 
 # 01: Tone and story bible for all three lairs
@@ -16,8 +16,9 @@ A story bible as game data, read by tests, briefs and later the view. For each l
 - [x] Every enemy name in the missions and every boss has a voice entry with at least three sample lines
 - [x] Data tests check both of the above
 - [x] The casino samples from the spec (Lucky Lady, roulette at 17, the cashier's cage, the Dancer's stage, the Heavy and the Pit Boss) are in
-- [ ] The creator has read the bible and signed off on the tone
+- [x] The creator has read the bible and signed off on the tone
 
 ## Comments
 
 - **Built (Claude, 2026-12-05):** `StoryBible` (data) holds the three lairs: the villain's plan and how it shows in the room, the history, henchmen jobs, five or six props each with stories that cross (the Pit Boss's "body in the vault" is the auditor who bent the cashier's cage), one reactive prop each (the Lucky Lady's jackpot, the Embassy's ice swan, the Mountain Base's furious wooden cuckoo), triggered by a fight-reading kill near it. Sixteen voices (every trash enemy, every boss, the Old Boys and the Admiral's Guard), each with a description and start, kill and death lines, no line shared. The readable copy is `docs/STORY_BIBLE.md`. 321 tests pass. Waiting for the creator's sign-off on the tone.
+- **Signed off** by the creator, 2026-12-05.
