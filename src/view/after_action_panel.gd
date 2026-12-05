@@ -83,7 +83,7 @@ func _ready() -> void:
 			notes.append("LEVEL UP!")
 		var loot: Array = report["loot"]
 		if not loot.is_empty():
-			notes.append("%d item%s found (sort them out at a Safehouse, the Fence or after the boss)" % [loot.size(), "" if loot.size() == 1 else "s"])
+			notes.append("%d item%s dropped (the team rolls on them when the node is cleared)" % [loot.size(), "" if loot.size() == 1 else "s"])
 		for id in report["revived"]:
 			notes.append("%s was revived while resting" % str(agents.get(id, {}).get("name", id)))
 		for fallen_name in report["fallen"]:

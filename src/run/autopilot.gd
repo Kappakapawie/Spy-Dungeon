@@ -152,6 +152,7 @@ static func _urgency(rule: Dictionary) -> float:
 ## Picks the next node on the map, enters it and handles what it offers.
 ## False if there is nothing to choose.
 static func travel(run: RunState) -> bool:
+	roll_drops(run)
 	if not run.reward_offers.is_empty():
 		run.take_reward(pick_reward(run.player, run.reward_offers, true, run.team_classes()))
 	var options := run.choices()
@@ -162,6 +163,16 @@ static func travel(run: RunState) -> bool:
 	if run.node_type() == "fence":
 		shop(run)
 	return true
+
+
+## Rolls on every waiting drop the way an AI teammate would (spec 005): need
+## an upgrade in the agent's stats, greed the rest. Returns how many rolled.
+static func roll_drops(run: RunState) -> int:
+	var rolled := 0
+	while not run.drops.is_empty():
+		run.roll_drop(0, Loot.choice_for(run.player, run.drops[0]))
+		rolled += 1
+	return rolled
 
 
 static func pick_node(run: RunState, options: Array) -> String:

@@ -19,8 +19,16 @@ const PLAYER_ID := "player"
 const TRASH_XP := 100
 const BOSS_XP := 500
 ## Chance a defeated enemy drops an item. Lowered from 0.4 in ticket 002/03 so
-## gear mostly comes from reward choices rather than raining from every pack.
+## gear mostly comes from the end of a node rather than raining from every pack.
 const DROP_CHANCE := 0.15
+## Gear dropped for the team to roll on when a Mission or Elite is cleared
+## (spec 005, decision 0063). It replaces the gear the reward offers held:
+## before rolls the team took about 4.5 gear rewards a node (the player 0.74,
+## the four teammates 3.76, over 58 nodes of the guard-rail builds).
+const NODE_DROPS := 4
+const ELITE_NODE_DROPS := 5
+## Node drops are the best of this many rolls for someone on the team.
+const DROP_CANDIDATES := 3
 ## Elites give this much more experience per kill.
 const ELITE_XP := 1.5
 ## Credits for winning a fight (after Slay the Spire's 10-20 gold a fight,
@@ -72,6 +80,11 @@ var credits: int = 0
 var fence_stock: Array = []
 ## Rewards to pick from after a Mission or Elite; the map waits until one is taken.
 var reward_offers: Array = []
+## Gear waiting for the team to roll on (spec 005): fight drops pile up over a
+## node, then the node's own drops; the team rolls before the next choice.
+var drops: Array = []
+## Every roll so far this run, newest last: Loot.roll results.
+var roll_log: Array = []
 ## What the player's rules did over the current (or last) node's fights.
 var node_rules: Array = []
 var kills: int = 0
@@ -462,6 +475,7 @@ func resolve_fight(enc: Encounter) -> Dictionary:
 			_end_operation(report)
 		else:
 			phase = Phase.MAP
+			_drop_node_loot(was_elite)
 			_offer_rewards(was_elite)
 	report["notable"] = _is_notable(enc, report, was_boss or was_elite)
 	return report
@@ -698,6 +712,7 @@ func _apply_carried_state(unit: Dictionary) -> void:
 	unit["downed"] = bool(state["downed"])
 
 
+## A fight's drops: they go on the pile the team rolls on, not to the player.
 func _roll_loot(defeated: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = fight_seed()
@@ -705,15 +720,72 @@ func _roll_loot(defeated: int) -> Array:
 	var loot: Array = []
 	for i in defeated:
 		if rng.randf() < DROP_CHANCE:
-			loot.append(Items.generate(rng, item_level, "", "", player.class_id))
+			loot.append(Items.generate(rng, item_level, "", "", _trick_class(rng)))
 	if is_boss_fight():
 		loot.append_array(Bosses.drop(boss_id(), rng, item_level))
 	if node_type() == "elite":
 		# Elites always drop something better than standard.
-		loot.append(Items.generate(rng, item_level, "classified" if rng.randf() < 0.3 else "field", "", player.class_id))
-	for item in loot:
-		player.pick_up(item)
+		loot.append(Items.generate(rng, item_level, "classified" if rng.randf() < 0.3 else "field", "", _trick_class(rng)))
+	drops.append_array(loot)
 	return loot
+
+
+## The gear a cleared Mission or Elite drops for the team. Each piece is cut
+## for someone on the team in turn (the best of DROP_CANDIDATES rolls for that
+## agent's class, as reward gear was), so drops are as good as the rewards they
+## replace; the rolls still decide who gets it (decision 0065).
+func _drop_node_loot(elite: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(hash([rng_seed, operation, str(current_node().get("id", "")), "drops"]))
+	var item_level := player.level + heat
+	var classes := team_classes()
+	var first := rng.randi_range(0, classes.size() - 1)
+	for i in (ELITE_NODE_DROPS if elite else NODE_DROPS):
+		var for_class := str(classes[(first + i) % classes.size()])
+		var rarity := Rewards._roll(rng, Rewards.ELITE_RARITY_WEIGHTS) if elite else Rewards._roll(rng, Items.RARITY_WEIGHTS)
+		var best := {}
+		for c in DROP_CANDIDATES:
+			var item := Items.generate(rng, item_level, rarity, "", for_class)
+			if best.is_empty() or Items.score(item, for_class) > Items.score(best, for_class):
+				best = item
+		drops.append(best)
+
+
+## A team member's class, so a drop's trick suits someone on the team.
+func _trick_class(rng: RandomNumberGenerator) -> String:
+	var classes := team_classes()
+	return str(classes[rng.randi_range(0, classes.size() - 1)])
+
+
+## The team as Loot.roll wants it, the player first with their choice.
+func roll_team(player_choice: String) -> Array:
+	var team: Array = [{"id": PLAYER_ID, "name": codename, "progress": player, "choice": player_choice}]
+	for mate in teammates:
+		team.append({"id": str(mate["id"]), "name": str(mate["name"]), "progress": teammate_progress(mate), "choice": ""})
+	return team
+
+
+## Rolls one waiting drop (spec 005). The winner gets it: the player puts on
+## an upgrade at once (it's in the bag otherwise); a teammate wears it from
+## its next fight. Returns the Loot.roll result, {} if there's no such drop.
+func roll_drop(index: int, player_choice: String) -> Dictionary:
+	if index < 0 or index >= drops.size():
+		return {}
+	var item: Dictionary = drops.pop_at(index)
+	var result := Loot.roll(item, roll_team(player_choice), absi(hash([rng_seed, operation, fight_index, missions_won])))
+	var winner := str(result["winner"])
+	if winner == PLAYER_ID:
+		player.pick_up(item)
+		if player.upgrade_score(item) > 0.0:
+			player.equip(str(item["id"]))
+	else:
+		for mate in teammates:
+			if str(mate["id"]) == winner:
+				var taken: Array = mate.get("rewards", [])
+				taken.append({"kind": "gear", "item": item})
+				mate["rewards"] = taken
+	roll_log.append(result)
+	return result
 
 
 # --- Saving ---------------------------------------------------------------------
@@ -725,6 +797,7 @@ func to_dict() -> Dictionary:
 		"phase": phase, "operation": operation, "heat": heat, "lair_index": lair_index,
 		"map": {} if op_map == null else op_map.to_dict(), "credits": credits,
 		"fence_stock": fence_stock.duplicate(true), "reward_offers": reward_offers.duplicate(true),
+		"drops": drops.duplicate(true),
 		"node_rules": node_rules.duplicate(true),
 		"fight_index": fight_index, "fights_won": fights_won, "missions_won": missions_won,
 		"kills": kills, "game_seconds": game_seconds, "fallen": fallen_teammates.duplicate(),
@@ -750,6 +823,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.credits = int(d.get("credits", 0))
 	r.fence_stock = (d.get("fence_stock", []) as Array).duplicate(true)
 	r.reward_offers = (d.get("reward_offers", []) as Array).duplicate(true)
+	r.drops = (d.get("drops", []) as Array).duplicate(true)
 	r.node_rules = (d.get("node_rules", []) as Array).duplicate(true)
 	var saved_map: Dictionary = d.get("map", {})
 	if int(d.get("version", 1)) < SAVE_VERSION or saved_map.is_empty():

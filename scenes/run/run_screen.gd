@@ -201,6 +201,9 @@ func _on_start_mission() -> void:
 # --- The operation map ----------------------------------------------------------
 
 func show_map() -> void:
+	if not run.drops.is_empty():
+		_show_loot("Elite down" if run.node_type() == "elite" else "Mission cleared", show_map)
+		return
 	if not run.reward_offers.is_empty():
 		_show_reward()
 		return
@@ -250,6 +253,22 @@ func _on_reward_picked(index: int) -> void:
 			show_rules()
 		else:
 			show_map()
+
+
+## The team rolls on what dropped (spec 005), then the screen goes on.
+func _show_loot(why: String, then: Callable) -> void:
+	_clear()
+	var panel := LootPanel.new(run, why)
+	panel.position = Vector2(110, 60)
+	panel.finished.connect(func() -> void:
+		mission_loot.append_array(panel.won)
+		_save()
+		then.call())
+	_layer.add_child(panel)
+	if auto_class != "":
+		for i in run.drops.size():
+			panel.choose(i, Loot.choice_for(run.player, run.drops[0]))
+		_auto(func() -> void: panel.finished.emit())
 
 
 ## The rule editor between nodes (story 29): rules, consumables and tactics.
@@ -376,7 +395,6 @@ func play_next_fight() -> void:
 
 func _on_fight_finished(enc: Encounter) -> void:
 	var report := run.resolve_fight(enc)
-	mission_loot.append_array(report["loot"])
 	_save()
 	_clear()
 	if not bool(report["notable"]):
@@ -446,6 +464,9 @@ func _on_level_up_done(report: Dictionary) -> void:
 
 func _continue_mission(report: Dictionary) -> void:
 	if bool(report["operation_complete"]):
+		if not run.drops.is_empty():
+			_show_loot("Boss down", _show_debrief)
+			return
 		_show_debrief()
 	elif bool(report["node_complete"]):
 		show_map()  # shows the reward choice first when one is waiting

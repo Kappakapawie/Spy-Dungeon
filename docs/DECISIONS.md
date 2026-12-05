@@ -193,3 +193,6 @@ In the creator's playtest a piece useless to the player was a dead drop and the 
 
 ## 0064: The fight shows the player's own agent at work
 The creator "didn't really know what was going on" in fights. The player's slotted skills show as an action bar that lights up, cools down and names the rule that fired each skill; every follow-up the player chains (cashing in an opening, a combo) gets a quick full-speed callout every time; ordinary cinematic beats go only to the player's moments, while special beats (a combo kill on the player's setup, a clutch save) still go to anyone. Callouts play at full speed so watching time stays inside G2's rails.
+
+## 0065: Drops are cut for someone on the team
+Rolls took gear out of the reward offer, where it was the best of three rolls for the agent taking it. Random drops in its place cost the team: over the 18 guard-rail runs, wins fell from 7 to 2 and early losses rose from 11 to 14. As a counter, not a nerf, each node drop is now the best of three rolls for a team member's class, taking turns through the team. Missions drop 4 pieces and Elites 5, matching the roughly 4.5 gear rewards a node the team used to take. That brought it back to 5 wins and 13 early losses, within the noise of 18 runs, and the player wins about 19% of the gear (a fair fifth).

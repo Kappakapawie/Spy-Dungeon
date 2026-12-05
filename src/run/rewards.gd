@@ -1,17 +1,16 @@
 class_name Rewards
 extends RefCounted
-## Reward offers after a Mission or Elite (spec 002, tickets 03 and 04): one
-## gear piece, one way to grow the plan (a skill or a behaviour) and one supply
-## (a consumable or credits), each with a one-line reason; Elites add a second
-## gear piece and never offer standard gear. Seeded, and weighted toward
-## what suits the agent (see ticket 002/03's comments for the maths).
+## Reward offers after a Mission or Elite (spec 002, tickets 03 and 04): ways
+## to grow the plan (a skill and a behaviour) and one supply (a consumable or
+## credits), each with a one-line reason; Elites add the other supply. Gear
+## isn't offered: it drops for the team to roll on (spec 005, decision 0063).
+## Seeded, and weighted toward what suits the agent (see ticket 002/03's
+## comments for the maths).
 
 ## Credits on offer: about the price of a standard Fence item, so taking the
 ## money is a real alternative to the gear.
 const CREDITS := 40
 const ELITE_CREDITS := 70
-## Gear offers are the best of this many rolls for the agent's class.
-const GEAR_CANDIDATES := 3
 ## Rarity weights (standard, field, classified, top secret) after an Elite:
 ## never standard, and rarer far more often (Slay the Spire's rare card
 ## chance goes from 3% after a normal fight to 10% after an elite).
@@ -34,25 +33,27 @@ const SIGNATURE_CHANCE := 0.08
 const ELITE_SIGNATURE_CHANCE := 0.2
 
 
-static func offers(p: AgentProgress, offer_seed: int, elite: bool, item_level: int) -> Array:
+static func offers(p: AgentProgress, offer_seed: int, elite: bool, _item_level: int) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(hash([offer_seed, "reward"]))
-	var found: Array = [_gear_offer(p, rng, elite, item_level)]
-	var skill := _skill_offer(p, rng, elite)
-	var behaviour := _behaviour_offer(p, rng)
-	var plan := skill
-	if behaviour.is_empty() == false and (skill.is_empty() or rng.randf() < BEHAVIOUR_SHARE):
-		plan = behaviour
-	found.append(plan if not plan.is_empty() else _gear_offer(p, rng, elite, item_level))
+	var found: Array = []
+	for plan in [_skill_offer(p, rng, elite), _behaviour_offer(p, rng)]:
+		if not plan.is_empty():
+			found.append(plan)
+	var amount := ELITE_CREDITS if elite else CREDITS
+	var credits := {"kind": "credits", "amount": amount,
+		"reason": "Money for the Fence (a Field item costs %d)" % Fence.PRICES["field"]}
 	var consumable := _consumable_offer(p, rng)
-	if not consumable.is_empty() and rng.randf() < CONSUMABLE_SHARE:
-		found.append(consumable)
-	else:
-		var amount := ELITE_CREDITS if elite else CREDITS
-		found.append({"kind": "credits", "amount": amount,
-			"reason": "Money for the Fence (a Field item costs %d)" % Fence.PRICES["field"]})
-	if elite:
-		found.append(_gear_offer(p, rng, elite, item_level))
+	var supplies: Array = [credits]
+	if not consumable.is_empty():
+		if rng.randf() < CONSUMABLE_SHARE:
+			supplies.push_front(consumable)
+		else:
+			supplies.append(consumable)
+	# The first supply always; Elites, and a node with a plan run out, get the other too.
+	found.append(supplies[0])
+	if supplies.size() > 1 and (elite or found.size() < 3):
+		found.append(supplies[1])
 	return found
 
 
@@ -72,16 +73,6 @@ static func title(offer: Dictionary) -> String:
 
 
 # --- Gear ---------------------------------------------------------------------------
-
-static func _gear_offer(p: AgentProgress, rng: RandomNumberGenerator, elite: bool, item_level: int) -> Dictionary:
-	var rarity := _roll(rng, ELITE_RARITY_WEIGHTS) if elite else _roll(rng, Items.RARITY_WEIGHTS)
-	var best: Dictionary = {}
-	for i in GEAR_CANDIDATES:
-		var item := Items.generate(rng, item_level, rarity, "", p.class_id)
-		if best.is_empty() or p.upgrade_score(item) > p.upgrade_score(best):
-			best = item
-	return {"kind": "gear", "item": best, "reason": gear_reason(p, best)}
-
 
 static func gear_reason(p: AgentProgress, item: Dictionary) -> String:
 	var text := _gear_verdict(p, item)

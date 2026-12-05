@@ -158,8 +158,9 @@ func test_behaviours_and_consumables_are_offered_as_rewards() -> void:
 			kinds[o["kind"]] = true
 			assert_ne(str(o.get("reason", "")), "")
 			assert_ne(Rewards.title(o), "")
-	for kind in ["gear", "skill", "behaviour", "consumable", "credits"]:
+	for kind in ["skill", "behaviour", "consumable", "credits"]:
 		assert_true(kinds.has(kind), kind + " is sometimes on offer")
+	assert_false(kinds.has("gear"), "gear drops for the team to roll on instead (spec 005)")
 
 
 func test_taking_a_consumable_reward_carries_it_with_a_ready_rule() -> void:

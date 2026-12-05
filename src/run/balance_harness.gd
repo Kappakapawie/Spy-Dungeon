@@ -11,6 +11,8 @@ const SCREEN_SECONDS_PER_MISSION := 40.0
 ## elite before the boss (used to level the team for boss_fight).
 const ROUTE_TRASH_FIGHTS := 5
 const ROUTE_ELITES := 1
+## Seconds on a loot screen, where the team rolls on a node's drops (spec 005).
+const LOOT_SECONDS := 15.0
 ## The default watching speed.
 const WATCH_SPEED := 2.0
 
@@ -32,7 +34,11 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 	var beats := 0
 	# Per agent id: {class, tricks, behaviours, damage {ability: amount}, heal {ability: amount}}.
 	var agents := {}
+	var loot_screens := 0
 	while run.phase != RunState.Phase.DEAD and run.phase != RunState.Phase.WON and fights < max_fights:
+		# The team rolls on what dropped before the next choice (spec 005).
+		if run.phase != RunState.Phase.MISSION and Autopilot.roll_drops(run) > 0:
+			loot_screens += 1
 		if run.phase == RunState.Phase.BRIEFING:
 			run.begin_operation()
 			continue
@@ -70,7 +76,11 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		Autopilot.choose(run.player, run.team_classes())
 	var real_minutes := (run.game_seconds / WATCH_SPEED + beat_extra
 		+ fights * (SCREEN_SECONDS_PER_FIGHT + CinematicDirector.BURST_IN_SECONDS)
-		+ (run.missions_won + 1) * SCREEN_SECONDS_PER_MISSION) / 60.0
+		+ (run.missions_won + 1) * SCREEN_SECONDS_PER_MISSION + loot_screens * LOOT_SECONDS) / 60.0
+	var player_gear := 0
+	for r in run.roll_log:
+		if str(r["winner"]) == RunState.PLAYER_ID:
+			player_gear += 1
 	var boss_average := {}
 	for id in boss_seconds:
 		boss_average[id] = float(boss_seconds[id]) / int(boss_fights[id])
@@ -86,6 +96,8 @@ static func simulate_run(class_id: String, role: String, run_seed: int, max_figh
 		"first_loss_operation": first_loss, "combos": combos, "teammates_lost": run.fallen_teammates.size(),
 		"agents": agents, "beat_seconds": beat_seconds, "beats": beats,
 		"watch_seconds": run.game_seconds / WATCH_SPEED + beat_extra,
+		# Gear the team rolled on and how much of it the player won (spec 005).
+		"gear_rolled": run.roll_log.size(), "player_gear": player_gear,
 	}
 
 
@@ -181,6 +193,8 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 	var beats := 0
 	var combos := 0
 	var fights := 0
+	var gear_rolled := 0
+	var player_gear := 0
 	for build in builds:
 		for s in seeds:
 			var r := simulate_run(str(build[0]), str(build[1]), int(s), max_fights)
@@ -191,6 +205,8 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 			beats += int(r["beats"])
 			combos += int(r["combos"])
 			fights += int(r["fights"])
+			gear_rolled += int(r["gear_rolled"])
+			player_gear += int(r["player_gear"])
 			trash_seconds += float(r["trash_watch_seconds"]) * int(r["trash_fights"])
 			trash_fights += int(r["trash_fights"])
 			minutes += float(r["real_minutes"])
@@ -213,7 +229,9 @@ static func run_report(seeds: Array, builds: Array = BUILDS, max_fights: int = 2
 		"early_losses": early, "average_operation": float(operations) / maxi(runs, 1), "lines": lines,
 		"combos_per_fight": float(combos) / maxi(fights, 1), "pieces": piece_report(piece_runs),
 		# The share of watching time spent in cinematic beats (ticket 09).
-		"cinematic_share": beat_seconds / maxf(watch_seconds, 0.001), "beats_per_fight": float(beats) / maxi(fights, 1)}
+		"cinematic_share": beat_seconds / maxf(watch_seconds, 0.001), "beats_per_fight": float(beats) / maxi(fights, 1),
+		# The player's share of the gear the team rolled on (spec 005).
+		"player_gear_share": float(player_gear) / maxi(gear_rolled, 1), "gear_per_run": float(gear_rolled) / maxi(runs, 1)}
 
 
 ## A piece is flagged when it shows up in at least this many runs and...

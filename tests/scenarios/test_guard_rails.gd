@@ -21,6 +21,7 @@ func _runs() -> Dictionary:
 			_report["runs"], _report["average_minutes"], _report["longest_minutes"], _report["average_operation"],
 			_report["wins"], 100.0 * float(_report["win_rate"]), _report["deaths_by_operation"],
 			_report["early_losses"], _report["trash_watch_seconds"]])
+		gut.p("LOOT %.1f pieces rolled a run, the player won %.0f%%" % [_report["gear_per_run"], 100.0 * float(_report["player_gear_share"])])
 		gut.p("PIECES %.2f combos a fight; %.2f cinematic beats a fight, %.1f%% of watching time" % [_report["combos_per_fight"],
 			_report["beats_per_fight"], 100.0 * float(_report["cinematic_share"])])
 		for line in BalanceHarness.report_lines(_report["pieces"]):
@@ -31,7 +32,7 @@ func _runs() -> Dictionary:
 func test_the_report_covers_run_length_operation_and_win_rate() -> void:
 	var r := _runs()
 	assert_eq(int(r["runs"]), SEEDS.size() * BalanceHarness.BUILDS.size())
-	for key in ["average_minutes", "longest_minutes", "average_operation", "win_rate", "deaths_by_operation"]:
+	for key in ["average_minutes", "longest_minutes", "average_operation", "win_rate", "deaths_by_operation", "player_gear_share"]:
 		assert_true(r.has(key), key)
 	assert_between(float(r["average_operation"]), 1.0, float(RunState.OPERATIONS))
 

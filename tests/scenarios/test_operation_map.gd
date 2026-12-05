@@ -335,6 +335,7 @@ func test_the_map_screen_shows_types_route_and_position() -> void:
 	assert_not_null(screen.find_child("FightView", true, false), "a mission opens its first fight")
 	while screen.run.phase == RunState.Phase.MISSION:
 		screen.run.resolve_fight(_easy_fight(screen.run))
+	Autopilot.roll_drops(screen.run)
 	screen.run.take_reward(0)
 	screen.show_map()
 	await wait_process_frames(2)

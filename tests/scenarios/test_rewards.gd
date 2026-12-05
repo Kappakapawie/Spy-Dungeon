@@ -47,7 +47,7 @@ func test_a_mission_ends_with_three_offers_to_pick_from() -> void:
 	var kinds: Array = []
 	for o in run.reward_offers:
 		kinds.append(o["kind"])
-	assert_has(kinds, "gear")
+	assert_does_not_have(kinds, "gear", "gear drops for the team to roll on instead (spec 005)")
 	assert_true(kinds.has("credits") or kinds.has("consumable"), "a supply: credits or a consumable")
 	assert_false(run.choose_node(str(run.choices()[0]["id"])), "the reward comes before moving on")
 	assert_false(run.take_reward(5), "only an offer on the table")
@@ -59,13 +59,7 @@ func test_a_mission_ends_with_three_offers_to_pick_from() -> void:
 	assert_true(run.choose_node(str(run.choices()[0]["id"])), "then the map opens")
 
 
-func test_taking_gear_or_a_skill_gives_it_to_the_agent() -> void:
-	var run := _run()
-	_clear_node(run, "mission")
-	var gear: Dictionary = run.reward_offers.filter(func(o): return o["kind"] == "gear")[0]
-	run.take_reward(run.reward_offers.find(gear))
-	var item: Dictionary = gear["item"]
-	assert_true(run.player.bag.has(item) or run.player.equipped.values().has(item), "the item is the agent's")
+func test_taking_a_skill_gives_it_to_the_agent() -> void:
 	var other: RunState
 	var skills: Array = []
 	for s in range(9, 30):
@@ -108,21 +102,6 @@ func test_offers_lean_toward_the_agents_role() -> void:
 	assert_gt(tank_skills, dps_skills * 1.5, "a tank is offered tank skills more often (%d vs %d)" % [tank_skills, dps_skills])
 
 
-func test_offered_gear_suits_the_class() -> void:
-	var p := AgentProgress.new("confessor", "healer", 1)
-	var offered := 0.0
-	var random := 0.0
-	for s in 60:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = s + 1000
-		random += Items.score(Items.generate(rng, 3, "standard"), "confessor")
-		for o in Rewards.offers(p, s, false, 3):
-			if o["kind"] == "gear":
-				var item: Dictionary = o["item"]
-				offered += Items.score(item, "confessor") / float(Items.RARITY_BUDGET[item["rarity"]])
-	assert_gt(offered, random * 1.2, "offered gear has the stats this class wants")
-
-
 func test_every_offer_says_why_it_suits_the_agent() -> void:
 	var p := AgentProgress.new("enforcer", "tank", 1)
 	for s in 20:
@@ -132,14 +111,11 @@ func test_every_offer_says_why_it_suits_the_agent() -> void:
 	assert_string_contains(reason.to_lower(), "rule", "an interrupt fits the tank's enemy-casting rule: " + reason)
 
 
-func test_elites_offer_more_and_better() -> void:
+func test_elites_offer_more() -> void:
 	var p := AgentProgress.new("infiltrator", "dps", 1)
 	for s in 30:
 		var offers := Rewards.offers(p, s, true, 3)
 		assert_eq(offers.size(), 4, "a choice of four")
-		for o in offers:
-			if o["kind"] == "gear":
-				assert_gte(Items.RARITIES.find(str(o["item"]["rarity"])), 1, "never standard gear")
 
 
 # --- Teammates and saving ----------------------------------------------------------
@@ -180,6 +156,14 @@ func test_the_reward_screen_shows_the_offers_and_returns_to_the_map() -> void:
 	screen.run = _run()
 	var report := _clear_node(screen.run, "mission")
 	screen._continue_mission(report)
+	await wait_process_frames(2)
+	# The team rolls on the drops first (spec 005).
+	var loot: LootPanel = screen.find_child("LootPanel", true, false)
+	assert_not_null(loot, "the loot screen comes first")
+	for i in screen.run.drops.size():
+		loot.choose(i, Loot.GREED)
+	assert_true(screen.run.drops.is_empty(), "every drop rolled")
+	loot.finished.emit()
 	await wait_process_frames(2)
 	var panel := screen.find_child("RewardPanel", true, false)
 	assert_not_null(panel, "the reward choice is showing")
